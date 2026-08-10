@@ -64,6 +64,51 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  public-conversion-e2e:
+    name: Public conversion Playwright E2E
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.9.0
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Run public conversion acceptance tests
+        run: >-
+          pnpm exec playwright test
+          e2e/playwright/public-conversion.spec.js
+          --grep-invert @visual
+
+      - name: Upload Playwright failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: international-chinese-platform-public-conversion-e2e-failure
+          path: |
+            playwright-report
+            test-results
+          if-no-files-found: warn
+          retention-days: 7
+
   e2e:
     name: Cross-role browser E2E
     runs-on: ubuntu-latest

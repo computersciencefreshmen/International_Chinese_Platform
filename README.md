@@ -15,6 +15,8 @@
     ·
     <a href="#learning-journeys"><strong>教学闭环</strong></a>
     ·
+    <a href="#public-conversion"><strong>公开体验</strong></a>
+    ·
     <a href="#quick-start"><strong>快速开始</strong></a>
     ·
     <a href="#architecture"><strong>系统架构</strong></a>
@@ -112,6 +114,38 @@ flowchart TB
 | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- | ------------------------------------------------------------ |
 | 发现已认证教师和已发布课程；预约课堂；提交作业；练习持久化中文对话；查看通知与评分。 | 维护专业资料；提交课程审核；处理预约；参与课堂；发布、关闭和评分作业。 | 核验教师；审核课程；查看聚合指标、审计活动与平台级工作状态。 |
 
+<a id="public-conversion"></a>
+
+## 公开发现与学生转化路径
+
+公开 Beta 不再把登录页当作陌生访客的第一站。首页先解释平台价值，访客无需账户即可查看真实 API 返回的已认证教师与已发布课程；当访客准备预约时，平台才要求登录或注册，并在学生身份验证成功后恢复原来的教师详情与预约意图。
+
+```mermaid
+flowchart LR
+  Home["公开首页 / "] --> Teachers["教师目录 /teachers"]
+  Home --> Courses["课程目录 /courses"]
+  Teachers --> Teacher["教师详情 /teachers/:teacherId"]
+  Courses --> Course["课程详情 /courses/:courseId"]
+  Teacher -->|"发起预约"| Auth["登录或注册 /login"]
+  Auth -->|"学生 + 已校验同源 redirect"| Booking["返回教师详情并继续预约"]
+  Auth -->|"教师或管理员"| Workspace["进入对应角色工作区"]
+```
+
+| 路由                                                                 | 是否需要登录 | 用途                                                                                      |
+| -------------------------------------------------------------------- | ------------ | ----------------------------------------------------------------------------------------- |
+| <code>/</code>                                                       | 否           | 双语价值主张、认证教师与精选课程；教师和课程资源独立加载，单个 API 失败不会拖垮整个首页。 |
+| <code>/teachers</code>、<code>/teachers/:teacherId</code>            | 否           | 浏览已启用、已认证教师；搜索、专长、最低评分和分页条件保存在 URL 中。                     |
+| <code>/courses</code>、<code>/courses/:courseId</code>               | 否           | 浏览已发布且教师已认证的课程；搜索、分类和分页条件保存在 URL 中。                         |
+| <code>/login?mode=login\|register&redirect=...</code>                | 否           | 登录或三步注册；学生登录后恢复经过校验的预约路径。                                        |
+| <code>/legal/terms</code>、<code>/legal/privacy</code>               | 否           | 版本化 Beta 条款与隐私说明。                                                              |
+| <code>/account-recovery</code>、<code>/403</code>、<code>/404</code> | 否           | 真实支持入口，以及明确的权限不足和资源未找到状态。                                        |
+
+### 语言、跳转与预约语义
+
+- <strong>语言选择</strong>：优先使用保存在 <code>localStorage</code> 的用户选择；没有历史选择时读取浏览器首选语言，中文环境使用中文，其余环境默认英文。切换语言会同步更新 <code>html lang</code> 与页面元数据。
+- <strong>安全返回</strong>：<code>redirect</code> 只接受以单个 <code>/</code> 开头的同源站内路径，拒绝协议相对地址、反斜杠、跨域目标和再次跳回登录页，避免开放重定向。只有学生身份会恢复预约目标；教师和管理员进入各自工作区并收到角色说明。
+- <strong>预约不是购买</strong>：参考价格仅供沟通，当前不会收取费用；预约必须由教师确认后才成立。发生时段冲突时，表单保留用户输入并允许重新选择，而不是产生重复请求或虚构可用时段。
+
 <a id="quick-start"></a>
 
 ## 快速本地启动
@@ -199,8 +233,11 @@ pnpm db:migrate          # 应用尚未执行的 PostgreSQL 编号迁移
 pnpm db:seed             # 导入幂等演示数据（非生产）
 pnpm db:reset            # 重建本地开发数据库（会删除本地 public schema）
 pnpm admin:bootstrap     # 一次性创建首个生产管理员
-pnpm test:api            # Node API / 数据库 / 安全测试
-pnpm check               # ESLint + Prettier + API 测试 + 生产构建
+pnpm test:unit           # Vitest：语言选择、文案目录与前端单元测试
+pnpm test:api            # Node：API / PostgreSQL / 安全集成测试
+pnpm test:e2e            # Playwright：公开发现、Auth、预约、可访问性与响应式验收
+python e2e/test_workflows.py # Python Playwright：四条跨角色生产构建工作流
+pnpm check               # ESLint + Prettier + unit/API 测试 + 生产构建
 pnpm backup:create       # 生产备份配置完成后，创建加密 PostgreSQL 备份
 pnpm backup:restore      # 生产恢复配置完成后，受 CONFIRM_RESTORE 保护地恢复
 ```
@@ -258,23 +295,30 @@ flowchart LR
 
 ### CI 实际验证什么
 
-<code>pnpm check</code> 会运行 ESLint、Prettier、完整 Node API/数据库/安全测试与 Vite 生产构建。本仓库当前包含 <strong>71 个 Node 测试</strong>；GitHub Actions 还会启动隔离 PostgreSQL 和 MinIO，构建生产应用，并在真实浏览器中验证四条跨角色流程：
+<code>pnpm check</code> 会运行 ESLint、Prettier、Vitest 单元测试、完整 Node API/数据库/安全测试与 Vite 生产构建。本仓库当前包含 <strong>71 个 Node API 测试</strong>；GitHub Actions 另设两套互补的浏览器门禁：
+
+- <code>pnpm test:e2e -- e2e/playwright/public-conversion.spec.js --grep-invert @visual</code> 验证公开首页、匿名教师/课程发现、登录后预约意图恢复、409 冲突恢复、注册草稿不保存密码或验证码、键盘/触控目标、axe 与多断点无横向滚动。
+- <code>python e2e/test_workflows.py</code> 在 PostgreSQL、MinIO 和生产构建上验证以下四条跨角色业务流程：
 
 1. 课程“提交 → 驳回 → 修改重提 → 批准 → 学生目录可见”。
 2. 预约“学生申请 → 教师接受 → 专属课堂 → 学生完成课堂”。
 3. 作业“教师发布 → 学生提交 → 教师评分 → 学生查看反馈”。
 4. 教师认证“管理员撤销 → 学生无法发现/预约 → 管理员重新批准 → 重新公开”。
 
-若要本地复现浏览器 E2E，请先安装 <code>e2e/requirements.txt</code> 与 Playwright Chromium，以与 [CI 工作流](./.github/workflows/ci.yml) 相同的 PostgreSQL、MinIO 和生产环境变量启动服务，再运行 <code>python e2e/test_workflows.py</code>。查看 [Node 测试](./server/test) 与 [浏览器 E2E](./e2e/test_workflows.py)。
+公开转化测试会由 Playwright 配置自动启动 Vite；第一次运行前执行 <code>pnpm test:e2e:install</code> 安装 Chromium。跨角色测试需要先安装 <code>e2e/requirements.txt</code> 与 Python Playwright Chromium，并以与 [CI 工作流](./.github/workflows/ci.yml) 相同的 PostgreSQL、MinIO 和生产环境变量启动服务。查看 [Node 测试](./server/test)、[公开转化 E2E](./e2e/playwright/public-conversion.spec.js) 与 [跨角色 E2E](./e2e/test_workflows.py)。
+
+### 前端性能与体验预算
+
+公开 Beta 将以下指标作为发布门槛，而不是事后优化建议：初始 JavaScript gzip 小于 200 KiB，关键首屏资源小于 800 KiB；移动端 Lighthouse 目标为 LCP 小于 2.5 秒、CLS 小于 0.1、INP 小于 200 毫秒。支持 360、390、768、1024、1280 与 1440 px 宽度，页面不应出现整体横向滚动；核心交互触控目标至少为 44 × 44 px，并尊重 <code>prefers-reduced-motion</code>。
 
 ## 部署、运维与适用范围
 
 推荐的公开 Beta 生产拓扑为：Vercel 托管 Vue 单页应用与邮件中继函数；Railway 托管一个 Fastify API 实例、PostgreSQL 与独立备份 Cron；Cloudflare R2 保存私有文件和加密备份。完整的 Secret、R2 CORS、迁移、管理员初始化、监控、恢复演练和回滚步骤在 [运维手册](./docs/operations.md)。
 
-| 现在适合                                                   | 当前未覆盖                                                                                       |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| 课程项目、作品集展示、小规模自部署教学协作、公开 Beta 验证 | 支付结算、正式入学与席位扣减、课堂录制、外部证书 OCR/真实性核验、付费 AI、多实例实时广播、高可用 |
-| 可直连或已配置 TURN 的课堂环境                             | 严格 NAT 下的可靠音视频（尚未内置 TURN）                                                         |
+| 现在适合                                                   | 当前未覆盖                                                                                                    |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| 课程项目、作品集展示、小规模自部署教学协作、公开 Beta 验证 | 支付结算、正式入学与席位扣减、课堂录制、教师证书真实文件上传与外部真实性核验、付费 AI、多实例实时广播、高可用 |
+| 可直连或已配置 TURN 的课堂环境                             | 严格 NAT 下的可靠音视频（尚未内置 TURN）                                                                      |
 
 价格和容量目前是课程信息，并不代表支付或正式席位占用。在正式选课模型上线前，已发布课程的作业对所有登录学生可见并可提交；当前没有 roster 或 enrollment 权限层。扩展为多实例前，需要先为课堂成员状态引入跨实例广播与协调层。
 
