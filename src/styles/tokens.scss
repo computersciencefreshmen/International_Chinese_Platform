@@ -1,0 +1,75 @@
+:root {
+  color-scheme: light;
+
+  --color-paper: #f5f1e8;
+  --color-surface: #fffdf7;
+  --color-ink: #102a2f;
+  --color-ink-soft: #173a40;
+  --color-jade: #2f746b;
+  --color-cinnabar: #b64738;
+  --color-gold: #b88a3b;
+  --color-muted: #62757a;
+  --color-focus: #1769d2;
+  --color-line: rgba(16, 42, 47, 0.14);
+  --color-line-strong: rgba(16, 42, 47, 0.24);
+  --color-success-soft: #e4f0ea;
+  --color-danger-soft: #f8e9e5;
+
+  /* Public discovery components are also embedded in authenticated shells. */
+  --public-paper: var(--color-paper);
+  --public-surface: var(--color-surface);
+  --public-ink: var(--color-ink);
+  --public-ink-soft: var(--color-ink-soft);
+  --public-jade: var(--color-jade);
+  --public-vermilion: var(--color-cinnabar);
+  --public-gold: var(--color-gold);
+  --public-muted: var(--color-muted);
+  --public-line: #d8d3c7;
+  --public-focus: var(--color-focus);
+  --public-radius-sm: var(--radius-sm);
+  --public-radius-md: var(--radius-md);
+  --public-radius-lg: var(--radius-lg);
+
+  --font-display: 'Songti SC', 'STSong', 'Noto Serif CJK SC', Georgia, serif;
+  --font-body:
+    'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Segoe UI', sans-serif;
+  --font-mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+  --radius-pill: 999px;
+
+  --shadow-sm:
+    0 1px 2px rgba(16, 42, 47, 0.04), 0 7px 20px rgba(16, 42, 47, 0.06);
+  --shadow-md: 0 16px 42px rgba(16, 42, 47, 0.11);
+  --shadow-lg: 0 28px 80px rgba(16, 42, 47, 0.18);
+
+  --content-max: 1280px;
+  --header-height: 72px;
+  --transition-fast: 160ms ease;
+  --transition-base: 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  --el-color-primary: var(--color-jade);
+  --el-color-primary-light-3: #659990;
+  --el-color-primary-light-5: #8fb7af;
+  --el-color-primary-light-7: #bdd3cd;
+  --el-color-primary-light-8: #d4e3df;
+  --el-color-primary-light-9: #eaf1ef;
+  --el-color-primary-dark-2: #255d56;
+  --el-border-radius-base: var(--radius-sm);
+  --el-border-color: var(--color-line);
+  --el-text-color-primary: var(--color-ink);
+  --el-text-color-regular: var(--color-muted);
+  --el-bg-color: var(--color-surface);
+}

@@ -15,6 +15,8 @@ export default [
       '**/dist/**',
       '**/dist-ssr/**',
       '**/coverage/**',
+      '**/playwright-report/**',
+      '**/test-results/**',
       'postcss.config.cjs',
       'tailwind.config.cjs'
     ]
@@ -50,7 +52,7 @@ export default [
           semi: false,
           printWidth: 80,
           trailingComma: 'none',
-          endOfLine: 'auto'
+          endOfLine: 'lf'
         }
       ],
       'vue/multi-word-component-names': [

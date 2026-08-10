@@ -7,6 +7,708 @@
     "submit": "Submit",
     "cancel": "Cancel"
   },
-  "login": "Login",
-  "register": "Register"
+  "login": "Sign in",
+  "register": "Register",
+  "common": {
+    "skipToContent": "Skip to main content",
+    "requestFailed": "The request could not be completed. Please try again."
+  },
+  "a11y": {
+    "skipToContent": "Skip to main content"
+  },
+  "system": {
+    "errorBoundary": {
+      "eyebrow": "Something went wrong",
+      "title": "This page could not be displayed",
+      "description": "Your data is safe. Reload the page to try again, or return later if the problem continues.",
+      "reload": "Reload page"
+    }
+  },
+  "shell": {
+    "brandHome": "Go to your workspace home",
+    "menu": {
+      "open": "Open navigation menu",
+      "close": "Close navigation menu",
+      "drawer": "Workspace navigation"
+    },
+    "account": "Account",
+    "notifications": "Notifications",
+    "profile": "Profile",
+    "logout": "Sign out",
+    "loggingOut": "Signing out…"
+  },
+  "roles": {
+    "student": {
+      "label": "Student"
+    },
+    "teacher": {
+      "label": "Teacher"
+    },
+    "administrator": {
+      "label": "Administrator"
+    }
+  },
+  "nav": {
+    "student": {
+      "home": "Home",
+      "teachers": "Teachers",
+      "courses": "Courses",
+      "conversation": "Chinese practice"
+    },
+    "teacher": {
+      "home": "Home",
+      "requests": "Teaching requests",
+      "courses": "Courses"
+    },
+    "administrator": {
+      "operations": "Operations",
+      "reviews": "Reviews",
+      "data": "Data"
+    }
+  },
+  "teacher": {
+    "account": {
+      "profile": "Profile",
+      "security": "Security",
+      "notices": "Notifications",
+      "navigationLabel": "Teacher account settings"
+    }
+  },
+  "auth": {
+    "brandShort": "International Chinese",
+    "brandEnglish": "Learning Platform",
+    "brandHomeLabel": "Go to the public homepage",
+    "modeNavigation": "Sign-in and registration",
+    "legalNavigation": "Legal information",
+    "eyebrow": "Learn beyond the textbook",
+    "heroTitle": "Make Chinese part of your real life.",
+    "heroDescription": "Meet verified teachers, choose a learning path that fits your goals, and practise Chinese in situations that matter.",
+    "quoteCaption": "A thoughtful learning path begins with the right teacher.",
+    "loginEyebrow": "Welcome back",
+    "loginTitle": "Continue your learning",
+    "loginDescription": "Sign in to return to your courses, bookings and conversations.",
+    "roleLegend": "Choose your role",
+    "recoveryLink": "Need help signing in?",
+    "noAccount": "New to the platform?",
+    "haveAccount": "Already have an account?",
+    "betaLabel": "Public Beta",
+    "terms": "Terms of Service",
+    "privacy": "Privacy Notice",
+    "trust": {
+      "verified": "Verified teacher profiles",
+      "firstParty": "Secure first-party sessions",
+      "realLearning": "Learning built around real situations"
+    },
+    "roles": {
+      "student": "Student",
+      "teacher": "Teacher",
+      "administrator": "Administrator"
+    },
+    "fields": {
+      "email": "Email address",
+      "password": "Password",
+      "verificationCode": "Verification code",
+      "confirmPassword": "Confirm password",
+      "name": "Full name",
+      "nationality": "Nationality",
+      "region": "Country or region",
+      "age": "Age"
+    },
+    "placeholders": {
+      "email": "you{'@'}example.com",
+      "password": "Enter your password",
+      "fullEmail": "Enter your complete email address",
+      "verificationCode": "Enter the 6-digit code",
+      "newPassword": "Create a strong password",
+      "confirmPassword": "Enter the password again",
+      "name": "How should we address you?",
+      "nationality": "e.g. Canadian",
+      "region": "Where do you currently live?",
+      "age": "Your age"
+    },
+    "actions": {
+      "login": "Sign in",
+      "createAccount": "Create account",
+      "sendCode": "Send code",
+      "sendingCode": "Sending…",
+      "next": "Continue",
+      "back": "Back"
+    },
+    "messages": {
+      "loginSuccess": "Welcome back.",
+      "registerSuccess": "Your account has been created.",
+      "codeSent": "Verification code sent. Check your inbox.",
+      "codeSentDevelopment": "Verification code generated for this development environment.",
+      "roleRedirected": "This action is for student accounts. We have taken you to your workspace instead."
+    },
+    "errors": {
+      "emailRequired": "Enter your email address.",
+      "emailInvalid": "Enter a valid email address.",
+      "passwordRequired": "Enter your password.",
+      "passwordStrength": "Use at least 8 characters with uppercase, lowercase and a number.",
+      "passwordConfirmationRequired": "Enter your password again.",
+      "passwordMismatch": "The passwords do not match.",
+      "invalidProfile": "We could not load your account profile.",
+      "loginFailed": "Sign-in failed. Check your details and try again.",
+      "registerFailed": "We could not create your account. Please try again.",
+      "roleRequired": "Choose whether you are registering as a student or teacher.",
+      "codeInvalid": "Enter the complete verification code.",
+      "codeSendFailed": "The code could not be sent. You can retry now.",
+      "termsRequired": "Please agree to the Terms of Service and Privacy Notice.",
+      "nameRequired": "Enter your name.",
+      "nationalityRequired": "Enter your nationality.",
+      "regionRequired": "Enter your country or region.",
+      "ageInvalid": "Enter an age between 6 and 120.",
+      "levelRequired": "Choose your current Chinese level.",
+      "teacherReviewRequired": "Confirm that you understand the teacher review process."
+    },
+    "register": {
+      "eyebrow": "Create your account",
+      "title": "Start with a learning profile that fits you",
+      "description": "Three short steps help us prepare the right workspace. You can go back at any time.",
+      "progressLabel": "Registration progress",
+      "accountTitle": "Secure your account",
+      "accountDescription": "Choose a role and verify the email you will use to sign in.",
+      "profileTitle": "Tell us who you are",
+      "profileDescription": "We use these details to personalise your experience and support your account.",
+      "studentStepTitle": "Shape your learning path",
+      "studentStepDescription": "Choose your current level and tell teachers what you hope to achieve.",
+      "teacherStepTitle": "Prepare your teacher application",
+      "teacherStepDescription": "Tell us about relevant qualifications. An administrator will review your profile before it becomes public.",
+      "passwordHint": "Use at least 8 characters, including uppercase and lowercase letters and a number.",
+      "agreePrefix": "I agree to the",
+      "and": "and",
+      "codeCountdown": "Send again in {seconds}s",
+      "codeSentTo": "Code sent to {email}",
+      "codeValidity": "The code is valid for 10 minutes.",
+      "privacyNoteTitle": "Why we ask",
+      "privacyNote": "These details support account safety, teacher matching and platform operations. They are handled as described in our Privacy Notice.",
+      "levelLegend": "Current Chinese level",
+      "learningGoalLabel": "What would you like to do in Chinese?",
+      "learningGoalPlaceholder": "For example: speak confidently at work, prepare for HSK 4, or talk with family.",
+      "certificateLegend": "Relevant qualifications",
+      "certificateHelp": "Select qualifications you hold. This declaration is not a document upload and does not mean your profile is verified.",
+      "teacherReviewTitle": "Teacher profiles are reviewed",
+      "teacherReviewDescription": "Your profile will remain private until an administrator reviews the information you submit. We may contact you for supporting documents.",
+      "teacherReviewAcknowledgement": "I understand that declaring a qualification does not complete verification.",
+      "steps": {
+        "account": "Account",
+        "profile": "Profile",
+        "learning": "Learning"
+      },
+      "roleDescriptions": {
+        "student": "Find teachers, book lessons and manage your learning.",
+        "teacher": "Apply to teach and manage courses after verification."
+      },
+      "levels": {
+        "beginner": "I am completely new to Chinese.",
+        "hsk1": "I understand a few familiar words and simple phrases.",
+        "hsk2": "I can handle basic everyday exchanges.",
+        "hsk3": "I can communicate in many familiar situations.",
+        "hsk4": "I can discuss a broad range of everyday and study topics.",
+        "hsk5": "I can read, listen and communicate with good fluency.",
+        "hsk6": "I can understand and express complex ideas with confidence."
+      },
+      "certificates": {
+        "international": "Certificate for Teachers of Chinese to Speakers of Other Languages",
+        "tcsl": "Teaching Chinese as a Second Language qualification",
+        "ability": "Certificate of Ability in Teaching Chinese as a Foreign Language",
+        "mandarin": "Putonghua Proficiency Test certificate"
+      }
+    },
+    "session": {
+      "offline": "We could not reach the service. Check your connection and try signing in again.",
+      "expired": "Your session has expired. Sign in again to continue where you left off.",
+      "authenticationRequired": "Sign in to continue. We will return you to the page you requested."
+    },
+    "quote": "Across the world, a true friend still feels close."
+  },
+  "public": {
+    "a11y": {
+      "skipToContent": "Skip to main content"
+    },
+    "brand": {
+      "name": "International Chinese",
+      "tagline": "Learn for real life"
+    },
+    "language": {
+      "label": "Choose language"
+    },
+    "nav": {
+      "home": "Home",
+      "teachers": "Teachers",
+      "courses": "Courses",
+      "dashboard": "My workspace",
+      "signIn": "Sign in",
+      "createAccount": "Create account",
+      "primary": "Primary navigation",
+      "mobile": "Mobile navigation",
+      "toggleMenu": "Toggle navigation menu"
+    },
+    "footer": {
+      "mission": "A public Beta platform connecting Chinese learners with verified teachers and practical learning experiences.",
+      "explore": "Explore",
+      "legal": "Legal",
+      "support": "Account support",
+      "terms": "Terms of Service",
+      "privacy": "Privacy Notice",
+      "beta": "Public Beta · Features may change"
+    },
+    "common": {
+      "applyFilters": "Apply filters",
+      "clearFilters": "Clear filters",
+      "teacherLoadErrorTitle": "Teachers could not be loaded",
+      "courseLoadErrorTitle": "Courses could not be loaded",
+      "loadErrorBody": "Check your connection and try again. Other parts of the platform may still be available.",
+      "loadingTeachers": "Loading verified teachers…",
+      "loadingCourses": "Loading published courses…",
+      "retry": "Try again",
+      "pagination": "Pagination",
+      "previous": "Previous",
+      "next": "Next",
+      "pageOf": "Page {page} of {total}",
+      "breadcrumb": "Breadcrumb"
+    },
+    "teacher": {
+      "unnamed": "Teacher profile",
+      "verified": "Verified teacher",
+      "profilePending": "Professional profile coming soon",
+      "bioPending": "This teacher is still preparing their introduction.",
+      "experience": "Experience",
+      "years": "{count} years",
+      "courses": "Courses",
+      "languages": "Teaching languages",
+      "referenceRate": "Reference rate",
+      "priceOnRequest": "Ask the teacher",
+      "viewProfile": "View profile",
+      "viewNamed": "View {name}'s profile"
+    },
+    "course": {
+      "untitled": "Untitled course",
+      "summaryPending": "Course introduction coming soon.",
+      "teacher": "Teacher",
+      "duration": "Lesson length",
+      "minutes": "{count} min",
+      "referencePrice": "Reference price",
+      "free": "No fee listed",
+      "viewDetails": "View course",
+      "levels": {
+        "beginner": "Beginner",
+        "elementary": "Elementary",
+        "intermediate": "Intermediate",
+        "advanced": "Advanced",
+        "all": "All levels"
+      }
+    },
+    "home": {
+      "metaTitle": "Learn Chinese for real life",
+      "metaDescription": "Discover verified Chinese teachers and published courses, then continue from browsing to booking in one secure platform.",
+      "eyebrow": "International Chinese · Public Beta",
+      "title": "Learn Chinese for real life, with teachers you can trust.",
+      "lead": "Explore verified teacher profiles and practical courses before you create an account. When you are ready, continue straight to a booking request.",
+      "findTeacher": "Find a teacher",
+      "exploreCourses": "Explore courses",
+      "trustNote": "Browse first. Registration is only needed when you want to book or join a learning space.",
+      "stepsEyebrow": "A clear learning path",
+      "stepsTitle": "From curiosity to conversation in three steps",
+      "stepsLead": "Choose with real information, agree on a lesson with your teacher, and keep your learning work together.",
+      "stepOneTitle": "Discover",
+      "stepOneBody": "Compare verified profiles, teaching languages, specialities and published courses.",
+      "stepTwoTitle": "Request",
+      "stepTwoBody": "Send a booking request in your own time zone. The teacher confirms before a lesson is scheduled.",
+      "stepThreeTitle": "Learn",
+      "stepThreeBody": "Meet in class, complete assignments and continue practising Chinese between lessons.",
+      "teachersEyebrow": "People who teach",
+      "teachersTitle": "Meet verified teachers",
+      "teachersLead": "Every public profile belongs to an enabled teacher who has passed the platform review.",
+      "viewAllTeachers": "View all teachers",
+      "noTeachersTitle": "Our first teachers are preparing",
+      "noTeachersBody": "The production catalogue is intentionally honest: verified profiles will appear here as teachers complete review.",
+      "joinAsTeacher": "Apply as a teacher",
+      "coursesEyebrow": "Ways to learn",
+      "coursesTitle": "Explore published courses",
+      "coursesLead": "See lesson focus, level, suggested duration and reference price before deciding what fits.",
+      "viewAllCourses": "View all courses",
+      "noCoursesTitle": "Published courses are coming",
+      "noCoursesBody": "Verified teachers are preparing the first public course descriptions. No sample listings are shown as real inventory.",
+      "valuesEyebrow": "Designed for both sides",
+      "valuesTitle": "A calmer way to begin",
+      "valuesLead": "Learners get clarity before committing; teachers get a professional space built around genuine teaching work.",
+      "studentValueTitle": "For learners",
+      "studentValueBody": "Browse openly, keep bookings and assignments organised, and practise Chinese with context.",
+      "startLearning": "Create a learner account",
+      "teacherValueTitle": "For teachers",
+      "teacherValueBody": "Present your expertise, publish courses after review and manage requests in one workspace.",
+      "finalEyebrow": "Your next conversation",
+      "finalTitle": "Start by finding the person you want to learn with.",
+      "finalBody": "Explore public profiles now. Creating an account takes only a few minutes when you are ready to request a lesson."
+    },
+    "teachers": {
+      "metaTitle": "Verified Chinese teachers",
+      "metaDescription": "Search verified Chinese teachers by speciality and rating, with transparent profiles and reference rates.",
+      "eyebrow": "Teacher directory",
+      "title": "Find a teacher you can trust",
+      "lead": "Browse enabled, verified profiles and choose by expertise, language and teaching approach.",
+      "availableCount": "Verified profiles",
+      "searchLabel": "Search teachers",
+      "searchPlaceholder": "Name, language or teaching focus",
+      "specialtyLabel": "Speciality",
+      "specialtyPlaceholder": "e.g. conversation or HSK",
+      "ratingLabel": "Minimum rating",
+      "anyRating": "Any rating",
+      "ratingFour": "4.0 and above",
+      "ratingFourFive": "4.5 and above",
+      "ratingFourEight": "4.8 and above",
+      "emptyTitle": "No teachers match these filters",
+      "emptyBody": "Try a broader search or clear the filters. New verified teachers will appear as they complete review.",
+      "results": "{count} teachers",
+      "verifiedOnly": "Verified profiles only"
+    },
+    "courses": {
+      "metaTitle": "Published Chinese courses",
+      "metaDescription": "Browse published Chinese courses by topic and level before creating an account.",
+      "eyebrow": "Course directory",
+      "title": "Choose a course for the Chinese you need",
+      "lead": "Explore published courses from verified teachers, with clear focus, level and reference pricing.",
+      "publishedCount": "Published courses",
+      "searchLabel": "Search courses",
+      "searchPlaceholder": "Course title, skill or topic",
+      "categoryLabel": "Category",
+      "categoryPlaceholder": "e.g. conversation or HSK",
+      "emptyTitle": "No courses match these filters",
+      "emptyBody": "Try a broader search or clear the filters. Newly approved courses will appear here.",
+      "results": "{count} courses",
+      "publishedOnly": "Published courses only"
+    },
+    "teacherDetail": {
+      "metaTitle": "Teacher profile",
+      "metaDescription": "Review this verified Chinese teacher's experience, teaching approach, courses and reference rate.",
+      "loading": "Loading teacher profile…",
+      "notFoundTitle": "Teacher profile not found",
+      "notFoundBody": "This profile may no longer be public, or the address may be incorrect.",
+      "backToTeachers": "Back to teachers",
+      "signInToBook": "Sign in to request a lesson",
+      "requestBooking": "Request a lesson",
+      "returnToWorkspace": "Return to your workspace",
+      "confirmationRequired": "The teacher must confirm every booking request.",
+      "noCharge": "No payment is taken during the public Beta.",
+      "timezone": "Times are shown in your device time zone: {timezone}.",
+      "aboutEyebrow": "Teacher profile",
+      "aboutTitle": "About this teacher",
+      "location": "Location",
+      "methodEyebrow": "Teaching approach",
+      "methodTitle": "How lessons are taught",
+      "methodPending": "This teacher is still preparing a detailed teaching statement.",
+      "coursesEyebrow": "Published learning",
+      "coursesTitle": "Courses from this teacher",
+      "publishedCourses": "{count} published courses",
+      "noCoursesTitle": "No published courses yet",
+      "noCoursesBody": "You can still review the teacher's profile. Their courses will appear after platform review."
+    },
+    "courseDetail": {
+      "metaTitle": "Course details",
+      "metaDescription": "Review this published Chinese course's focus, level, teacher, duration and reference price.",
+      "loading": "Loading course details…",
+      "notFoundTitle": "Course not found",
+      "notFoundBody": "This course may no longer be published, or the address may be incorrect.",
+      "backToCourses": "Back to courses",
+      "signInToContinue": "Sign in to continue",
+      "openLearningSpace": "Open learning space",
+      "returnToWorkspace": "Return to your workspace",
+      "suggestedCapacity": "Suggested group size",
+      "learners": "{count} learners",
+      "meetTeacher": "View teacher profile",
+      "noPurchaseNotice": "This public Beta does not process course purchases. Prices are shown for reference only.",
+      "overviewEyebrow": "Course overview",
+      "overviewTitle": "What you will work on",
+      "descriptionPending": "The teacher is still preparing the full course description.",
+      "teacherEyebrow": "Your teacher",
+      "verifiedTeacherNote": "This course is published by a verified, enabled teacher.",
+      "viewTeacherProfile": "View full teacher profile",
+      "nextEyebrow": "Ready to continue?",
+      "nextTitle": "Choose the teacher before the timetable",
+      "nextBody": "Review the teacher's profile and request a lesson when you are signed in."
+    },
+    "recovery": {
+      "metaTitle": "Account support",
+      "metaDescription": "Contact real account support for sign-in and recovery help during the public Beta.",
+      "emailSubject": "International Chinese account support",
+      "eyebrow": "Account support",
+      "title": "Get back to your learning safely",
+      "lead": "Automated password reset is not available in this Beta. Our support contact can help verify your request.",
+      "stepOneTitle": "Use your registered email",
+      "stepOneBody": "Contact us from the email address connected to your account whenever possible.",
+      "stepTwoTitle": "Describe the issue",
+      "stepTwoBody": "Tell us whether you cannot sign in, changed email access, or noticed unusual activity. Never send your password.",
+      "stepThreeTitle": "Wait for verification",
+      "stepThreeBody": "Support may ask for non-sensitive account details before making any change.",
+      "securityTitle": "Protect your credentials",
+      "securityBody": "We will never ask for your password, verification code or Gmail app password by email.",
+      "emailSupport": "Email account support",
+      "backToSignIn": "Back to sign in",
+      "supportAddress": "Support address:"
+    },
+    "system": {
+      "403": {
+        "eyebrow": "Access restricted",
+        "title": "This area belongs to another role",
+        "body": "Your account is signed in, but it does not have permission to open this page. Return to your workspace or go back."
+      },
+      "404": {
+        "eyebrow": "Page not found",
+        "title": "We could not find that page",
+        "body": "The address may be outdated or incomplete. Explore the public teacher and course directories instead."
+      },
+      "backHome": "Back to homepage",
+      "goBack": "Go back"
+    },
+    "legal": {
+      "eyebrow": "Public Beta information",
+      "versionLabel": "Version",
+      "version": "Beta 1.0",
+      "updatedLabel": "Last updated",
+      "updatedDate": "9 August 2026",
+      "onThisPage": "On this page",
+      "betaNoticeTitle": "Please review before public promotion",
+      "betaNoticeBody": "This Beta text describes the platform's current behaviour and is provided for product transparency. It is not a substitute for professional legal review.",
+      "contactTitle": "Questions or account requests",
+      "contactBody": "Use the support page to reach the current platform contact. Do not include passwords or verification codes.",
+      "contactAction": "Contact support",
+      "terms": {
+        "title": "Terms of Service",
+        "lead": "These terms explain the practical rules for using the International Chinese public Beta.",
+        "sections": {
+          "service": {
+            "title": "The Beta service",
+            "body": "The platform supports account registration, public teacher and course discovery, booking requests, classrooms, assignments, notifications and Chinese practice. Beta features may change, pause or be withdrawn as the service develops."
+          },
+          "accounts": {
+            "title": "Accounts and roles",
+            "body": "You must provide accurate information, protect your credentials and use only the role assigned to you. Teacher profiles and courses remain non-public until the relevant platform review is complete."
+          },
+          "publicContent": {
+            "title": "Public profiles and courses",
+            "body": "Only enabled, verified teachers and published courses are intended to appear publicly. Reference prices, suggested capacity and descriptions are informational and do not create a purchase or guaranteed place."
+          },
+          "bookings": {
+            "title": "Booking requests",
+            "body": "A learner's request is not confirmed until the teacher accepts it. The current Beta does not take payment. Times use the learner's device time zone and should be checked by both parties."
+          },
+          "conduct": {
+            "title": "Respectful use",
+            "body": "Do not misuse another person's account, disrupt classes, upload unlawful material, harass users or attempt to bypass access controls. We may restrict an account to protect users and the service."
+          },
+          "availability": {
+            "title": "Availability and limitations",
+            "body": "The Beta is provided on an evolving basis without guaranteed uninterrupted availability. Real-time audio and video may not connect on strict networks because TURN relay service is not yet included."
+          }
+        }
+      },
+      "privacy": {
+        "title": "Privacy Notice",
+        "lead": "This notice summarises what the public Beta currently stores and why.",
+        "sections": {
+          "data": {
+            "title": "Information we collect",
+            "body": "We store registration details, role and profile information, session records, learning activity, bookings, classes, assignments, messages, notifications and files you intentionally provide."
+          },
+          "use": {
+            "title": "How information is used",
+            "body": "Information is used to operate accounts, verify teachers, publish approved content, coordinate learning, protect the service and provide account support. The Beta does not use a paid external AI service."
+          },
+          "sessions": {
+            "title": "Sessions and security",
+            "body": "Authentication uses database-backed sessions and secure HttpOnly cookies in production. Verification codes expire, and sensitive service credentials are not stored in browser code."
+          },
+          "files": {
+            "title": "Files and object storage",
+            "body": "Private uploads are stored in access-controlled object storage. Downloads require an authorisation check before a short-lived signed link is issued. File type, size and quota rules apply."
+          },
+          "retention": {
+            "title": "Retention and Beta operations",
+            "body": "Data is retained while needed to operate the Beta, maintain security and meet reasonable support obligations. Backups may remain for their scheduled retention period after an operational change."
+          },
+          "rights": {
+            "title": "Questions and requests",
+            "body": "To ask about your data or request an account change, use the published support contact. We may need to verify that the request belongs to the account holder before acting."
+          }
+        }
+      }
+    },
+    "booking": {
+      "noChargeNotice": "No payment is taken during the public Beta.",
+      "submitting": "Sending…",
+      "dialogTitle": "Request a lesson",
+      "successBody": "Your request has been sent to {teacher}. It is not confirmed until the teacher accepts it.",
+      "courseLabel": "Course",
+      "durationOption": "{minutes} minutes",
+      "intro": "Send {teacher} a lesson request. You can review the details before submitting.",
+      "defaultTopic": "Practical Chinese lesson",
+      "durationLegend": "Lesson duration",
+      "cancel": "Cancel",
+      "messageLabel": "Message to the teacher (optional)",
+      "pendingStatus": "Waiting for teacher confirmation",
+      "messagePlaceholder": "Share your goals, questions or anything the teacher should know.",
+      "topicPlaceholder": "For example: workplace introductions or HSK 4 speaking",
+      "errors": {
+        "startInvalid": "Choose a valid start time.",
+        "startTooLate": "That date is too far ahead. Choose an earlier time.",
+        "topicRequired": "Tell the teacher what you would like to work on.",
+        "conflict": "That time is no longer available. Choose another time and try again.",
+        "startPast": "Choose a time in the future.",
+        "submitFailed": "Your request could not be sent. Check your connection and try again."
+      },
+      "startLabel": "Preferred start time",
+      "successTime": "Requested time: {time}",
+      "successTitle": "Lesson request sent",
+      "submit": "Send request",
+      "confirmationNotice": "The teacher must confirm this request before it becomes a scheduled lesson.",
+      "timezoneHelp": "Times are shown in your device time zone: {timezone}.",
+      "customCourseOption": "A custom lesson with this teacher",
+      "topicLabel": "Learning topic",
+      "goToStudentHome": "Go to student home",
+      "stayHere": "Stay on this page",
+      "statusLabel": "Request status"
+    }
+  },
+  "account": {
+    "password": {
+      "mustResetDescription": "For your security, create a new password before continuing to your workspace.",
+      "description": "Choose a strong password that you do not use for another service.",
+      "new": "New password",
+      "mustResetTitle": "Change your temporary password",
+      "confirm": "Confirm new password",
+      "eyebrow": "Account security",
+      "rules": {
+        "number": "At least one number",
+        "letter": "Uppercase and lowercase letters",
+        "length": "At least 8 characters"
+      },
+      "errors": {
+        "strength": "Your new password does not meet all security requirements.",
+        "failed": "The password could not be changed. Check your current password and try again.",
+        "mismatch": "The new passwords do not match."
+      },
+      "success": "Password updated successfully.",
+      "submit": "Update password",
+      "title": "Change password",
+      "current": "Current password"
+    }
+  },
+  "studentHome": {
+    "learner": "Learner",
+    "common": {
+      "notAvailable": "Not available",
+      "priceOnRequest": "Ask the teacher",
+      "teacherFallback": "Chinese teacher"
+    },
+    "header": {
+      "title": "Good to see you, {name}.",
+      "lead": "Your workspace brings the next useful step forward, without turning learning into a wall of numbers.",
+      "timezone": "Times use your device time zone: {timezone}"
+    },
+    "focus": {
+      "seal": "NOW",
+      "lessonEyebrow": "Today's focus · Live lesson",
+      "lessonTitle": "Your next conversation: {topic}",
+      "lessonDescription": "Meet {teacher} at {time}. Your confirmed classroom is ready.",
+      "assignmentEyebrow": "Today's focus · Assignment",
+      "assignmentTitle": "Continue “{title}”",
+      "assignmentDescription": "From {course} · due {due}. Your saved progress stays with the assignment.",
+      "requestEyebrow": "Today's focus · Booking",
+      "requestTitle": "Your lesson request is with the teacher",
+      "requestDescription": "{teacher} is reviewing your request for {time}. You can check the teacher profile while you wait.",
+      "discoverEyebrow": "Today's focus · Discover",
+      "discoverTitle": "Find the teacher who fits your Chinese",
+      "discoverDescription": "Browse verified profiles and choose by teaching focus, language and reference rate."
+    },
+    "actions": {
+      "enterClassroom": "Enter classroom",
+      "continueAssignment": "Continue assignment",
+      "viewTeacher": "View teacher",
+      "findTeacher": "Find a teacher",
+      "retry": "Try again",
+      "confirmCancel": "Cancel booking",
+      "keepBooking": "Keep booking",
+      "cancelling": "Cancelling…",
+      "cancelBooking": "Cancel",
+      "openAssignments": "Open assignments",
+      "viewAllTeachers": "View all teachers",
+      "viewAllCourses": "View all courses",
+      "viewCourse": "View course"
+    },
+    "appointments": {
+      "eyebrow": "Next confirmed lesson",
+      "title": "Your next live class",
+      "minutes": "{count} min",
+      "defaultTopic": "Chinese conversation practice",
+      "cancelTitle": "Cancel this booking?",
+      "cancelConfirm": "Cancel “{topic}”? The teacher will be notified.",
+      "emptyMark": "OPEN",
+      "emptyTitle": "No confirmed lesson yet",
+      "emptyBody": "Choose a verified teacher when you are ready to schedule your next conversation.",
+      "pendingTitle": "Waiting for teacher confirmation",
+      "status": {
+        "pending": "Awaiting confirmation",
+        "accepted": "Confirmed",
+        "rejected": "Not accepted",
+        "cancelled": "Cancelled",
+        "completed": "Completed",
+        "unknown": "Status unavailable"
+      }
+    },
+    "assignments": {
+      "eyebrow": "Learning work",
+      "title": "Assignments to finish",
+      "noDeadline": "No deadline",
+      "defaultTitle": "Learning assignment",
+      "courseFallback": "Published course",
+      "due": "Due {date}",
+      "draft": "Saved draft",
+      "notStarted": "Not started",
+      "draftMark": "D",
+      "taskMark": "A",
+      "emptyMark": "CLEAR",
+      "emptyTitle": "You are clear for now",
+      "emptyBody": "Published assignments that still need your work will appear here."
+    },
+    "teachers": {
+      "eyebrow": "Verified guidance",
+      "title": "Teachers worth meeting",
+      "lead": "These are real, enabled teacher profiles that have passed platform review.",
+      "avatarAlt": "Portrait of {name}",
+      "seal": "T",
+      "verified": "Verified",
+      "profilePending": "Professional profile in progress",
+      "experience": "Experience",
+      "years": "{count} years",
+      "referenceRate": "Reference rate",
+      "emptyTitle": "Verified teachers are preparing",
+      "emptyBody": "No sample profiles are shown as real teachers. Approved profiles will appear here."
+    },
+    "courses": {
+      "eyebrow": "Published learning",
+      "title": "Courses to explore",
+      "lead": "Review the focus, teacher, lesson length and reference price before choosing.",
+      "coverAlt": "Cover for {title}",
+      "coverMark": "CHINESE · IN CONTEXT",
+      "defaultTitle": "Chinese course",
+      "categoryFallback": "General Chinese",
+      "summaryPending": "The teacher is preparing the course introduction.",
+      "minutes": "{count} min",
+      "emptyMark": "C",
+      "emptyTitle": "Published courses are coming",
+      "emptyBody": "Courses will appear after a verified teacher publishes them and platform review is complete."
+    },
+    "messages": {
+      "cancelled": "The booking has been cancelled."
+    },
+    "errors": {
+      "schedule": "Your schedule could not be loaded. Other learning tools are still available.",
+      "assignments": "Assignments could not be loaded. Try this section again.",
+      "teachers": "Teacher recommendations could not be loaded. Course discovery still works.",
+      "courses": "Course recommendations could not be loaded. Teacher discovery still works.",
+      "cancel": "The booking could not be cancelled. Please try again."
+    }
+  }
 }

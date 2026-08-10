@@ -1,3 +1,30 @@
-@import 'tailwindcss/base';
-@import 'tailwindcss/components';
-@import 'tailwindcss/utilities';
+@use '../styles/tokens';
+@use '../styles/base';
+
+.el-button,
+.el-input__wrapper,
+.el-select__wrapper,
+.el-dialog,
+.el-message-box {
+  font-family: var(--font-body);
+}
+
+.el-button {
+  min-height: 44px;
+  border-radius: var(--radius-sm);
+  font-weight: 650;
+}
+
+.el-input__wrapper,
+.el-select__wrapper {
+  min-height: 44px;
+  border-radius: var(--radius-sm);
+}
+
+.el-dialog,
+.el-message-box {
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-lg);
+}
