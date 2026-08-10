@@ -1,6 +1,6 @@
 import axios from 'axios'
-import { ElMessage } from 'element-plus'
 import { API_BASE_URL } from '@/config/runtime'
+import i18n from '@/i18n'
 
 const AUTH_ENDPOINTS = new Set([
   '/auth/login',
@@ -11,6 +11,22 @@ const AUTH_ENDPOINTS = new Set([
 ])
 
 let unauthorizedEventPending = false
+let messageComponentPromise = null
+
+function showErrorMessage(message) {
+  if (!messageComponentPromise) {
+    messageComponentPromise = Promise.all([
+      import('element-plus/es/components/message/index'),
+      import('element-plus/theme-chalk/el-message.css')
+    ]).then(([module]) => module.ElMessage)
+  }
+
+  messageComponentPromise
+    .then((ElMessage) => ElMessage.error(message))
+    .catch(() => {
+      console.error(message)
+    })
+}
 
 const instance = axios.create({
   baseURL: API_BASE_URL,
@@ -48,6 +64,15 @@ function handleErrorResponse(error) {
     responseData?.code ?? error?.response?.status ?? error?.status
   const requestPath = String(error?.config?.url || '').split('?')[0]
 
+  if (!error?.response && typeof window !== 'undefined') {
+    error.isNetworkError = true
+    window.dispatchEvent(
+      new CustomEvent('network:unavailable', {
+        detail: { requestPath }
+      })
+    )
+  }
+
   if (
     Number(errorCode) === 401 &&
     !AUTH_ENDPOINTS.has(requestPath) &&
@@ -55,15 +80,22 @@ function handleErrorResponse(error) {
     typeof window !== 'undefined'
   ) {
     unauthorizedEventPending = true
-    window.dispatchEvent(new CustomEvent('auth:unauthorized'))
+    window.dispatchEvent(
+      new CustomEvent('auth:unauthorized', {
+        detail: { reason: 'expired', requestPath }
+      })
+    )
     window.setTimeout(() => {
       unauthorizedEventPending = false
     }, 0)
   }
 
-  if (Number(errorCode) >= 400 && Number(errorCode) !== 401) {
-    const message = responseData?.msg || responseData?.message || '服务异常'
-    ElMessage.error(String(message))
+  if (
+    Number(errorCode) >= 400 &&
+    Number(errorCode) !== 401 &&
+    !AUTH_ENDPOINTS.has(requestPath)
+  ) {
+    showErrorMessage(i18n.global.t('common.requestFailed'))
     error.messageShown = true
   }
 

@@ -33,6 +33,7 @@ export const useUserStore = defineStore('big-store', () => {
   const profile = ref(null)
   const sessionRestored = ref(false)
   const isRestoring = ref(false)
+  const restoreError = ref(null)
   let restorePromise = null
 
   const isAuthenticated = computed(() =>
@@ -55,6 +56,7 @@ export const useUserStore = defineStore('big-store', () => {
 
     role.value = resolvedRole
     profile.value = { ...nextProfile, role: resolvedRole }
+    restoreError.value = null
     sessionRestored.value = true
     return profile.value
   }
@@ -70,11 +72,21 @@ export const useUserStore = defineStore('big-store', () => {
     if (restorePromise) return restorePromise
 
     isRestoring.value = true
+    restoreError.value = null
     restorePromise = getSession()
       .then((response) => setSession(response.data?.data))
-      .catch(() => {
-        clearSession()
-        return null
+      .catch((error) => {
+        if (Number(error?.response?.status) === 401) {
+          clearSession()
+          return null
+        }
+
+        restoreError.value =
+          error?.response?.data?.msg ||
+          error?.message ||
+          'Unable to restore the session'
+        sessionRestored.value = true
+        return profile.value
       })
       .finally(() => {
         isRestoring.value = false
@@ -107,6 +119,7 @@ export const useUserStore = defineStore('big-store', () => {
     profile,
     sessionRestored,
     isRestoring,
+    restoreError,
     isAuthenticated,
     setSession,
     clearSession,

@@ -1,117 +1,356 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
+  ArrowRight,
   Calendar,
-  ChatLineRound,
-  CircleCheck,
   Clock,
-  Reading,
+  Document,
   Refresh,
-  User
+  User,
+  VideoCamera
 } from '@element-plus/icons-vue'
 
-import { cancelAppointment, getAppointments, getCourses } from '@/api/platform'
+import {
+  cancelAppointment,
+  getAppointments,
+  getCourseAssignments,
+  getCourses,
+  getTeachers
+} from '@/api/platform'
 import { useUserStore } from '@/stores'
 
 const router = useRouter()
 const userStore = useUserStore()
+const { locale, t } = useI18n()
+
 const appointments = ref([])
+const assignments = ref([])
+const recommendedTeachers = ref([])
 const recommendedCourses = ref([])
-const loading = ref(false)
-const loadError = ref('')
+const scheduleLoading = ref(true)
+const assignmentsLoading = ref(true)
+const teachersLoading = ref(true)
+const coursesLoading = ref(true)
+const scheduleError = ref('')
+const assignmentsError = ref('')
+const teachersError = ref('')
+const coursesError = ref('')
 const cancellingId = ref(null)
 
 const profile = computed(() => userStore.profile || {})
-const firstName = computed(() => profile.value.displayName || '同学')
+const firstName = computed(
+  () => profile.value.displayName || t('studentHome.learner')
+)
+const dateLocale = computed(() => (locale.value === 'zh' ? 'zh-CN' : 'en-US'))
+const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
 
-const statusMeta = {
-  pending: { label: '等待教师确认', type: 'warning' },
-  accepted: { label: '已确认', type: 'success' },
-  rejected: { label: '教师未接受', type: 'danger' },
-  cancelled: { label: '已取消', type: 'info' },
-  completed: { label: '已完成', type: '' }
+const formatDate = (value, options) => {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return t('studentHome.common.notAvailable')
+  return new Intl.DateTimeFormat(dateLocale.value, options).format(date)
 }
 
-const stats = computed(() => [
-  {
-    label: '待确认预约',
-    value: appointments.value.filter((item) => item.status === 'pending')
-      .length,
-    icon: Clock,
-    tone: 'amber'
-  },
-  {
-    label: '已确认课堂',
-    value: appointments.value.filter((item) => item.status === 'accepted')
-      .length,
-    icon: Calendar,
-    tone: 'blue'
-  },
-  {
-    label: '已完成学习',
-    value: appointments.value.filter((item) => item.status === 'completed')
-      .length,
-    icon: CircleCheck,
-    tone: 'green'
-  },
-  {
-    label: '中文水平',
-    value: profile.value.chineseLevel || '待评估',
-    icon: Reading,
-    tone: 'violet'
-  }
-])
-
-const upcomingAppointments = computed(() =>
-  appointments.value
-    .filter((item) => ['pending', 'accepted'].includes(item.status))
-    .sort(
-      (left, right) =>
-        Date.parse(left.scheduledStart) - Date.parse(right.scheduledStart)
-    )
-)
-
-const formatTime = (value) =>
-  new Intl.DateTimeFormat('zh-CN', {
-    month: 'long',
+const formatLessonTime = (value) =>
+  formatDate(value, {
+    month: 'short',
     day: 'numeric',
     weekday: 'short',
     hour: '2-digit',
     minute: '2-digit'
-  }).format(new Date(value))
+  })
 
-const errorMessage = (error, fallback) =>
-  error?.response?.data?.msg || error?.message || fallback
+const formatDueDate = (value) =>
+  value
+    ? formatDate(value, {
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      })
+    : t('studentHome.assignments.noDeadline')
 
-const loadDashboard = async () => {
-  loading.value = true
-  loadError.value = ''
-
-  try {
-    const [appointmentResult, courseResult] = await Promise.all([
-      getAppointments({ page: 1, pageSize: 20 }),
-      getCourses({ page: 1, pageSize: 3 })
-    ])
-    appointments.value = appointmentResult?.items ?? []
-    recommendedCourses.value = courseResult?.items ?? []
-  } catch (error) {
-    loadError.value = errorMessage(error, '学习数据加载失败，请稍后重试')
-  } finally {
-    loading.value = false
+const formatCurrency = (cents) => {
+  if (!Number.isFinite(Number(cents)) || Number(cents) <= 0) {
+    return t('studentHome.common.priceOnRequest')
   }
+  return new Intl.NumberFormat(dateLocale.value, {
+    style: 'currency',
+    currency: 'CNY',
+    maximumFractionDigits: 0
+  }).format(Number(cents) / 100)
+}
+
+const todayLabel = computed(() =>
+  new Intl.DateTimeFormat(dateLocale.value, {
+    month: 'long',
+    day: 'numeric',
+    weekday: 'long'
+  }).format(new Date())
+)
+
+const futureAppointments = computed(() => {
+  const now = Date.now()
+  return appointments.value
+    .filter((item) => {
+      const endpoint = Date.parse(item.scheduledEnd || item.scheduledStart)
+      return (
+        ['pending', 'accepted'].includes(item.status) &&
+        Number.isFinite(endpoint) &&
+        endpoint > now
+      )
+    })
+    .sort(
+      (left, right) =>
+        Date.parse(left.scheduledStart) - Date.parse(right.scheduledStart)
+    )
+})
+
+const nextConfirmedLesson = computed(
+  () =>
+    futureAppointments.value.find((item) => item.status === 'accepted') || null
+)
+const pendingRequests = computed(() =>
+  futureAppointments.value
+    .filter((item) => item.status === 'pending')
+    .slice(0, 2)
+)
+const pendingAssignments = computed(() => {
+  const now = Date.now()
+  return assignments.value
+    .filter((item) => {
+      const submissionStatus = item.submission?.status
+      const dueAt = item.dueAt ? Date.parse(item.dueAt) : null
+      return (
+        !['submitted', 'graded'].includes(submissionStatus) &&
+        (dueAt === null || (Number.isFinite(dueAt) && dueAt > now))
+      )
+    })
+    .sort((left, right) => {
+      if (!left.dueAt && !right.dueAt) return 0
+      if (!left.dueAt) return 1
+      if (!right.dueAt) return -1
+      return Date.parse(left.dueAt) - Date.parse(right.dueAt)
+    })
+})
+const nextAssignment = computed(() => pendingAssignments.value[0] || null)
+const coreLoading = computed(
+  () => scheduleLoading.value || assignmentsLoading.value
+)
+
+const primaryAction = computed(() => {
+  const lesson = nextConfirmedLesson.value
+  if (lesson?.classroom) {
+    return {
+      kind: 'classroom',
+      icon: VideoCamera,
+      eyebrow: t('studentHome.focus.lessonEyebrow'),
+      title: t('studentHome.focus.lessonTitle', {
+        topic: lesson.topic || t('studentHome.appointments.defaultTopic')
+      }),
+      description: t('studentHome.focus.lessonDescription', {
+        teacher:
+          lesson.teacher?.displayName ||
+          t('studentHome.common.teacherFallback'),
+        time: formatLessonTime(lesson.scheduledStart)
+      }),
+      label: t('studentHome.actions.enterClassroom'),
+      payload: lesson
+    }
+  }
+  if (nextAssignment.value) {
+    return {
+      kind: 'assignment',
+      icon: Document,
+      eyebrow: t('studentHome.focus.assignmentEyebrow'),
+      title: t('studentHome.focus.assignmentTitle', {
+        title:
+          nextAssignment.value.title ||
+          t('studentHome.assignments.defaultTitle')
+      }),
+      description: t('studentHome.focus.assignmentDescription', {
+        course:
+          nextAssignment.value.course?.title ||
+          t('studentHome.assignments.courseFallback'),
+        due: formatDueDate(nextAssignment.value.dueAt)
+      }),
+      label: t('studentHome.actions.continueAssignment'),
+      payload: nextAssignment.value
+    }
+  }
+  const request = pendingRequests.value[0]
+  if (request) {
+    return {
+      kind: 'request',
+      icon: Clock,
+      eyebrow: t('studentHome.focus.requestEyebrow'),
+      title: t('studentHome.focus.requestTitle'),
+      description: t('studentHome.focus.requestDescription', {
+        teacher:
+          request.teacher?.displayName ||
+          t('studentHome.common.teacherFallback'),
+        time: formatLessonTime(request.scheduledStart)
+      }),
+      label: t('studentHome.actions.viewTeacher'),
+      payload: request
+    }
+  }
+  return {
+    kind: 'discover',
+    icon: User,
+    eyebrow: t('studentHome.focus.discoverEyebrow'),
+    title: t('studentHome.focus.discoverTitle'),
+    description: t('studentHome.focus.discoverDescription'),
+    label: t('studentHome.actions.findTeacher'),
+    payload: null
+  }
+})
+
+const appointmentStatusLabel = (status) =>
+  t(
+    {
+      pending: 'studentHome.appointments.status.pending',
+      accepted: 'studentHome.appointments.status.accepted',
+      rejected: 'studentHome.appointments.status.rejected',
+      cancelled: 'studentHome.appointments.status.cancelled',
+      completed: 'studentHome.appointments.status.completed'
+    }[status] || 'studentHome.appointments.status.unknown'
+  )
+
+const loadSchedule = async () => {
+  scheduleLoading.value = true
+  scheduleError.value = ''
+  try {
+    const result = await getAppointments({ page: 1, pageSize: 50 })
+    appointments.value = result?.items ?? []
+  } catch {
+    appointments.value = []
+    scheduleError.value = t('studentHome.errors.schedule')
+  } finally {
+    scheduleLoading.value = false
+  }
+}
+
+const loadAssignments = async () => {
+  assignmentsLoading.value = true
+  assignmentsError.value = ''
+  try {
+    const result = await getCourses({ page: 1, pageSize: 8 })
+    const visibleCourses = result?.items ?? []
+    if (!visibleCourses.length) {
+      assignments.value = []
+      return
+    }
+
+    const results = await Promise.allSettled(
+      visibleCourses.map((course) => getCourseAssignments(course.id))
+    )
+    if (!results.some((item) => item.status === 'fulfilled')) {
+      throw new Error('No assignment source could be loaded')
+    }
+
+    assignments.value = results.flatMap((item, index) =>
+      item.status === 'fulfilled'
+        ? (item.value?.items ?? []).map((assignment) => ({
+            ...assignment,
+            course: visibleCourses[index]
+          }))
+        : []
+    )
+  } catch {
+    assignments.value = []
+    assignmentsError.value = t('studentHome.errors.assignments')
+  } finally {
+    assignmentsLoading.value = false
+  }
+}
+
+const loadTeachers = async () => {
+  teachersLoading.value = true
+  teachersError.value = ''
+  try {
+    const result = await getTeachers({ page: 1, pageSize: 3 })
+    recommendedTeachers.value = result?.items ?? []
+  } catch {
+    recommendedTeachers.value = []
+    teachersError.value = t('studentHome.errors.teachers')
+  } finally {
+    teachersLoading.value = false
+  }
+}
+
+const loadCourses = async () => {
+  coursesLoading.value = true
+  coursesError.value = ''
+  try {
+    const result = await getCourses({ page: 1, pageSize: 3 })
+    recommendedCourses.value = result?.items ?? []
+  } catch {
+    recommendedCourses.value = []
+    coursesError.value = t('studentHome.errors.courses')
+  } finally {
+    coursesLoading.value = false
+  }
+}
+
+const loadDashboard = () =>
+  Promise.allSettled([
+    loadSchedule(),
+    loadAssignments(),
+    loadTeachers(),
+    loadCourses()
+  ])
+
+const openTeacher = (teacherId) => {
+  if (teacherId) {
+    router.push({ name: 'publicTeacherDetail', params: { teacherId } })
+  }
+}
+const openCourse = (courseId) => {
+  if (courseId) {
+    router.push({ name: 'publicCourseDetail', params: { courseId } })
+  }
+}
+const openAssignment = (assignment) =>
+  router.push({
+    name: 'homeWork',
+    query: {
+      courseId: assignment.courseId || assignment.course?.id,
+      assignmentId: assignment.id
+    }
+  })
+const enterClassroom = (appointment) => {
+  if (appointment.classroom?.id) {
+    router.push({
+      name: 'liveClass',
+      query: { classroomId: appointment.classroom.id }
+    })
+  }
+}
+
+const runPrimaryAction = () => {
+  const action = primaryAction.value
+  if (action.kind === 'classroom') return enterClassroom(action.payload)
+  if (action.kind === 'assignment') return openAssignment(action.payload)
+  if (action.kind === 'request') {
+    return openTeacher(action.payload.teacher?.id || action.payload.teacherId)
+  }
+  router.push({ name: 'publicTeachers' })
 }
 
 const cancelBooking = async (appointment) => {
   try {
     await ElMessageBox.confirm(
-      `确定取消“${appointment.topic}”的预约吗？`,
-      '取消预约',
+      t('studentHome.appointments.cancelConfirm', {
+        topic: appointment.topic || t('studentHome.appointments.defaultTopic')
+      }),
+      t('studentHome.appointments.cancelTitle'),
       {
         type: 'warning',
-        confirmButtonText: '确认取消',
-        cancelButtonText: '保留预约'
+        confirmButtonText: t('studentHome.actions.confirmCancel'),
+        cancelButtonText: t('studentHome.actions.keepBooking')
       }
     )
   } catch {
@@ -121,619 +360,1426 @@ const cancelBooking = async (appointment) => {
   cancellingId.value = appointment.id
   try {
     await cancelAppointment(appointment.id)
-    ElMessage.success('预约已取消')
-    await loadDashboard()
-  } catch (error) {
-    ElMessage.error(errorMessage(error, '取消预约失败'))
+    ElMessage.success(t('studentHome.messages.cancelled'))
+    await loadSchedule()
+  } catch {
+    ElMessage.error(t('studentHome.errors.cancel'))
   } finally {
     cancellingId.value = null
   }
-}
-
-const enterClassroom = (appointment) => {
-  router.push({
-    name: 'liveClass',
-    query: { classroomId: appointment.classroom.id }
-  })
 }
 
 onMounted(loadDashboard)
 </script>
 
 <template>
-  <section class="dashboard-page">
-    <header class="welcome-panel">
+  <div class="student-home">
+    <header class="page-intro">
       <div>
-        <p>LEARNING DASHBOARD</p>
-        <h1>{{ firstName }}，今天也一起说中文吧</h1>
-        <span
-          >你的预约、课堂与课程进度都来自平台实时数据，刷新页面也不会丢失。</span
-        >
-        <div class="welcome-actions">
-          <el-button
-            type="primary"
-            size="large"
-            @click="router.push({ name: 'orderTeacher' })"
-          >
-            预约中文老师
-          </el-button>
-          <el-button
-            size="large"
-            @click="router.push({ name: 'onlineCourse' })"
-          >
-            浏览在线课程
-          </el-button>
-        </div>
+        <p class="eyebrow">{{ todayLabel }}</p>
+        <h1>{{ t('studentHome.header.title', { name: firstName }) }}</h1>
+        <p class="page-lead">{{ t('studentHome.header.lead') }}</p>
       </div>
-      <div class="welcome-mark">你好</div>
+      <p class="timezone-note">
+        <Clock aria-hidden="true" />
+        {{ t('studentHome.header.timezone', { timezone: timeZone }) }}
+      </p>
     </header>
 
-    <el-alert
-      v-if="loadError"
-      class="load-alert"
-      type="error"
-      show-icon
-      :closable="false"
-      :title="loadError"
+    <section
+      class="focus-card"
+      aria-labelledby="today-focus-title"
+      :aria-busy="coreLoading"
     >
-      <template #default>
-        <el-button link type="primary" :icon="Refresh" @click="loadDashboard">
-          重新加载
-        </el-button>
-      </template>
-    </el-alert>
+      <div class="focus-decoration" aria-hidden="true">
+        <span>{{ t('studentHome.focus.seal') }}</span>
+      </div>
+      <div v-if="coreLoading" class="focus-loading">
+        <span class="skeleton-line skeleton-line--short"></span>
+        <span class="skeleton-line skeleton-line--title"></span>
+        <span class="skeleton-line"></span>
+        <span class="skeleton-button"></span>
+      </div>
+      <div v-else class="focus-copy">
+        <p class="eyebrow eyebrow--light">{{ primaryAction.eyebrow }}</p>
+        <h2 id="today-focus-title">{{ primaryAction.title }}</h2>
+        <p>{{ primaryAction.description }}</p>
+        <button type="button" class="primary-action" @click="runPrimaryAction">
+          <component :is="primaryAction.icon" aria-hidden="true" />
+          <span>{{ primaryAction.label }}</span>
+          <ArrowRight aria-hidden="true" />
+        </button>
+      </div>
+    </section>
 
-    <div class="stat-grid" v-loading="loading">
-      <article
-        v-for="item in stats"
-        :key="item.label"
-        :class="['stat-card', item.tone]"
-      >
-        <el-icon><component :is="item.icon" /></el-icon>
-        <div>
-          <strong>{{ item.value }}</strong>
-          <span>{{ item.label }}</span>
-        </div>
-      </article>
-    </div>
-
-    <main class="dashboard-grid">
-      <section class="panel appointment-panel">
+    <div class="learning-grid">
+      <section class="panel" aria-labelledby="next-lesson-title">
         <header class="panel-header">
           <div>
-            <p>UPCOMING</p>
-            <h2>接下来的学习安排</h2>
+            <p class="eyebrow">{{ t('studentHome.appointments.eyebrow') }}</p>
+            <h2 id="next-lesson-title">
+              {{ t('studentHome.appointments.title') }}
+            </h2>
           </div>
-          <el-button
-            text
-            type="primary"
-            @click="router.push({ name: 'orderTeacher' })"
-          >
-            新建预约
-          </el-button>
+          <Calendar aria-hidden="true" />
         </header>
 
-        <div v-if="upcomingAppointments.length" class="appointment-list">
-          <article
-            v-for="appointment in upcomingAppointments"
-            :key="appointment.id"
-          >
-            <div class="date-tile">
-              <strong>{{
-                new Date(appointment.scheduledStart).getDate()
-              }}</strong>
-              <span
-                >{{
-                  new Date(appointment.scheduledStart).getMonth() + 1
+        <div v-if="scheduleLoading" class="resource-loading" aria-live="polite">
+          <span class="skeleton-line skeleton-line--short"></span>
+          <span class="skeleton-line skeleton-line--title"></span>
+          <span class="skeleton-line"></span>
+        </div>
+        <div v-else-if="scheduleError" class="resource-state" role="alert">
+          <p>{{ scheduleError }}</p>
+          <button type="button" class="text-action" @click="loadSchedule">
+            <Refresh aria-hidden="true" />
+            {{ t('studentHome.actions.retry') }}
+          </button>
+        </div>
+
+        <template v-else>
+          <article v-if="nextConfirmedLesson" class="lesson-card">
+            <div class="lesson-date" aria-hidden="true">
+              <strong>
+                {{
+                  formatDate(nextConfirmedLesson.scheduledStart, {
+                    day: '2-digit'
+                  })
                 }}
-                月</span
-              >
+              </strong>
+              <span>
+                {{
+                  formatDate(nextConfirmedLesson.scheduledStart, {
+                    month: 'short'
+                  })
+                }}
+              </span>
             </div>
-            <div class="appointment-copy">
-              <div>
-                <h3>{{ appointment.topic }}</h3>
-                <el-tag
-                  :type="statusMeta[appointment.status]?.type"
-                  size="small"
-                >
-                  {{ statusMeta[appointment.status]?.label }}
-                </el-tag>
+            <div class="lesson-copy">
+              <div class="status-line">
+                <span class="status-badge">
+                  {{ appointmentStatusLabel(nextConfirmedLesson.status) }}
+                </span>
+                <span>
+                  {{
+                    t('studentHome.appointments.minutes', {
+                      count: nextConfirmedLesson.durationMinutes
+                    })
+                  }}
+                </span>
               </div>
+              <h3>
+                {{
+                  nextConfirmedLesson.topic ||
+                  t('studentHome.appointments.defaultTopic')
+                }}
+              </h3>
               <p>
-                <el-icon><User /></el-icon>
-                {{ appointment.teacher.displayName }}
-                <span>·</span>
-                {{ formatTime(appointment.scheduledStart) }}
-                <span>·</span>
-                {{ appointment.durationMinutes }} 分钟
+                {{
+                  nextConfirmedLesson.teacher?.displayName ||
+                  t('studentHome.common.teacherFallback')
+                }}
+                · {{ formatLessonTime(nextConfirmedLesson.scheduledStart) }}
               </p>
             </div>
-            <div class="appointment-actions">
-              <el-button
-                v-if="
-                  appointment.status === 'accepted' && appointment.classroom
-                "
-                type="primary"
-                @click="enterClassroom(appointment)"
+            <div class="lesson-actions">
+              <button
+                v-if="nextConfirmedLesson.classroom"
+                type="button"
+                class="secondary-action"
+                @click="enterClassroom(nextConfirmedLesson)"
               >
-                进入课堂
-              </el-button>
-              <el-button
-                plain
-                :loading="cancellingId === appointment.id"
-                @click="cancelBooking(appointment)"
+                <VideoCamera aria-hidden="true" />
+                {{ t('studentHome.actions.enterClassroom') }}
+              </button>
+              <button
+                type="button"
+                class="quiet-action"
+                :disabled="cancellingId === nextConfirmedLesson.id"
+                @click="cancelBooking(nextConfirmedLesson)"
               >
-                取消
-              </el-button>
+                {{
+                  cancellingId === nextConfirmedLesson.id
+                    ? t('studentHome.actions.cancelling')
+                    : t('studentHome.actions.cancelBooking')
+                }}
+              </button>
             </div>
           </article>
-        </div>
-        <el-empty v-else description="当前没有待处理或已确认的预约">
-          <el-button
-            type="primary"
-            @click="router.push({ name: 'orderTeacher' })"
-          >
-            找一位老师
-          </el-button>
-        </el-empty>
+          <div v-else class="resource-state resource-state--empty">
+            <span class="state-mark" aria-hidden="true">
+              {{ t('studentHome.appointments.emptyMark') }}
+            </span>
+            <div>
+              <h3>{{ t('studentHome.appointments.emptyTitle') }}</h3>
+              <p>{{ t('studentHome.appointments.emptyBody') }}</p>
+            </div>
+            <button
+              type="button"
+              class="text-action"
+              @click="router.push({ name: 'orderTeacher' })"
+            >
+              {{ t('studentHome.actions.findTeacher') }}
+              <ArrowRight aria-hidden="true" />
+            </button>
+          </div>
+
+          <div v-if="pendingRequests.length" class="request-list">
+            <p class="request-heading">
+              {{ t('studentHome.appointments.pendingTitle') }}
+            </p>
+            <article v-for="request in pendingRequests" :key="request.id">
+              <div>
+                <strong>
+                  {{
+                    request.topic || t('studentHome.appointments.defaultTopic')
+                  }}
+                </strong>
+                <span>
+                  {{
+                    request.teacher?.displayName ||
+                    t('studentHome.common.teacherFallback')
+                  }}
+                  · {{ formatLessonTime(request.scheduledStart) }}
+                </span>
+              </div>
+              <button
+                type="button"
+                class="quiet-action"
+                :disabled="cancellingId === request.id"
+                @click="cancelBooking(request)"
+              >
+                {{
+                  cancellingId === request.id
+                    ? t('studentHome.actions.cancelling')
+                    : t('studentHome.actions.cancelBooking')
+                }}
+              </button>
+            </article>
+          </div>
+        </template>
       </section>
 
-      <aside class="panel quick-panel">
+      <section class="panel" aria-labelledby="pending-assignment-title">
         <header class="panel-header">
           <div>
-            <p>QUICK START</p>
-            <h2>继续学习</h2>
+            <p class="eyebrow">{{ t('studentHome.assignments.eyebrow') }}</p>
+            <h2 id="pending-assignment-title">
+              {{ t('studentHome.assignments.title') }}
+            </h2>
           </div>
+          <Document aria-hidden="true" />
         </header>
-        <button type="button" @click="router.push({ name: 'homeWork' })">
-          <span class="quick-icon homework"><Reading /></span>
-          <span
-            ><strong>完成课程作业</strong
-            ><small>提交后等待教师批阅</small></span
-          >
-          <i>→</i>
-        </button>
-        <button type="button" @click="router.push({ name: 'chatTurn' })">
-          <span class="quick-icon chat"><ChatLineRound /></span>
-          <span
-            ><strong>练习情景话轮</strong
-            ><small>本地服务也能稳定生成</small></span
-          >
-          <i>→</i>
-        </button>
-        <button type="button" @click="router.push({ name: 'digitalHuman' })">
-          <span class="quick-icon tutor"><User /></span>
-          <span
-            ><strong>数字人跟读</strong
-            ><small>支持浏览器语音朗读降级</small></span
-          >
-          <i>→</i>
-        </button>
-      </aside>
-    </main>
-
-    <section class="panel course-panel">
-      <header class="panel-header">
-        <div>
-          <p>RECOMMENDED</p>
-          <h2>通过平台审核的课程</h2>
+        <div
+          v-if="assignmentsLoading"
+          class="resource-loading"
+          aria-live="polite"
+        >
+          <span class="skeleton-line skeleton-line--short"></span>
+          <span class="skeleton-line skeleton-line--title"></span>
+          <span class="skeleton-line"></span>
         </div>
-        <el-button
-          text
-          type="primary"
+        <div v-else-if="assignmentsError" class="resource-state" role="alert">
+          <p>{{ assignmentsError }}</p>
+          <button type="button" class="text-action" @click="loadAssignments">
+            <Refresh aria-hidden="true" />
+            {{ t('studentHome.actions.retry') }}
+          </button>
+        </div>
+        <div v-else-if="pendingAssignments.length" class="assignment-list">
+          <button
+            v-for="assignment in pendingAssignments.slice(0, 3)"
+            :key="assignment.id"
+            type="button"
+            class="assignment-ticket"
+            @click="openAssignment(assignment)"
+          >
+            <span class="ticket-mark" aria-hidden="true">
+              {{
+                assignment.submission?.status === 'draft'
+                  ? t('studentHome.assignments.draftMark')
+                  : t('studentHome.assignments.taskMark')
+              }}
+            </span>
+            <span class="ticket-copy">
+              <strong>
+                {{
+                  assignment.title || t('studentHome.assignments.defaultTitle')
+                }}
+              </strong>
+              <small>
+                {{
+                  assignment.course?.title ||
+                  t('studentHome.assignments.courseFallback')
+                }}
+              </small>
+              <span>
+                {{
+                  assignment.submission?.status === 'draft'
+                    ? t('studentHome.assignments.draft')
+                    : t('studentHome.assignments.notStarted')
+                }}
+                ·
+                {{
+                  t('studentHome.assignments.due', {
+                    date: formatDueDate(assignment.dueAt)
+                  })
+                }}
+              </span>
+            </span>
+            <ArrowRight aria-hidden="true" />
+          </button>
+        </div>
+        <div v-else class="resource-state resource-state--empty">
+          <span class="state-mark" aria-hidden="true">
+            {{ t('studentHome.assignments.emptyMark') }}
+          </span>
+          <div>
+            <h3>{{ t('studentHome.assignments.emptyTitle') }}</h3>
+            <p>{{ t('studentHome.assignments.emptyBody') }}</p>
+          </div>
+          <button
+            type="button"
+            class="text-action"
+            @click="router.push({ name: 'homeWork' })"
+          >
+            {{ t('studentHome.actions.openAssignments') }}
+            <ArrowRight aria-hidden="true" />
+          </button>
+        </div>
+      </section>
+    </div>
+
+    <section class="discovery-section" aria-labelledby="teachers-title">
+      <header class="section-header">
+        <div>
+          <p class="eyebrow">{{ t('studentHome.teachers.eyebrow') }}</p>
+          <h2 id="teachers-title">{{ t('studentHome.teachers.title') }}</h2>
+          <p>{{ t('studentHome.teachers.lead') }}</p>
+        </div>
+        <button
+          type="button"
+          class="text-action"
+          @click="router.push({ name: 'orderTeacher' })"
+        >
+          {{ t('studentHome.actions.viewAllTeachers') }}
+          <ArrowRight aria-hidden="true" />
+        </button>
+      </header>
+      <div
+        v-if="teachersLoading"
+        class="recommendation-grid"
+        aria-live="polite"
+      >
+        <article
+          v-for="index in 3"
+          :key="index"
+          class="recommendation-card recommendation-card--loading"
+        >
+          <span class="skeleton-avatar"></span>
+          <span class="skeleton-line skeleton-line--title"></span>
+          <span class="skeleton-line"></span>
+        </article>
+      </div>
+      <div v-else-if="teachersError" class="resource-state" role="alert">
+        <p>{{ teachersError }}</p>
+        <button type="button" class="text-action" @click="loadTeachers">
+          <Refresh aria-hidden="true" />
+          {{ t('studentHome.actions.retry') }}
+        </button>
+      </div>
+      <div v-else-if="recommendedTeachers.length" class="recommendation-grid">
+        <article
+          v-for="teacher in recommendedTeachers"
+          :key="teacher.id"
+          class="teacher-card"
+        >
+          <div class="teacher-identity">
+            <img
+              v-if="teacher.avatarUrl"
+              :src="teacher.avatarUrl"
+              :alt="
+                t('studentHome.teachers.avatarAlt', {
+                  name:
+                    teacher.displayName ||
+                    t('studentHome.common.teacherFallback')
+                })
+              "
+              loading="lazy"
+              decoding="async"
+            />
+            <span v-else class="teacher-seal" aria-hidden="true">
+              {{ t('studentHome.teachers.seal') }}
+            </span>
+            <div>
+              <span class="verified-badge">
+                {{ t('studentHome.teachers.verified') }}
+              </span>
+              <h3>
+                {{
+                  teacher.displayName || t('studentHome.common.teacherFallback')
+                }}
+              </h3>
+              <p>
+                {{
+                  [teacher.title, teacher.school].filter(Boolean).join(' · ') ||
+                  t('studentHome.teachers.profilePending')
+                }}
+              </p>
+            </div>
+          </div>
+          <div v-if="teacher.specialties?.length" class="specialty-list">
+            <span
+              v-for="specialty in teacher.specialties.slice(0, 2)"
+              :key="specialty"
+            >
+              {{ specialty }}
+            </span>
+          </div>
+          <dl>
+            <div>
+              <dt>{{ t('studentHome.teachers.experience') }}</dt>
+              <dd>
+                {{
+                  t('studentHome.teachers.years', {
+                    count: teacher.experienceYears
+                  })
+                }}
+              </dd>
+            </div>
+            <div>
+              <dt>{{ t('studentHome.teachers.referenceRate') }}</dt>
+              <dd>{{ formatCurrency(teacher.hourlyRateCents) }}</dd>
+            </div>
+          </dl>
+          <button
+            type="button"
+            class="card-action"
+            @click="openTeacher(teacher.id)"
+          >
+            {{ t('studentHome.actions.viewTeacher') }}
+            <ArrowRight aria-hidden="true" />
+          </button>
+        </article>
+      </div>
+      <div v-else class="resource-state resource-state--empty">
+        <span class="state-mark" aria-hidden="true">
+          {{ t('studentHome.teachers.seal') }}
+        </span>
+        <div>
+          <h3>{{ t('studentHome.teachers.emptyTitle') }}</h3>
+          <p>{{ t('studentHome.teachers.emptyBody') }}</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="discovery-section" aria-labelledby="courses-title">
+      <header class="section-header">
+        <div>
+          <p class="eyebrow">{{ t('studentHome.courses.eyebrow') }}</p>
+          <h2 id="courses-title">{{ t('studentHome.courses.title') }}</h2>
+          <p>{{ t('studentHome.courses.lead') }}</p>
+        </div>
+        <button
+          type="button"
+          class="text-action"
           @click="router.push({ name: 'onlineCourse' })"
         >
-          查看全部
-        </el-button>
+          {{ t('studentHome.actions.viewAllCourses') }}
+          <ArrowRight aria-hidden="true" />
+        </button>
       </header>
-      <div class="course-row">
-        <article v-for="course in recommendedCourses" :key="course.id">
-          <div class="course-cover">{{ course.title.slice(0, 1) }}</div>
-          <div>
-            <el-tag size="small" effect="plain">{{ course.category }}</el-tag>
-            <h3>{{ course.title }}</h3>
-            <p>{{ course.summary }}</p>
-            <small
-              >{{ course.teacher.displayName }} ·
-              {{ course.durationMinutes }} 分钟</small
+      <div v-if="coursesLoading" class="course-grid" aria-live="polite">
+        <article
+          v-for="index in 3"
+          :key="index"
+          class="course-card course-card--loading"
+        >
+          <span class="skeleton-cover"></span>
+          <span class="skeleton-line skeleton-line--title"></span>
+          <span class="skeleton-line"></span>
+        </article>
+      </div>
+      <div v-else-if="coursesError" class="resource-state" role="alert">
+        <p>{{ coursesError }}</p>
+        <button type="button" class="text-action" @click="loadCourses">
+          <Refresh aria-hidden="true" />
+          {{ t('studentHome.actions.retry') }}
+        </button>
+      </div>
+      <div v-else-if="recommendedCourses.length" class="course-grid">
+        <article
+          v-for="course in recommendedCourses"
+          :key="course.id"
+          class="course-card"
+        >
+          <div class="course-cover">
+            <img
+              v-if="course.coverUrl"
+              :src="course.coverUrl"
+              :alt="
+                t('studentHome.courses.coverAlt', {
+                  title: course.title || t('studentHome.courses.defaultTitle')
+                })
+              "
+              loading="lazy"
+              decoding="async"
+            />
+            <div v-else class="editorial-cover" aria-hidden="true">
+              <span>{{ t('studentHome.courses.coverMark') }}</span>
+              <i></i>
+              <b></b>
+            </div>
+          </div>
+          <div class="course-copy">
+            <span class="course-category">
+              {{ course.category || t('studentHome.courses.categoryFallback') }}
+            </span>
+            <h3>
+              {{ course.title || t('studentHome.courses.defaultTitle') }}
+            </h3>
+            <p>
+              {{ course.summary || t('studentHome.courses.summaryPending') }}
+            </p>
+            <div class="course-meta">
+              <span>
+                {{
+                  course.teacher?.displayName ||
+                  t('studentHome.common.teacherFallback')
+                }}
+              </span>
+              <span>
+                {{
+                  t('studentHome.courses.minutes', {
+                    count: course.durationMinutes
+                  })
+                }}
+              </span>
+              <strong>{{ formatCurrency(course.priceCents) }}</strong>
+            </div>
+            <button
+              type="button"
+              class="card-action"
+              @click="openCourse(course.id)"
             >
+              {{ t('studentHome.actions.viewCourse') }}
+              <ArrowRight aria-hidden="true" />
+            </button>
           </div>
         </article>
       </div>
+      <div v-else class="resource-state resource-state--empty">
+        <span class="state-mark" aria-hidden="true">
+          {{ t('studentHome.courses.emptyMark') }}
+        </span>
+        <div>
+          <h3>{{ t('studentHome.courses.emptyTitle') }}</h3>
+          <p>{{ t('studentHome.courses.emptyBody') }}</p>
+        </div>
+      </div>
     </section>
-  </section>
+  </div>
 </template>
 
 <style scoped>
-.dashboard-page {
-  min-height: calc(100vh - 120px);
-  padding: 26px;
-  color: #193653;
-  background: #f6fafc;
+.student-home {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-8);
+  color: var(--color-ink);
 }
 
-.welcome-panel {
-  position: relative;
+.page-intro,
+.panel-header,
+.section-header,
+.teacher-identity,
+.status-line,
+.lesson-actions,
+.course-meta,
+.text-action,
+.primary-action,
+.secondary-action,
+.card-action,
+.timezone-note {
   display: flex;
-  min-height: 250px;
   align-items: center;
+}
+
+.page-intro {
   justify-content: space-between;
-  overflow: hidden;
-  padding: 34px 42px;
-  border-radius: 26px;
-  color: white;
-  background:
-    radial-gradient(
-      circle at 82% 20%,
-      rgba(255, 255, 255, 0.18),
-      transparent 20%
-    ),
-    linear-gradient(125deg, #174669, #217ca1 62%, #5cb8b5);
-  box-shadow: 0 20px 48px rgba(23, 70, 105, 0.2);
+  gap: var(--space-6);
+  padding: var(--space-4) var(--space-2) 0;
 }
 
-.welcome-panel p,
-.panel-header p {
-  margin: 0 0 7px;
-  font-size: 10px;
+.page-intro > div,
+.section-header > div,
+.lesson-copy,
+.ticket-copy,
+.course-copy {
+  min-width: 0;
+}
+
+.eyebrow {
+  margin: 0 0 var(--space-2);
+  color: var(--color-cinnabar);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
   font-weight: 800;
-  letter-spacing: 0.2em;
-  opacity: 0.72;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
 }
 
-.welcome-panel h1 {
-  max-width: 680px;
+.eyebrow--light {
+  color: color-mix(in srgb, var(--color-paper) 72%, var(--color-gold));
+}
+
+.page-intro h1,
+.focus-copy h2,
+.panel-header h2,
+.section-header h2 {
+  font-family: var(--font-display);
+  font-weight: 750;
+  letter-spacing: -0.025em;
+}
+
+.page-intro h1 {
   margin: 0;
-  font-size: clamp(28px, 3.5vw, 44px);
-  line-height: 1.25;
+  font-size: clamp(1.9rem, 5vw, 3.25rem);
+  line-height: 1.14;
 }
 
-.welcome-panel > div > span {
-  display: block;
-  max-width: 650px;
-  margin-top: 12px;
-  line-height: 1.7;
-  opacity: 0.8;
+.page-lead,
+.section-header > div > p:last-child {
+  max-width: 46rem;
+  margin: var(--space-3) 0 0;
+  color: var(--color-muted);
 }
 
-.welcome-actions {
-  display: flex;
-  gap: 10px;
-  margin-top: 22px;
-}
-
-.welcome-mark {
+.timezone-note {
+  max-width: 20rem;
   flex: none;
-  padding-right: 4vw;
-  font-family: serif;
-  font-size: clamp(70px, 11vw, 150px);
-  font-weight: 900;
-  line-height: 1;
+  gap: var(--space-2);
+  margin: 0;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-pill);
+  padding: 10px 14px;
+  color: var(--color-muted);
+  background: var(--color-surface);
+  font-size: 0.78rem;
+}
+
+.timezone-note svg,
+.panel-header > svg {
+  width: 20px;
+  flex: none;
+}
+
+.focus-card {
+  position: relative;
+  display: grid;
+  min-height: 280px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--color-gold) 38%, transparent);
+  border-radius: var(--radius-lg);
+  padding: clamp(26px, 5vw, 56px);
+  color: var(--color-surface);
+  background: linear-gradient(110deg, var(--color-ink), var(--color-ink-soft));
+  box-shadow: var(--shadow-md);
+  isolation: isolate;
+}
+
+.focus-card::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
   opacity: 0.12;
-  transform: rotate(-7deg);
+  background-image:
+    linear-gradient(
+      90deg,
+      transparent 31px,
+      color-mix(in srgb, var(--color-paper) 42%, transparent) 32px,
+      transparent 33px
+    ),
+    linear-gradient(
+      transparent 31px,
+      color-mix(in srgb, var(--color-paper) 42%, transparent) 32px,
+      transparent 33px
+    );
+  background-size: 64px 64px;
+  content: '';
+  mask-image: linear-gradient(90deg, transparent 20%, black);
 }
 
-.load-alert {
-  margin-top: 18px;
+.focus-copy,
+.focus-loading {
+  z-index: 1;
+  align-self: center;
+  max-width: 48rem;
 }
 
-.stat-grid {
+.focus-copy h2 {
+  max-width: 44rem;
+  margin: 0;
+  font-size: clamp(2rem, 4.8vw, 3.75rem);
+  line-height: 1.08;
+}
+
+.focus-copy > p:not(.eyebrow) {
+  max-width: 42rem;
+  margin: var(--space-4) 0 0;
+  color: color-mix(in srgb, var(--color-surface) 78%, transparent);
+}
+
+.focus-decoration {
+  position: absolute;
+  top: clamp(24px, 4vw, 48px);
+  right: clamp(24px, 5vw, 64px);
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 14px;
-  margin: 20px 0;
-}
-
-.stat-card {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 18px;
-  border: 1px solid #e3ebf0;
-  border-radius: 18px;
-  background: white;
-  box-shadow: 0 10px 25px rgba(41, 76, 97, 0.06);
-}
-
-.stat-card > .el-icon {
-  display: grid;
-  width: 46px;
-  height: 46px;
-  flex: none;
-  border-radius: 14px;
+  width: 78px;
+  height: 78px;
+  border: 2px solid var(--color-cinnabar);
+  color: var(--color-surface);
+  background: color-mix(in srgb, var(--color-cinnabar) 88%, transparent);
+  font-family: var(--font-display);
+  font-size: 1.5rem;
   place-items: center;
+  transform: rotate(4deg);
 }
 
-.stat-card strong,
-.stat-card span {
-  display: block;
+.primary-action,
+.secondary-action,
+.card-action,
+.text-action,
+.quiet-action {
+  min-height: 44px;
+  border: 0;
+  font-weight: 750;
+  transition:
+    transform var(--transition-fast),
+    color var(--transition-fast),
+    border-color var(--transition-fast);
 }
 
-.stat-card strong {
-  font-size: 24px;
+.primary-action {
+  width: fit-content;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+  border-radius: var(--radius-sm);
+  padding: 11px 15px 11px 18px;
+  color: var(--color-ink);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
 }
 
-.stat-card span {
-  margin-top: 3px;
-  color: #758998;
-  font-size: 12px;
+.primary-action svg,
+.secondary-action svg,
+.card-action svg,
+.text-action svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
 }
 
-.stat-card.amber > .el-icon {
-  color: #b66f1b;
-  background: #fff2d9;
-}
-.stat-card.blue > .el-icon {
-  color: #277ba4;
-  background: #e5f4fb;
-}
-.stat-card.green > .el-icon {
-  color: #25855d;
-  background: #e3f6ed;
-}
-.stat-card.violet > .el-icon {
-  color: #6a5ba8;
-  background: #eeebfb;
+.primary-action:hover,
+.secondary-action:hover,
+.card-action:hover {
+  transform: translateY(-2px);
 }
 
-.dashboard-grid {
+.learning-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.8fr) minmax(280px, 0.7fr);
-  gap: 20px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: var(--space-5);
+}
+
+.panel,
+.discovery-section {
+  min-width: 0;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
 }
 
 .panel {
-  padding: 22px;
-  border: 1px solid #e2ebf0;
-  border-radius: 21px;
-  background: white;
-  box-shadow: 0 12px 30px rgba(40, 78, 101, 0.06);
+  padding: clamp(20px, 3vw, 28px);
+}
+
+.panel-header,
+.section-header {
+  justify-content: space-between;
+  gap: var(--space-4);
 }
 
 .panel-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 18px;
+  margin-bottom: var(--space-5);
 }
 
-.panel-header p {
-  color: #317b9d;
-}
-
-.panel-header h2 {
+.panel-header h2,
+.section-header h2 {
   margin: 0;
-  font-size: 21px;
+  font-size: clamp(1.45rem, 2.4vw, 2rem);
+  line-height: 1.2;
 }
 
-.appointment-list {
-  display: flex;
-  flex-direction: column;
-  gap: 11px;
+.panel-header > svg {
+  color: var(--color-jade);
 }
 
-.appointment-list article {
+.lesson-card {
   display: grid;
-  grid-template-columns: 58px 1fr auto;
-  align-items: center;
-  gap: 14px;
-  padding: 13px;
-  border: 1px solid #e6edf1;
-  border-radius: 15px;
+  min-width: 0;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
 }
 
-.date-tile {
+.lesson-date {
   display: grid;
-  width: 58px;
-  height: 58px;
-  border-radius: 14px;
+  width: 66px;
+  height: 72px;
+  border-radius: var(--radius-sm);
+  color: var(--color-surface);
+  background: var(--color-cinnabar);
   place-content: center;
   text-align: center;
-  background: #eaf5f9;
 }
 
-.date-tile strong {
-  color: #276d8c;
-  font-size: 22px;
+.lesson-date strong {
+  font-family: var(--font-display);
+  font-size: 1.7rem;
   line-height: 1;
 }
 
-.date-tile span {
-  margin-top: 3px;
-  color: #79909e;
-  font-size: 11px;
+.lesson-date span {
+  display: block;
+  margin-top: var(--space-1);
+  font-size: 0.72rem;
+  text-transform: uppercase;
 }
 
-.appointment-copy > div {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.appointment-copy h3,
-.appointment-copy p {
-  margin: 0;
-}
-
-.appointment-copy h3 {
-  font-size: 16px;
-}
-
-.appointment-copy p {
-  display: flex;
-  align-items: center;
+.status-line {
   flex-wrap: wrap;
-  gap: 5px;
-  margin-top: 7px;
-  color: #778b99;
-  font-size: 12px;
+  gap: var(--space-2);
+  color: var(--color-muted);
+  font-size: 0.76rem;
 }
 
-.appointment-actions {
+.status-badge,
+.verified-badge,
+.course-category,
+.specialty-list span {
+  border-radius: var(--radius-pill);
+  padding: 4px 9px;
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+
+.status-badge,
+.verified-badge {
+  color: var(--color-jade);
+  background: var(--color-success-soft);
+}
+
+.lesson-copy h3 {
+  margin: var(--space-2) 0 var(--space-1);
+  overflow-wrap: anywhere;
+}
+
+.lesson-copy p {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.84rem;
+}
+
+.lesson-actions {
+  grid-column: 1 / -1;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-line);
+}
+
+.secondary-action {
+  gap: var(--space-2);
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  color: var(--color-surface);
+  background: var(--color-jade);
+}
+
+.quiet-action {
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  color: var(--color-muted);
+  background: transparent;
+}
+
+.quiet-action:hover:not(:disabled) {
+  border-color: var(--color-cinnabar);
+  color: var(--color-cinnabar);
+}
+
+.quiet-action:disabled {
+  cursor: wait;
+  opacity: 0.55;
+}
+
+.request-list {
+  margin-top: var(--space-5);
+  border-top: 1px solid var(--color-line);
+  padding-top: var(--space-4);
+}
+
+.request-heading {
+  margin: 0 0 var(--space-2);
+  color: var(--color-muted);
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+
+.request-list article {
   display: flex;
-  gap: 7px;
-}
-
-.quick-panel {
-  display: flex;
-  flex-direction: column;
-}
-
-.quick-panel button {
-  display: grid;
-  grid-template-columns: 44px 1fr auto;
+  min-width: 0;
   align-items: center;
-  gap: 11px;
-  padding: 13px 0;
-  border: 0;
-  border-bottom: 1px solid #e9eff2;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+}
+
+.request-list article + article {
+  border-top: 1px dashed var(--color-line);
+}
+
+.request-list article > div {
+  min-width: 0;
+}
+
+.request-list strong,
+.request-list span {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.request-list span {
+  margin-top: var(--space-1);
+  color: var(--color-muted);
+  font-size: 0.76rem;
+}
+
+.assignment-list {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.assignment-ticket {
+  display: grid;
+  min-width: 0;
+  min-height: 76px;
+  align-items: center;
+  grid-template-columns: 42px minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  padding: var(--space-3);
   color: inherit;
   text-align: left;
   background: transparent;
-  cursor: pointer;
+  transition:
+    border-color var(--transition-fast),
+    transform var(--transition-fast);
 }
 
-.quick-panel button:last-child {
-  border-bottom: 0;
+.assignment-ticket:hover {
+  border-color: var(--color-jade);
+  transform: translateY(-2px);
 }
 
-.quick-icon {
+.assignment-ticket > svg {
+  width: 18px;
+  color: var(--color-jade);
+}
+
+.ticket-mark,
+.state-mark {
   display: grid;
-  width: 44px;
-  height: 44px;
-  border-radius: 13px;
+  border: 1px solid color-mix(in srgb, var(--color-cinnabar) 48%, transparent);
+  color: var(--color-cinnabar);
+  background: var(--color-danger-soft);
+  font-family: var(--font-display);
   place-items: center;
 }
 
-.quick-icon svg {
-  width: 20px;
-}
-.quick-icon.homework {
-  color: #24759c;
-  background: #e4f3fa;
-}
-.quick-icon.chat {
-  color: #7b5aaf;
-  background: #f0ebfb;
-}
-.quick-icon.tutor {
-  color: #b26b24;
-  background: #fff0dc;
+.ticket-mark {
+  width: 42px;
+  height: 42px;
+  border-radius: var(--radius-sm);
 }
 
-.quick-panel strong,
-.quick-panel small {
+.ticket-copy strong,
+.ticket-copy small,
+.ticket-copy span {
   display: block;
+  overflow-wrap: anywhere;
 }
 
-.quick-panel small {
-  margin-top: 4px;
-  color: #82939f;
+.ticket-copy small {
+  margin-top: 2px;
+  color: var(--color-ink-soft);
 }
 
-.quick-panel i {
-  color: #7e95a2;
-  font-style: normal;
+.ticket-copy span {
+  margin-top: var(--space-1);
+  color: var(--color-muted);
+  font-size: 0.72rem;
 }
 
-.course-panel {
-  margin-top: 20px;
+.discovery-section {
+  padding: clamp(22px, 4vw, 36px);
 }
 
-.course-row {
+.section-header {
+  margin-bottom: var(--space-6);
+}
+
+.text-action,
+.card-action {
+  gap: var(--space-2);
+  color: var(--color-jade);
+  background: transparent;
+}
+
+.text-action {
+  width: fit-content;
+  border-radius: var(--radius-sm);
+  padding: 8px 4px;
+}
+
+.text-action:hover,
+.card-action:hover {
+  color: var(--color-cinnabar);
+}
+
+.recommendation-grid,
+.course-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 14px;
+  min-width: 0;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
 }
 
-.course-row article {
+.teacher-card,
+.course-card {
+  min-width: 0;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.teacher-card {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-5);
+}
+
+.teacher-identity {
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.teacher-identity img,
+.teacher-seal {
+  width: 56px;
+  height: 56px;
+  flex: none;
+  border-radius: 50%;
+}
+
+.teacher-identity img {
+  object-fit: cover;
+}
+
+.teacher-seal {
   display: grid;
-  grid-template-columns: 74px 1fr;
-  gap: 13px;
-  padding: 13px;
-  border: 1px solid #e5edf1;
-  border-radius: 15px;
+  border: 1px solid var(--color-line);
+  color: var(--color-cinnabar);
+  background: var(--color-paper);
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  place-items: center;
+}
+
+.teacher-identity h3 {
+  margin: var(--space-2) 0 0;
+  overflow-wrap: anywhere;
+}
+
+.teacher-identity p {
+  margin: var(--space-1) 0 0;
+  color: var(--color-muted);
+  font-size: 0.76rem;
+}
+
+.specialty-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+.specialty-list span,
+.course-category {
+  color: var(--color-ink-soft);
+  background: color-mix(in srgb, var(--color-paper) 72%, var(--color-gold));
+}
+
+.teacher-card dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+  margin: auto 0 0;
+  padding-top: var(--space-5);
+}
+
+.teacher-card dt {
+  color: var(--color-muted);
+  font-size: 0.7rem;
+}
+
+.teacher-card dd {
+  margin: var(--space-1) 0 0;
+  overflow-wrap: anywhere;
+  font-weight: 800;
+}
+
+.card-action {
+  justify-content: space-between;
+  width: 100%;
+  margin-top: var(--space-5);
+  border-top: 1px solid var(--color-line);
+  padding: var(--space-3) 0 0;
+}
+
+.course-card {
+  overflow: hidden;
 }
 
 .course-cover {
-  display: grid;
-  height: 74px;
-  border-radius: 13px;
-  color: white;
-  font-size: 27px;
-  font-weight: 800;
-  place-items: center;
-  background: linear-gradient(140deg, #247da4, #64beb8);
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: var(--color-paper);
 }
 
-.course-row h3,
-.course-row p {
+.course-cover > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.editorial-cover {
+  position: absolute;
+  display: grid;
+  inset: 0;
+  align-content: center;
+  overflow: hidden;
+  padding: var(--space-6);
+  color: var(--color-surface);
+  background: linear-gradient(120deg, var(--color-ink), var(--color-jade));
+}
+
+.editorial-cover::before {
+  position: absolute;
+  top: -35%;
+  right: -8%;
+  width: 55%;
+  height: 170%;
+  border-right: 1px solid var(--color-gold);
+  border-left: 1px solid color-mix(in srgb, var(--color-gold) 45%, transparent);
+  content: '';
+  transform: rotate(24deg);
+}
+
+.editorial-cover span {
+  z-index: 1;
+  max-width: 8rem;
+  font-family: var(--font-display);
+  font-size: clamp(1.3rem, 3vw, 2rem);
+  line-height: 1.1;
+}
+
+.editorial-cover i,
+.editorial-cover b {
+  position: absolute;
+  right: 18%;
+  border: 1px solid color-mix(in srgb, var(--color-paper) 36%, transparent);
+  border-radius: 50%;
+}
+
+.editorial-cover i {
+  width: 70px;
+  height: 70px;
+}
+
+.editorial-cover b {
+  width: 42px;
+  height: 42px;
+}
+
+.course-copy {
+  padding: var(--space-5);
+}
+
+.course-copy h3 {
+  margin: var(--space-3) 0 var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.course-copy > p {
+  display: -webkit-box;
+  min-height: 3.2em;
+  margin: 0;
+  overflow: hidden;
+  color: var(--color-muted);
+  font-size: 0.84rem;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.course-meta {
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-4);
+  color: var(--color-muted);
+  font-size: 0.74rem;
+}
+
+.course-meta strong {
+  margin-left: auto;
+  color: var(--color-ink);
+}
+
+.resource-state,
+.resource-loading,
+.recommendation-card--loading,
+.course-card--loading {
+  border: 1px dashed var(--color-line-strong);
+  border-radius: var(--radius-sm);
+  padding: var(--space-5);
+  background: color-mix(in srgb, var(--color-paper) 45%, transparent);
+}
+
+.resource-state {
+  min-height: 116px;
+}
+
+.resource-state p,
+.resource-state h3 {
   margin: 0;
 }
 
-.course-row h3 {
-  margin-top: 7px;
-  font-size: 15px;
+.resource-state .text-action {
+  margin-top: var(--space-3);
 }
 
-.course-row p {
-  display: -webkit-box;
-  margin-top: 4px;
-  overflow: hidden;
-  color: #718695;
-  font-size: 12px;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 1;
+.resource-state--empty {
+  display: grid;
+  min-width: 0;
+  align-items: center;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-4);
 }
 
-.course-row small {
+.resource-state--empty p {
+  margin-top: var(--space-1);
+  color: var(--color-muted);
+  font-size: 0.84rem;
+}
+
+.state-mark {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-sm);
+}
+
+.resource-loading,
+.focus-loading,
+.recommendation-card--loading,
+.course-card--loading {
+  display: grid;
+  align-content: center;
+  gap: var(--space-3);
+}
+
+.skeleton-line,
+.skeleton-button,
+.skeleton-avatar,
+.skeleton-cover {
   display: block;
-  margin-top: 6px;
-  color: #8a9aa5;
+  background: color-mix(in srgb, var(--color-muted) 12%, transparent);
+  animation: pulse 1.4s ease-in-out infinite alternate;
 }
 
-@media (max-width: 1050px) {
-  .stat-grid,
-  .course-row {
-    grid-template-columns: repeat(2, 1fr);
+.skeleton-line {
+  width: 100%;
+  height: 12px;
+  border-radius: var(--radius-pill);
+}
+
+.skeleton-line--short {
+  width: 32%;
+}
+
+.skeleton-line--title {
+  width: 72%;
+  height: 24px;
+}
+
+.skeleton-button {
+  width: 150px;
+  height: 44px;
+  margin-top: var(--space-3);
+  border-radius: var(--radius-sm);
+}
+
+.skeleton-avatar {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+}
+
+.skeleton-cover {
+  aspect-ratio: 16 / 9;
+  margin: calc(var(--space-5) * -1) calc(var(--space-5) * -1) 0;
+}
+
+@keyframes pulse {
+  to {
+    opacity: 0.45;
+  }
+}
+
+@media (max-width: 1024px) {
+  .learning-grid {
+    grid-template-columns: 1fr;
   }
 
-  .dashboard-grid {
+  .recommendation-grid,
+  .course-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .student-home {
+    gap: var(--space-5);
+  }
+
+  .page-intro,
+  .section-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .timezone-note {
+    max-width: 100%;
+    border-radius: var(--radius-sm);
+  }
+
+  .focus-card {
+    min-height: 310px;
+  }
+
+  .focus-copy {
+    padding-top: 52px;
+  }
+
+  .focus-decoration {
+    top: 20px;
+    right: 20px;
+    width: 58px;
+    height: 58px;
+    font-size: 1.1rem;
+  }
+
+  .recommendation-grid,
+  .course-grid {
     grid-template-columns: 1fr;
   }
 }
 
-@media (max-width: 680px) {
-  .dashboard-page {
-    padding: 14px;
+@media (max-width: 480px) {
+  .student-home {
+    gap: var(--space-4);
   }
 
-  .welcome-panel {
-    padding: 25px;
+  .focus-card {
+    min-height: 340px;
+    padding: var(--space-5);
   }
 
-  .welcome-mark {
-    display: none;
+  .focus-copy h2 {
+    font-size: clamp(1.75rem, 9vw, 2.35rem);
   }
 
-  .welcome-actions,
-  .appointment-actions {
+  .primary-action {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .lesson-card {
+    grid-template-columns: 54px minmax(0, 1fr);
+    padding: var(--space-3);
+  }
+
+  .lesson-date {
+    width: 54px;
+    height: 62px;
+  }
+
+  .lesson-actions,
+  .request-list article {
     align-items: stretch;
     flex-direction: column;
   }
 
-  .stat-grid,
-  .course-row {
+  .lesson-actions > button,
+  .request-list .quiet-action {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .assignment-ticket {
+    grid-template-columns: 38px minmax(0, 1fr) auto;
+    padding-inline: var(--space-2);
+  }
+
+  .ticket-mark {
+    width: 38px;
+    height: 38px;
+  }
+
+  .resource-state--empty {
+    align-items: start;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .resource-state--empty .text-action {
+    grid-column: 1 / -1;
+  }
+
+  .teacher-card dl {
     grid-template-columns: 1fr;
   }
 
-  .appointment-list article {
-    grid-template-columns: 52px 1fr;
-  }
-
-  .appointment-actions {
-    grid-column: 1 / -1;
+  .course-meta strong {
+    width: 100%;
+    margin-left: 0;
   }
 }
 </style>

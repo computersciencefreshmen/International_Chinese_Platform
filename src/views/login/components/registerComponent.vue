@@ -1,432 +1,443 @@
 <script setup>
-import optionsCp from './optionsCp.vue' //引入自定义选项组件
-import InputComponent from '@/components/basic/InputComponent.vue' //引入自定义输入框组件
-import MyButton from '@/components/basic/MyButton.vue' //引入自定义按钮组件
-import logoComponent from '@/components/service/logoComponent.vue' //引入自定义logo组件
-import { ElMessage } from 'element-plus' //引入element-plus的消息提示组件
-import { ref } from 'vue'
-import { useRouter } from 'vue-router' //引入路由
-//引入通用接口
+import { computed, nextTick, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useRoute, useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import InputComponent from '@/components/basic/InputComponent.vue'
+import MyButton from '@/components/basic/MyButton.vue'
 import { sendEmail } from '@/api/universal.js'
-
-//引入仓库
 import { useStudentStore, useUserStore } from '@/stores'
+
+const emit = defineEmits(['switch-to-login'])
+const route = useRoute()
+const router = useRouter()
+const { t } = useI18n()
 const studentStore = useStudentStore()
 const userStore = useUserStore()
 
-const router = useRouter()
+const DRAFT_KEY = 'gcep-registration-draft-v2'
 const roleRoutes = {
   student: '/student/home',
   teacher: '/teacher/home'
 }
 
-const isRegisterActive = ref(null)
-const isAgreeList = ref(false)
+const readDraft = () => {
+  try {
+    const draft = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || '{}')
+    return {
+      currentStep: [1, 2, 3].includes(Number(draft.currentStep))
+        ? Number(draft.currentStep)
+        : 1,
+      role: ['student', 'teacher'].includes(draft.role)
+        ? draft.role
+        : 'student',
+      member: {
+        name: typeof draft.member?.name === 'string' ? draft.member.name : '',
+        nationality:
+          typeof draft.member?.nationality === 'string'
+            ? draft.member.nationality
+            : '',
+        region:
+          typeof draft.member?.region === 'string' ? draft.member.region : '',
+        age: typeof draft.member?.age === 'string' ? draft.member.age : ''
+      },
+      studentLevel: [
+        'beginner',
+        'HSK1',
+        'HSK2',
+        'HSK3',
+        'HSK4',
+        'HSK5',
+        'HSK6'
+      ].includes(draft.studentLevel)
+        ? draft.studentLevel
+        : null,
+      learningGoal:
+        typeof draft.learningGoal === 'string' ? draft.learningGoal : '',
+      certificates: Array.isArray(draft.certificates)
+        ? draft.certificates.filter((item) => typeof item === 'string')
+        : [],
+      teacherReviewAcknowledged: draft.teacherReviewAcknowledged === true,
+      agreedToTerms: draft.agreedToTerms === true
+    }
+  } catch {
+    return {
+      currentStep: 1,
+      role: 'student',
+      member: { name: '', nationality: '', region: '', age: '' },
+      studentLevel: null,
+      learningGoal: '',
+      certificates: [],
+      teacherReviewAcknowledged: false,
+      agreedToTerms: false
+    }
+  }
+}
+
+const draft = readDraft()
+const requestedRole = ['student', 'teacher'].includes(route.query.role)
+  ? route.query.role
+  : null
+const currentStep = ref(draft.currentStep)
+const stepHeading = ref(null)
+const role = ref(requestedRole || draft.role)
 const isSubmitting = ref(false)
-const isSendingCode = ref(false)
-
-const selectRegistrationRole = (role) => {
-  isRegisterActive.value = role
-}
-
-const RegisterFormData = ref({
+const sentEmail = ref('')
+const credentials = ref({
   email: '',
   code: '',
   password: '',
   rePassword: ''
 })
+const member = ref(draft.member)
+const studentLevel = ref(draft.studentLevel)
+const learningGoal = ref(draft.learningGoal)
+const selectedCertificates = ref(draft.certificates)
+const teacherReviewAcknowledged = ref(draft.teacherReviewAcknowledged)
+const agreedToTerms = ref(draft.agreedToTerms)
 
-const emailType = ref('')
-const fullEmail = () => {
-  const input = RegisterFormData.value.email.trim()
-  return input.includes('@') ? input : `${input}${emailType.value}`
-}
-
-const errors = ref({
+const credentialErrors = ref({
+  role: '',
   email: '',
   code: '',
   password: '',
-  rePassword: ''
+  rePassword: '',
+  terms: ''
 })
+const memberErrors = ref({
+  name: '',
+  nationality: '',
+  region: '',
+  age: ''
+})
+const profileErrors = ref({ level: '', teacherReview: '' })
 
-const emailOptions = [
-  { value: '@qq.com', label: 'QQ 邮箱' },
-  { value: '@163.com', label: '163 邮箱' },
-  { value: '@126.com', label: '126 邮箱' },
-  { value: '@gmail.com', label: 'Gmail' },
-  { value: '@foxmail.com', label: 'Foxmail' },
-  { value: '@outlook.com', label: 'Outlook' },
-  { value: '@icloud.com', label: 'iCloud' }
+const steps = [
+  { number: 1, key: 'auth.register.steps.account' },
+  { number: 2, key: 'auth.register.steps.profile' },
+  { number: 3, key: 'auth.register.steps.learning' }
 ]
 
-const isSendCode = ref(false)
+const registrationRoles = [
+  {
+    value: 'student',
+    titleKey: 'auth.roles.student',
+    descriptionKey: 'auth.register.roleDescriptions.student',
+    mark: '01'
+  },
+  {
+    value: 'teacher',
+    titleKey: 'auth.roles.teacher',
+    descriptionKey: 'auth.register.roleDescriptions.teacher',
+    mark: '02'
+  }
+]
 
-const handleSendCode = () => {
-  const email = fullEmail()
-  errors.value.email = ''
+const studentLevels = [
+  {
+    value: 'beginner',
+    title: 'Starter',
+    descriptionKey: 'auth.register.levels.beginner'
+  },
+  {
+    value: 'HSK1',
+    title: 'HSK 1',
+    descriptionKey: 'auth.register.levels.hsk1'
+  },
+  {
+    value: 'HSK2',
+    title: 'HSK 2',
+    descriptionKey: 'auth.register.levels.hsk2'
+  },
+  {
+    value: 'HSK3',
+    title: 'HSK 3',
+    descriptionKey: 'auth.register.levels.hsk3'
+  },
+  {
+    value: 'HSK4',
+    title: 'HSK 4',
+    descriptionKey: 'auth.register.levels.hsk4'
+  },
+  {
+    value: 'HSK5',
+    title: 'HSK 5',
+    descriptionKey: 'auth.register.levels.hsk5'
+  },
+  { value: 'HSK6', title: 'HSK 6', descriptionKey: 'auth.register.levels.hsk6' }
+]
 
-  if (!RegisterFormData.value.email.trim()) {
-    errors.value.email = '邮箱不能为空'
-  } else if (!RegisterFormData.value.email.includes('@') && !emailType.value) {
-    errors.value.email = '请选择邮箱域名'
-  } else if (!/^\S+@\S+\.\S+$/.test(email)) {
-    errors.value.email = '请输入有效邮箱'
-  } else if (!isRegisterActive.value) {
-    ElMessage.warning('请先选择注册身份')
+const teacherCertificates = [
+  {
+    value: '国际中文教师证书',
+    labelKey: 'auth.register.certificates.international'
+  },
+  { value: '对外汉语教师资格证', labelKey: 'auth.register.certificates.tcsl' },
+  {
+    value: '汉语作为外语教学能力证书',
+    labelKey: 'auth.register.certificates.ability'
+  },
+  {
+    value: '普通话水平测试证书',
+    labelKey: 'auth.register.certificates.mandarin'
+  }
+]
+
+const verificationKey = computed(
+  () => `${role.value}:${credentials.value.email.trim().toLowerCase()}`
+)
+const isStudent = computed(() => role.value === 'student')
+const finalStepTitle = computed(() =>
+  isStudent.value
+    ? t('auth.register.studentStepTitle')
+    : t('auth.register.teacherStepTitle')
+)
+
+const safeRedirect = (value) => {
+  if (
+    typeof value !== 'string' ||
+    !value.startsWith('/') ||
+    value.startsWith('//') ||
+    value.includes('\\')
+  ) {
+    return null
   }
 
-  isSendCode.value = Boolean(
-    !errors.value.email && isRegisterActive.value && email
-  )
+  try {
+    const destination = new URL(value, window.location.origin)
+    if (destination.origin !== window.location.origin) return null
+    if (destination.pathname === '/login') return null
+    return `${destination.pathname}${destination.search}${destination.hash}`
+  } catch {
+    return null
+  }
 }
 
-//注册时发送邮箱验证码
-const handleSendEmail = async () => {
-  if (!isSendCode.value || isSendingCode.value) return
+watch(
+  [
+    currentStep,
+    role,
+    member,
+    studentLevel,
+    learningGoal,
+    selectedCertificates,
+    teacherReviewAcknowledged,
+    agreedToTerms
+  ],
+  ([
+    step,
+    nextRole,
+    nextMember,
+    nextLevel,
+    goal,
+    certificates,
+    review,
+    terms
+  ]) => {
+    try {
+      sessionStorage.setItem(
+        DRAFT_KEY,
+        JSON.stringify({
+          currentStep: step,
+          role: nextRole,
+          member: nextMember,
+          studentLevel: nextLevel,
+          learningGoal: goal,
+          certificates,
+          teacherReviewAcknowledged: review,
+          agreedToTerms: terms
+        })
+      )
+    } catch {
+      // 注册流程在禁用 sessionStorage 的隐私模式中仍可继续。
+    }
+  },
+  { deep: true }
+)
 
-  isSendingCode.value = true
+watch(
+  () => [credentials.value.email, role.value],
+  () => {
+    sentEmail.value = ''
+    credentials.value.code = ''
+  }
+)
+
+watch(currentStep, async () => {
+  await nextTick()
+  stepHeading.value?.focus()
+})
+
+const clearCredentialErrors = () => {
+  Object.keys(credentialErrors.value).forEach((key) => {
+    credentialErrors.value[key] = ''
+  })
+}
+
+const validateEmailTarget = () => {
+  credentialErrors.value.role = ''
+  credentialErrors.value.email = ''
+  const email = credentials.value.email.trim()
+
+  if (!role.value) credentialErrors.value.role = t('auth.errors.roleRequired')
+  if (!email) credentialErrors.value.email = t('auth.errors.emailRequired')
+  else if (!/^\S+@\S+\.\S+$/.test(email) || email.length > 254) {
+    credentialErrors.value.email = t('auth.errors.emailInvalid')
+  }
+
+  return !credentialErrors.value.role && !credentialErrors.value.email
+}
+
+const requestVerificationCode = async () => {
+  if (!validateEmailTarget()) return false
+
   try {
-    const response = await sendEmail(fullEmail(), isRegisterActive.value)
+    const email = credentials.value.email.trim()
+    const response = await sendEmail(email, role.value)
     const developmentCode = response.data?.data?.developmentCode
+    sentEmail.value = email
 
     if (developmentCode) {
-      RegisterFormData.value.code = String(developmentCode)
-      ElMessage.success('验证码已发送，本地演示码已填入')
+      credentials.value.code = String(developmentCode)
+      ElMessage.success(t('auth.messages.codeSentDevelopment'))
     } else {
-      ElMessage.success('验证码已发送，请查收邮件')
+      ElMessage.success(t('auth.messages.codeSent'))
     }
+    return true
   } catch (error) {
     if (!error.messageShown) {
-      ElMessage.error(
-        error.response?.data?.msg || error.message || '验证码发送失败'
-      )
+      ElMessage.error(t('auth.errors.codeSendFailed'))
     }
-  } finally {
-    isSendingCode.value = false
+    return false
   }
 }
 
-// 提交校验并注册信息
-const verifyInput = () => {
-  errors.value.email = ''
-  errors.value.code = ''
-  errors.value.password = ''
-  errors.value.rePassword = ''
+const validateAccountStep = () => {
+  clearCredentialErrors()
+  validateEmailTarget()
 
-  // 校验邮箱
-  if (!RegisterFormData.value.email.trim()) {
-    errors.value.email = '邮箱不能为空'
-  } else if (!RegisterFormData.value.email.includes('@') && !emailType.value) {
-    errors.value.email = '请选择邮箱域名'
-  } else if (!/^\S+@\S+\.\S+$/.test(fullEmail())) {
-    errors.value.email = '请输入有效邮箱'
+  if (!/^\d{6}$/.test(credentials.value.code.trim())) {
+    credentialErrors.value.code = t('auth.errors.codeInvalid')
   }
 
-  // 校验验证码
-  if (!/^\d{6}$/.test(RegisterFormData.value.code.trim())) {
-    errors.value.code = '请输入 6 位验证码'
-  }
-
-  // 校验密码
-  if (!RegisterFormData.value.password) {
-    errors.value.password = '密码不能为空'
+  if (!credentials.value.password) {
+    credentialErrors.value.password = t('auth.errors.passwordRequired')
   } else if (
-    RegisterFormData.value.password.length < 8 ||
-    !/[A-Za-z]/.test(RegisterFormData.value.password) ||
-    !/\d/.test(RegisterFormData.value.password)
+    credentials.value.password.length < 8 ||
+    credentials.value.password.length > 128 ||
+    !/[A-Za-z]/.test(credentials.value.password) ||
+    !/\d/.test(credentials.value.password)
   ) {
-    errors.value.password = '密码至少 8 位，且需包含字母和数字'
+    credentialErrors.value.password = t('auth.errors.passwordStrength')
   }
 
-  // 校验确认密码
-  if (!RegisterFormData.value.rePassword) {
-    errors.value.rePassword = '确认密码不能为空'
-  } else if (
-    RegisterFormData.value.password !== RegisterFormData.value.rePassword
-  ) {
-    errors.value.rePassword = '两次密码输入不一致'
+  if (!credentials.value.rePassword) {
+    credentialErrors.value.rePassword = t(
+      'auth.errors.passwordConfirmationRequired'
+    )
+  } else if (credentials.value.password !== credentials.value.rePassword) {
+    credentialErrors.value.rePassword = t('auth.errors.passwordMismatch')
   }
 
-  return Boolean(
-    !errors.value.email &&
-    !errors.value.code &&
-    !errors.value.password &&
-    !errors.value.rePassword
-  )
+  if (!agreedToTerms.value) {
+    credentialErrors.value.terms = t('auth.errors.termsRequired')
+  }
+
+  return Object.values(credentialErrors.value).every((value) => !value)
 }
 
-// 注册事件处理
-const handleRegister = () => {
-  //校验输入框是否符合要求
-  if (!verifyInput()) {
-    return
-  }
-  //是否同意用户协议
-  if (!isAgreeList.value) {
-    //提示用户同意用户协议
-    ElMessage.warning('请同意用户协议！')
-    return
-  }
-
-  if (!isRegisterActive.value) {
-    ElMessage.warning('请选择注册身份！')
-    return
-  }
-
-  //获取个人信息
-  step.value.initial = false //隐藏注册的初始化界面
-  step.value.memberInfo = true //显示个人信息获取界面
-}
-
-//给步骤添加状态
-const step = ref({
-  initial: true, //初始状态
-  // 共同步骤，个人信息获取
-  memberInfo: false,
-  //学生注册步骤
-  stepStudent: false,
-  //老师注册步骤
-  stepTeacher: false,
-  // 共同步骤，进入平台
-  enterPlatform: false
-})
-
-// 收集个人信息
-const getMemberInfo = ref({
-  name: '',
-  //国籍
-  nationality: '',
-  // 地区
-  region: '',
-  // 年龄
-  age: ''
-})
-
-// 个人信息校验错误信息
-const MemberError = ref({
-  name: '',
-  //国籍
-  nationality: '',
-  // 地区
-  region: '',
-  // 年龄
-  age: ''
-})
-
-// 检验学生信息
-const verifyMemberInfo = () => {
-  MemberError.value.name = ''
-  MemberError.value.nationality = ''
-  MemberError.value.region = ''
-  MemberError.value.age = ''
-
-  // 校验姓名
-  if (!getMemberInfo.value.name) {
-    MemberError.value.name = '姓名不能为空'
-  }
-
-  // 校验国籍
-  if (!getMemberInfo.value.nationality) {
-    MemberError.value.nationality = '国籍不能为空'
-  }
-
-  // 校验地区
-  if (!getMemberInfo.value.region) {
-    MemberError.value.region = '地区不能为空'
-  }
-
-  // 校验年龄不能为空且只能为大于0的数字
-  if (
-    !getMemberInfo.value.age ||
-    isNaN(getMemberInfo.value.age) ||
-    getMemberInfo.value.age < 6 ||
-    getMemberInfo.value.age > 120
-  ) {
-    MemberError.value.age = '请输入 6 至 120 岁之间的年龄'
-  }
-
-  return Boolean(
-    !MemberError.value.name &&
-    !MemberError.value.nationality &&
-    !MemberError.value.region &&
-    !MemberError.value.age
-  )
-}
-
-// 处理学生信息
-const handleMemberInfo = () => {
-  //校验学生信息
-  if (!verifyMemberInfo()) {
-    return
-  }
-
-  step.value.memberInfo = false // 隐藏个人信息获取界面
-
-  //执行学生信息逻辑
-  if (isRegisterActive.value === 'student') {
-    step.value.stepStudent = true // 显示学生注册
-  } else if (isRegisterActive.value === 'teacher') {
-    step.value.stepTeacher = true // 显示老师注册
-  }
-}
-
-//学生汉语水平高亮序号
-const isActiveStudentLevel = ref(null)
-
-//学生汉语水平列表
-const studentChineseLevel = ref([
-  {
-    id: 1,
-    level: 'HSK1',
-    description: '掌握150个汉字'
-  },
-  {
-    id: 2,
-    level: 'HSK2',
-    description: '掌握300个汉字'
-  },
-  {
-    id: 3,
-    level: 'HSK3',
-    description: '掌握600个汉字'
-  },
-  {
-    id: 4,
-    level: 'HSK4',
-    description: '掌握1200个汉字'
-  },
-  {
-    id: 5,
-    level: 'HSK5',
-    description: '掌握2500个汉字'
-  },
-  {
-    id: 6,
-    level: 'HSK6',
-    description: '掌握5000个汉字'
-  }
-])
-
-//处理学生汉语水平
-const handleStudentChineseLevel = () => {
-  //校验学生汉语水平
-  if (isActiveStudentLevel.value === null) {
-    alert('请选择你现在的汉语水平')
-    return
-  }
-
-  //执行学生汉语水平逻辑
-  step.value.stepStudent = false // 隐藏学生注册
-  step.value.enterPlatform = true // 显示进入平台
-}
-
-//教师证书列表
-const teacherCertificate = ref([
-  {
-    id: 1,
-    name: '国际中文教师证书',
-    // 是否有等级
-    isAgree: false
-  },
-  {
-    id: 2,
-    name: '对外汉语教师资格证',
-    isAgree: true,
-    isShowAgree: false,
-    //等级
-    levels: ['初级', '中级', '高级'],
-    isSelectedAgree: false
-  },
-  {
-    id: 3,
-    name: '汉语作为外语教学能力证书',
-    isAgree: true,
-    isShowAgree: false,
-    //等级
-    levels: ['初级', '中级', '高级'],
-    isSelectedAgree: false
-  },
-  {
-    id: 4,
-    name: '普通话水平测试证书',
-    isAgree: true,
-    isShowAgree: false,
-    //等级
-    levels: ['一级甲等', '一级乙等', '二级甲等', '二级乙等'],
-
-    //等级高亮
-    isActiveAgree: null,
-
-    //是否确认选中等级
-    isSelectedAgree: false
-  }
-])
-
-//处理教师注册时的证书
-const handleTeacherCertificate = () => {
-  //校验教师注册时的证书
-  // for (let item of teacherCertificate.value) {
-  //   if (item.isAgree) {
-  //     if (item.isActiveAgree === null) {
-  //       alert('请选择你拥有的汉语教学资格证书')
-  //       return
-  //     }
-  //   }
-  // }
-
-  //执行教师注册时的证书逻辑
-  step.value.stepTeacher = false // 隐藏教师注册
-  step.value.enterPlatform = true // 显示进入平台
-}
-
-const selectedChineseLevel = () => {
-  if (isActiveStudentLevel.value === 6) return 'beginner'
-  return studentChineseLevel.value[isActiveStudentLevel.value]?.level ?? null
-}
-
-const selectedTeacherCertificates = () =>
-  teacherCertificate.value.flatMap((certificate) => {
-    const level = certificate.levels?.[certificate.isActiveAgree]
-    return level ? [`${certificate.name}（${level}）`] : []
+const validateMemberStep = () => {
+  Object.keys(memberErrors.value).forEach((key) => {
+    memberErrors.value[key] = ''
   })
 
-// 最后一步统一提交学生/教师注册。成功响应已通过 HttpOnly Cookie 建立会话。
-const handleMemberEnter = async () => {
-  if (isSubmitting.value || !isRegisterActive.value) return
+  if (!member.value.name.trim())
+    memberErrors.value.name = t('auth.errors.nameRequired')
+  if (!member.value.nationality.trim()) {
+    memberErrors.value.nationality = t('auth.errors.nationalityRequired')
+  }
+  if (!member.value.region.trim()) {
+    memberErrors.value.region = t('auth.errors.regionRequired')
+  }
+
+  const age = Number(member.value.age)
+  if (!Number.isInteger(age) || age < 6 || age > 120) {
+    memberErrors.value.age = t('auth.errors.ageInvalid')
+  }
+
+  return Object.values(memberErrors.value).every((value) => !value)
+}
+
+const validateFinalStep = () => {
+  profileErrors.value.level = ''
+  profileErrors.value.teacherReview = ''
+
+  if (isStudent.value && !studentLevel.value) {
+    profileErrors.value.level = t('auth.errors.levelRequired')
+  }
+  if (!isStudent.value && !teacherReviewAcknowledged.value) {
+    profileErrors.value.teacherReview = t('auth.errors.teacherReviewRequired')
+  }
+
+  return !profileErrors.value.level && !profileErrors.value.teacherReview
+}
+
+const nextStep = () => {
+  if (currentStep.value === 1 && !validateAccountStep()) return
+  if (currentStep.value === 2 && !validateMemberStep()) return
+  currentStep.value = Math.min(currentStep.value + 1, 3)
+}
+
+const previousStep = () => {
+  currentStep.value = Math.max(currentStep.value - 1, 1)
+}
+
+const handleRegister = async () => {
+  if (!validateFinalStep() || isSubmitting.value) return
 
   isSubmitting.value = true
   try {
     const profile = await userStore.register({
-      email: fullEmail(),
-      password: RegisterFormData.value.password,
-      verificationCode: RegisterFormData.value.code,
-      role: isRegisterActive.value,
-      displayName: getMemberInfo.value.name.trim(),
-      country: getMemberInfo.value.nationality.trim(),
-      region: getMemberInfo.value.region.trim(),
-      age: Number(getMemberInfo.value.age),
-      chineseLevel:
-        isRegisterActive.value === 'student' ? selectedChineseLevel() : null,
-      certificates:
-        isRegisterActive.value === 'teacher'
-          ? selectedTeacherCertificates()
-          : undefined
+      email: credentials.value.email.trim(),
+      password: credentials.value.password,
+      verificationCode: credentials.value.code.trim(),
+      role: role.value,
+      displayName: member.value.name.trim(),
+      country: member.value.nationality.trim(),
+      region: member.value.region.trim(),
+      age: Number(member.value.age),
+      chineseLevel: isStudent.value ? studentLevel.value : null,
+      bio: isStudent.value ? learningGoal.value.trim() : undefined,
+      certificates: isStudent.value ? undefined : selectedCertificates.value
     })
 
-    if (!profile) throw new Error('服务端未返回有效用户信息')
+    if (!profile) throw new Error(t('auth.errors.invalidProfile'))
 
-    if (profile.role === 'student') {
-      studentStore.setUserInfo(profile)
-    } else {
-      studentStore.clearUserInfo()
+    if (profile.role === 'student') studentStore.setUserInfo(profile)
+    else studentStore.clearUserInfo()
+
+    try {
+      sessionStorage.removeItem(DRAFT_KEY)
+    } catch {
+      // 清理失败不会影响 Cookie 会话。
     }
 
-    ElMessage.success('注册成功，已为你登录')
-    await router.replace(roleRoutes[profile.role])
+    ElMessage.success(t('auth.messages.registerSuccess'))
+    const requestedPath = safeRedirect(route.query.redirect)
+    if (profile.role === 'student' && requestedPath) {
+      await router.replace(requestedPath)
+    } else {
+      if (profile.role !== 'student' && requestedPath) {
+        ElMessage.info(t('auth.messages.roleRedirected'))
+      }
+      await router.replace(roleRoutes[profile.role] || '/')
+    }
   } catch (error) {
     if (!error.messageShown) {
       ElMessage.error(
-        error.response?.data?.msg || error.message || '注册失败，请稍后重试'
+        error.message === t('auth.errors.invalidProfile')
+          ? error.message
+          : t('auth.errors.registerFailed')
       )
     }
   } finally {
@@ -434,310 +445,802 @@ const handleMemberEnter = async () => {
   }
 }
 </script>
+
 <template>
-  <div
-    class="shadow-lg bg-primary rounded-2xl py-2 flex items-center justify-center w-2/3 overflow-hidden transition-all ease-in-out duration-500"
-  >
-    <transition name="slide" mode="out-in">
-      <!-- 注册的初始化界面。-->
-      <div
-        v-if="step.initial"
-        key="initial"
-        class="w-2/3 flex flex-col items-center justify-center"
-      >
-        <div class="flex items-center mt-4">
-          <optionsCp
-            text="我是学生"
-            @click="selectRegistrationRole('student')"
-            :isActive="isRegisterActive === 'student'"
-          >
-            <img
-              class="w-10 h-10"
-              src="@/assets/icon/student.png"
-              alt="我是学生"
-            />
-          </optionsCp>
-          <optionsCp
-            text="我是老师"
-            @click="selectRegistrationRole('teacher')"
-            :isActive="isRegisterActive === 'teacher'"
-          >
-            <img
-              class="w-12 h-12"
-              src="@/assets/icon/teacher.png"
-              alt="我是老师"
-            />
-          </optionsCp>
-        </div>
-        <div class="w-11/12 rounded-md mt-4 flex flex-col items-center">
-          <form @submit.prevent class="w-full">
-            <!-- 账号输入框 -->
-            <InputComponent
-              v-model="RegisterFormData.email"
-              placeholder="请输入邮箱"
-              id="email"
-              label="邮箱"
-              :error="errors.email"
-              :showEmailTypeSelector="true"
-              :emailOptions="emailOptions"
-              @update:emailType="emailType = $event"
-            />
+  <section class="register-card" aria-labelledby="register-title">
+    <div class="register-heading">
+      <p>{{ t('auth.register.eyebrow') }}</p>
+      <h2 id="register-title">{{ t('auth.register.title') }}</h2>
+      <span>{{ t('auth.register.description') }}</span>
+    </div>
 
-            <!-- 验证码输入框 -->
-            <InputComponent
-              v-model="RegisterFormData.code"
-              placeholder="请输入验证码"
-              id="code"
-              label="验证码"
-              :showCountdown="true"
-              @verificationCode="handleSendCode"
-              @codeStarted="handleSendEmail"
-              :isSendCode="isSendCode"
-              :error="errors.code"
-            />
-
-            <!-- 密码输入框 -->
-            <InputComponent
-              type="password"
-              placeholder="请输入密码"
-              label="密码"
-              v-model="RegisterFormData.password"
-              :error="errors.password"
-              id="password"
-            />
-
-            <!-- 确认密码 -->
-            <InputComponent
-              type="password"
-              placeholder="请再次输入密码"
-              label="确认密码"
-              v-model="RegisterFormData.rePassword"
-              :error="errors.rePassword"
-              id="rePassword"
-            />
-          </form>
-          <!-- 我已同意 -->
-          <div class="flex items-center mt-2">
-            <input type="checkbox" class="mr-2" v-model="isAgreeList" />
-            <p class="text-sm">我已阅读并同意</p>
-            <a href="#" class="text-blue-500 text-sm">《用户服务协议》</a>
-            <p class="text-sm">和</p>
-            <a href="#" class="text-blue-500 text-sm">《隐私协议》</a>
-          </div>
-          <MyButton
-            type="primary"
-            class="mt-4 w-36 py-2 text-black"
-            @click="handleRegister"
-            >注册</MyButton
-          >
-          <p class="text-sm font-thin mt-4">GCEP V1.0</p>
-        </div>
-      </div>
-      <!-- 个人信息填写界面  -->
-      <div v-else-if="step.memberInfo" key="memberInfo">
-        <logoComponent class="scale-75 -ml-28"></logoComponent>
-        <p class="font-semibold text-xl">
-          欢迎大宝贝<br />为了更好的进行中文学习，现在需要您完善个人信息
-        </p>
-        <div class="flex flex-col items-center justify-center pt-8">
-          <InputComponent
-            v-model="getMemberInfo.name"
-            placeholder="请输入姓名"
-            id="name"
-            label="姓名"
-            :error="MemberError.name"
-          />
-          <InputComponent
-            v-model="getMemberInfo.nationality"
-            placeholder="请输入国籍"
-            id="nationality"
-            label="国籍"
-            :error="MemberError.nationality"
-          />
-          <InputComponent
-            v-model="getMemberInfo.region"
-            placeholder="请输入地区"
-            id="region"
-            label="地区"
-            :error="MemberError.region"
-          />
-          <InputComponent
-            v-model="getMemberInfo.age"
-            placeholder="请输入年龄"
-            id="age"
-            label="年龄"
-            :error="MemberError.age"
-          />
-          <MyButton
-            type="primary"
-            class="mt-2 w-36 py-2 text-black"
-            @click="handleMemberInfo"
-            >下一步</MyButton
-          >
-          <p class="text-sm font-thin mt-2">GCEP V1.0</p>
-        </div>
-      </div>
-      <!-- 学生注册页面 -->
-      <div
-        v-else-if="isRegisterActive === 'student' && step.stepStudent"
-        key="step-student"
+    <ol class="stepper" :aria-label="t('auth.register.progressLabel')">
+      <li
+        v-for="item in steps"
+        :key="item.number"
+        :class="{
+          active: currentStep === item.number,
+          complete: currentStep > item.number
+        }"
+        :aria-current="currentStep === item.number ? 'step' : undefined"
       >
-        <logoComponent class="scale-75 -ml-28"></logoComponent>
-        <p class="font-semibold text-xl mb-4">请选择你现在的汉语水平</p>
-        <div class="grid grid-cols-3 gap-6">
-          <div
-            class="flex flex-col justify-center items-center rounded-lg bg-white hover:bg-red-400 p-4 cursor-pointer"
-            v-for="(item, index) in studentChineseLevel"
-            :key="item.id"
-            @click="isActiveStudentLevel = index"
-            :class="{
-              'bg-red-400': isActiveStudentLevel === index
-            }"
-          >
-            <img
-              class="w-16"
-              src="@/assets/icon/agree.png"
-              alt="汉语等级图标"
-            />
-            <p class="text-blue-500 text-sm">
-              {{ item.description }}
-            </p>
-            <p class="font-semibold">{{ item.level }}</p>
-          </div>
-        </div>
-        <div class="flex flex-col items-center justify-center mt-4">
-          <span
-            @click="isActiveStudentLevel = 6"
-            class="rounded-full bg-blue-100 hover:bg-blue-300 cursor-pointer py-2 px-4"
-            :class="{ '!bg-blue-300': isActiveStudentLevel === 6 }"
-          >
-            我是初学者，对汉语基本没有了解
-          </span>
-          <MyButton
-            type="primary"
-            class="mt-2 w-36 py-2 text-black"
-            @click="handleStudentChineseLevel"
-            >下一步</MyButton
-          >
-          <p class="text-sm font-thin mt-2">GCEP V1.0</p>
-        </div>
-      </div>
-      <!-- 老师注册页面 -->
-      <div
-        v-else-if="isRegisterActive === 'teacher' && step.stepTeacher"
-        key="step-teacher"
-        class="py-4 px-6"
-      >
-        <logoComponent class="scale-75 -ml-28"></logoComponent>
-        <p class="font-semibold text-xl mb-4">请选择你拥有的汉语教学资格证书</p>
-        <div class="grid grid-cols-4 gap-8">
-          <div
-            class="flex flex-col items-center justify-center cursor-pointer overflow-hidden"
-            v-for="item in teacherCertificate"
-            :key="item.id"
-          >
-            <div
-              class="rounded-lg relative flex flex-col items-center justify-center bg-white p-4"
-              @mouseenter="
-                () => {
-                  if (item.isAgree) {
-                    item.isShowAgree = true
-                  }
-                }
-              "
-            >
-              <img src="@/assets/icon/证书.png" alt="老师证书图片" />
-              <p class="my-2 text-sm">
-                {{ item.name }}
-              </p>
-              <div
-                v-if="item.isShowAgree"
-                class="flex flex-col items-center justify-center bg-blue-500 opacity-75 rounded-lg p-4 absolute inset-0 m-4"
-              >
-                <div
-                  v-for="(level, index) in item.levels"
-                  :key="index"
-                  class="bg-gray-800 text-white px-4 rounded-full my-2 transition-colors duration-200 ease-linear cursor-pointer"
-                  :class="{ 'bg-red-500': item.isActiveAgree === index }"
-                  @click="
-                    item.isActiveAgree === index
-                      ? (item.isActiveAgree = null)
-                      : (item.isActiveAgree = index)
-                  "
-                >
-                  {{ level }}
-                </div>
-              </div>
+        <span>{{ currentStep > item.number ? '✓' : item.number }}</span>
+        <b>{{ t(item.key) }}</b>
+      </li>
+    </ol>
+
+    <form
+      novalidate
+      @submit.prevent="currentStep === 3 ? handleRegister() : nextStep()"
+    >
+      <Transition name="step-shift" mode="out-in">
+        <div v-if="currentStep === 1" key="account" class="step-panel">
+          <div ref="stepHeading" class="step-heading" tabindex="-1">
+            <span>01</span>
+            <div>
+              <h3>{{ t('auth.register.accountTitle') }}</h3>
+              <p>{{ t('auth.register.accountDescription') }}</p>
             </div>
-            <label
-              class="mt-4 w-full text-center inline-block bg-white text-black px-4 py-2 rounded-lg hover:bg-blue-300 transition-colors duration-200 ease-linear cursor-pointer"
-            >
-              上传证明材料
-              <input type="file" class="hidden" />
-            </label>
           </div>
-        </div>
-        <div class="flex flex-col items-center justify-center mt-4">
-          <MyButton
-            type="primary"
-            class="mt-2 w-36 py-2 text-black"
-            @click="handleTeacherCertificate"
-            >下一步</MyButton
-          >
-          <p class="text-sm font-thin mt-2">GCEP V1.0</p>
-        </div>
-      </div>
-      <!-- 共同进入平台页面 -->
-      <div v-else-if="step.enterPlatform" key="step-enterPlatform">
-        <logoComponent class="scale-75 -ml-28"></logoComponent>
-        <div class="my-20 text-3xl text-center font-sans">
-          <p class="leading-relaxed">{{ getMemberInfo.name }}，欢迎你</p>
-          <p class="leading-relaxed">海内存知己，天涯若比邻</p>
-          <p class="leading-relaxed">
-            无论您身处何地，这里都是您学习中文、探索文化的家园
+
+          <fieldset class="registration-role">
+            <legend>{{ t('auth.roleLegend') }}</legend>
+            <div class="registration-role-grid">
+              <label v-for="item in registrationRoles" :key="item.value">
+                <input
+                  v-model="role"
+                  type="radio"
+                  name="registration-role"
+                  :value="item.value"
+                />
+                <span>
+                  <b aria-hidden="true">{{ item.mark }}</b>
+                  <span>
+                    <strong>{{ t(item.titleKey) }}</strong>
+                    <small>{{ t(item.descriptionKey) }}</small>
+                  </span>
+                </span>
+              </label>
+            </div>
+            <p v-if="credentialErrors.role" class="inline-error" role="alert">
+              {{ credentialErrors.role }}
+            </p>
+          </fieldset>
+
+          <InputComponent
+            id="register-email"
+            v-model="credentials.email"
+            type="email"
+            name="email"
+            autocomplete="email"
+            inputmode="email"
+            :label="t('auth.fields.email')"
+            :placeholder="t('auth.placeholders.fullEmail')"
+            :error="credentialErrors.email"
+            required
+          />
+
+          <InputComponent
+            :key="verificationKey"
+            id="register-code"
+            v-model="credentials.code"
+            name="verification-code"
+            autocomplete="one-time-code"
+            inputmode="numeric"
+            maxlength="6"
+            :label="t('auth.fields.verificationCode')"
+            :placeholder="t('auth.placeholders.verificationCode')"
+            :error="credentialErrors.code"
+            :request-code="requestVerificationCode"
+            :code-button-label="t('auth.actions.sendCode')"
+            :code-busy-label="t('auth.actions.sendingCode')"
+            :countdown-label="
+              t('auth.register.codeCountdown', { seconds: '{seconds}' })
+            "
+            show-countdown
+            required
+          />
+
+          <div v-if="sentEmail" class="code-notice" role="status">
+            <span aria-hidden="true">✓</span>
+            <p>
+              {{ t('auth.register.codeSentTo', { email: sentEmail }) }}
+              <small>{{ t('auth.register.codeValidity') }}</small>
+            </p>
+          </div>
+
+          <div class="password-grid">
+            <InputComponent
+              id="register-password"
+              v-model="credentials.password"
+              type="password"
+              name="new-password"
+              autocomplete="new-password"
+              :label="t('auth.fields.password')"
+              :placeholder="t('auth.placeholders.newPassword')"
+              :error="credentialErrors.password"
+              required
+            />
+            <InputComponent
+              id="register-password-confirmation"
+              v-model="credentials.rePassword"
+              type="password"
+              name="password-confirmation"
+              autocomplete="new-password"
+              :label="t('auth.fields.confirmPassword')"
+              :placeholder="t('auth.placeholders.confirmPassword')"
+              :error="credentialErrors.rePassword"
+              required
+            />
+          </div>
+          <p class="password-hint">{{ t('auth.register.passwordHint') }}</p>
+
+          <label class="terms-check">
+            <input v-model="agreedToTerms" type="checkbox" required />
+            <span>
+              {{ t('auth.register.agreePrefix') }}
+              <RouterLink to="/legal/terms" target="_blank">{{
+                t('auth.terms')
+              }}</RouterLink>
+              {{ t('auth.register.and') }}
+              <RouterLink to="/legal/privacy" target="_blank">{{
+                t('auth.privacy')
+              }}</RouterLink>
+            </span>
+          </label>
+          <p v-if="credentialErrors.terms" class="inline-error" role="alert">
+            {{ credentialErrors.terms }}
           </p>
-          <p class="leading-relaxed">让我们一起开启这段美妙的语言之旅吧!</p>
         </div>
-        <div class="flex flex-col justify-center items-center">
-          <MyButton
-            type="primary"
-            class="mt-2 px-4 py-2 text-black"
-            :loading="isSubmitting"
-            :disabled="isSubmitting"
-            @click="handleMemberEnter"
-            >进入国际中文教育平台</MyButton
-          >
-          <p class="text-sm font-thin mt-2">GCEP V1.0</p>
+
+        <div v-else-if="currentStep === 2" key="profile" class="step-panel">
+          <div ref="stepHeading" class="step-heading" tabindex="-1">
+            <span>02</span>
+            <div>
+              <h3>{{ t('auth.register.profileTitle') }}</h3>
+              <p>{{ t('auth.register.profileDescription') }}</p>
+            </div>
+          </div>
+
+          <InputComponent
+            id="register-name"
+            v-model="member.name"
+            name="display-name"
+            autocomplete="name"
+            :label="t('auth.fields.name')"
+            :placeholder="t('auth.placeholders.name')"
+            :error="memberErrors.name"
+            required
+          />
+          <div class="profile-grid">
+            <InputComponent
+              id="register-nationality"
+              v-model="member.nationality"
+              name="country"
+              autocomplete="country-name"
+              :label="t('auth.fields.nationality')"
+              :placeholder="t('auth.placeholders.nationality')"
+              :error="memberErrors.nationality"
+              required
+            />
+            <InputComponent
+              id="register-region"
+              v-model="member.region"
+              name="region"
+              autocomplete="address-level1"
+              :label="t('auth.fields.region')"
+              :placeholder="t('auth.placeholders.region')"
+              :error="memberErrors.region"
+              required
+            />
+          </div>
+          <InputComponent
+            id="register-age"
+            v-model="member.age"
+            type="number"
+            name="age"
+            inputmode="numeric"
+            min="6"
+            max="120"
+            :label="t('auth.fields.age')"
+            :placeholder="t('auth.placeholders.age')"
+            :error="memberErrors.age"
+            required
+          />
+          <aside class="privacy-note">
+            <span aria-hidden="true">i</span>
+            <p>
+              <strong>{{ t('auth.register.privacyNoteTitle') }}</strong>
+              {{ t('auth.register.privacyNote') }}
+            </p>
+          </aside>
         </div>
+
+        <div v-else key="learning" class="step-panel">
+          <div ref="stepHeading" class="step-heading" tabindex="-1">
+            <span>03</span>
+            <div>
+              <h3>{{ finalStepTitle }}</h3>
+              <p>
+                {{
+                  isStudent
+                    ? t('auth.register.studentStepDescription')
+                    : t('auth.register.teacherStepDescription')
+                }}
+              </p>
+            </div>
+          </div>
+
+          <template v-if="isStudent">
+            <fieldset class="level-fieldset">
+              <legend>{{ t('auth.register.levelLegend') }}</legend>
+              <div class="level-grid">
+                <label v-for="item in studentLevels" :key="item.value">
+                  <input
+                    v-model="studentLevel"
+                    type="radio"
+                    name="student-level"
+                    :value="item.value"
+                  />
+                  <span>
+                    <strong>{{ item.title }}</strong>
+                    <small>{{ t(item.descriptionKey) }}</small>
+                  </span>
+                </label>
+              </div>
+              <p v-if="profileErrors.level" class="inline-error" role="alert">
+                {{ profileErrors.level }}
+              </p>
+            </fieldset>
+
+            <label class="textarea-field" for="learning-goal">
+              <span>{{ t('auth.register.learningGoalLabel') }}</span>
+              <textarea
+                id="learning-goal"
+                v-model="learningGoal"
+                name="learning-goal"
+                maxlength="500"
+                :placeholder="t('auth.register.learningGoalPlaceholder')"
+              ></textarea>
+              <small>{{ learningGoal.length }}/500</small>
+            </label>
+          </template>
+
+          <template v-else>
+            <fieldset class="certificate-fieldset">
+              <legend>{{ t('auth.register.certificateLegend') }}</legend>
+              <p>{{ t('auth.register.certificateHelp') }}</p>
+              <div class="certificate-list">
+                <label
+                  v-for="certificate in teacherCertificates"
+                  :key="certificate.value"
+                >
+                  <input
+                    v-model="selectedCertificates"
+                    type="checkbox"
+                    name="teacher-certificates"
+                    :value="certificate.value"
+                  />
+                  <span>{{ t(certificate.labelKey) }}</span>
+                </label>
+              </div>
+            </fieldset>
+
+            <aside class="review-note">
+              <span class="review-mark" aria-hidden="true">03</span>
+              <div>
+                <strong>{{ t('auth.register.teacherReviewTitle') }}</strong>
+                <p>{{ t('auth.register.teacherReviewDescription') }}</p>
+              </div>
+            </aside>
+
+            <label class="review-check">
+              <input
+                v-model="teacherReviewAcknowledged"
+                type="checkbox"
+                required
+              />
+              <span>{{ t('auth.register.teacherReviewAcknowledgement') }}</span>
+            </label>
+            <p
+              v-if="profileErrors.teacherReview"
+              class="inline-error"
+              role="alert"
+            >
+              {{ profileErrors.teacherReview }}
+            </p>
+          </template>
+        </div>
+      </Transition>
+
+      <div class="wizard-actions">
+        <MyButton
+          v-if="currentStep > 1"
+          type="default"
+          native-type="button"
+          @click="previousStep"
+        >
+          {{ t('auth.actions.back') }}
+        </MyButton>
+        <MyButton
+          class="next-button"
+          type="primary"
+          size="large"
+          native-type="submit"
+          :loading="isSubmitting"
+          :disabled="isSubmitting"
+        >
+          {{
+            currentStep === 3
+              ? t('auth.actions.createAccount')
+              : t('auth.actions.next')
+          }}
+        </MyButton>
       </div>
-    </transition>
-  </div>
+    </form>
+
+    <p class="login-switch">
+      {{ t('auth.haveAccount') }}
+      <button type="button" @click="emit('switch-to-login')">
+        {{ t('auth.actions.login') }}
+      </button>
+    </p>
+  </section>
 </template>
+
 <style scoped>
-/* 定义滑出和滑入的过渡样式 */
-.slide-enter-active,
-.slide-leave-active {
+.register-card {
+  width: 100%;
+  color: #102a2f;
+}
+
+.register-heading > p {
+  margin: 0 0 10px;
+  color: #b64738;
+  font-size: 0.72rem;
+  font-weight: 750;
+  letter-spacing: 0.17em;
+  text-transform: uppercase;
+}
+
+.register-heading h2 {
+  margin: 0;
+  font-family: Georgia, 'Noto Serif SC', 'Songti SC', serif;
+  font-size: clamp(1.75rem, 3vw, 2.3rem);
+  font-weight: 560;
+}
+
+.register-heading > span {
+  display: block;
+  margin-top: 7px;
+  color: #62757a;
+  line-height: 1.6;
+}
+
+.stepper {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 26px 0 30px;
+  padding: 0;
+  list-style: none;
+}
+
+.stepper li {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  color: #839194;
+  font-size: 0.7rem;
+  text-align: center;
+}
+
+.stepper li::before {
+  position: absolute;
+  z-index: 0;
+  top: 15px;
+  right: 50%;
+  width: 100%;
+  height: 1px;
+  background: #d7dcd9;
+  content: '';
+}
+
+.stepper li:first-child::before {
+  display: none;
+}
+
+.stepper li > span {
+  z-index: 1;
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border: 1px solid #c9d2cf;
+  border-radius: 50%;
+  background: #fffdf7;
+  font-family: ui-monospace, monospace;
+}
+
+.stepper li.active,
+.stepper li.complete {
+  color: #173a40;
+}
+
+.stepper li.active > span,
+.stepper li.complete > span {
+  border-color: #2f746b;
+  color: #fffdf7;
+  background: #2f746b;
+}
+
+.stepper li.complete::before {
+  background: #2f746b;
+}
+
+.step-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+  margin-bottom: 24px;
+}
+
+.step-heading:focus {
+  outline: none;
+}
+
+.step-heading > span {
+  padding-top: 4px;
+  color: #b88a3b;
+  font-family: ui-monospace, monospace;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+}
+
+.step-heading h3 {
+  margin: 0;
+  font-family: Georgia, 'Noto Serif SC', serif;
+  font-size: 1.25rem;
+}
+
+.step-heading p {
+  margin: 5px 0 0;
+  color: #62757a;
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+
+.registration-role,
+.level-fieldset,
+.certificate-fieldset {
+  margin: 0 0 20px;
+  border: 0;
+  padding: 0;
+}
+
+.registration-role legend,
+.level-fieldset legend,
+.certificate-fieldset legend {
+  margin-bottom: 9px;
+  color: #173a40;
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.registration-role-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.registration-role-grid label,
+.level-grid label {
+  cursor: pointer;
+}
+
+.registration-role-grid input,
+.level-grid input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.registration-role-grid label > span {
+  display: flex;
+  min-height: 74px;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid #d1d8d5;
+  border-radius: 10px;
+  padding: 12px;
+  background: #fffdf7;
+}
+
+.registration-role-grid label > span > b {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 10px;
+  color: #2f746b;
+  background: #e8f0ec;
+  font-family: Georgia, 'Noto Serif SC', serif;
+}
+
+.registration-role-grid label > span > span {
+  display: grid;
+  gap: 2px;
+}
+
+.registration-role-grid small,
+.level-grid small {
+  color: #566b70;
+  font-size: 0.7rem;
+  line-height: 1.4;
+}
+
+.registration-role-grid input:checked + span,
+.level-grid input:checked + span {
+  border-color: #2f746b;
+  background: #eef4f0;
+  box-shadow: inset 0 0 0 1px #2f746b;
+}
+
+.registration-role-grid input:focus-visible + span,
+.level-grid input:focus-visible + span,
+.terms-check input:focus-visible,
+.review-check input:focus-visible,
+.certificate-list input:focus-visible,
+.login-switch button:focus-visible,
+.textarea-field textarea:focus-visible {
+  outline: 3px solid #1769d2;
+  outline-offset: 2px;
+}
+
+.password-grid,
+.profile-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.password-hint {
+  margin: -10px 0 18px;
+  color: #566b70;
+  font-size: 0.75rem;
+}
+
+.code-notice,
+.privacy-note,
+.review-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: -4px 0 18px;
+  border: 1px solid #c8dcd3;
+  border-radius: 10px;
+  padding: 11px 13px;
+  color: #2d5f58;
+  background: #edf4f0;
+  font-size: 0.8rem;
+}
+
+.code-notice > span,
+.privacy-note > span,
+.review-mark {
+  display: grid;
+  width: 23px;
+  height: 23px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 50%;
+  color: #fffdf7;
+  background: #2f746b;
+  font-size: 0.7rem;
+  font-weight: 750;
+}
+
+.code-notice p,
+.privacy-note p,
+.review-note p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.code-notice small {
+  display: block;
+  margin-top: 2px;
+  color: #62757a;
+}
+
+.terms-check,
+.review-check,
+.certificate-list label {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  color: #52696d;
+  font-size: 0.82rem;
+  line-height: 1.6;
+}
+
+.terms-check input,
+.review-check input,
+.certificate-list input {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  margin-top: 2px;
+  accent-color: #2f746b;
+}
+
+.terms-check a,
+.login-switch button {
+  color: #2f746b;
+  font-weight: 650;
+  text-underline-offset: 3px;
+}
+
+.inline-error {
+  margin: 7px 0 0;
+  color: #9f352b;
+  font-size: 0.8rem;
+}
+
+.level-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.level-grid label > span {
+  display: grid;
+  min-height: 62px;
+  gap: 2px;
+  border: 1px solid #d1d8d5;
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: #fffdf7;
+}
+
+.textarea-field {
+  display: grid;
+  gap: 7px;
+  color: #173a40;
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.textarea-field textarea {
+  min-height: 104px;
+  resize: vertical;
+  border: 1px solid #c9d2cf;
+  border-radius: 10px;
+  padding: 12px 14px;
+  color: #102a2f;
+  background: #fffdf7;
+  font: inherit;
+  font-weight: 400;
+  line-height: 1.55;
+}
+
+.textarea-field small {
+  justify-self: end;
+  color: #7a898c;
+  font-weight: 400;
+}
+
+.certificate-fieldset > p {
+  margin: -3px 0 14px;
+  color: #62757a;
+  font-size: 0.8rem;
+  line-height: 1.55;
+}
+
+.certificate-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.certificate-list label {
+  min-height: 52px;
+  align-items: center;
+  border: 1px solid #d1d8d5;
+  border-radius: 10px;
+  padding: 9px 11px;
+  background: #fffdf7;
+}
+
+.review-note {
+  margin-top: 20px;
+  border-color: rgba(184, 138, 59, 0.35);
+  color: #614d28;
+  background: #fbf5e8;
+}
+
+.review-note strong {
+  display: block;
+  margin-bottom: 3px;
+  color: #614d28;
+}
+
+.review-mark {
+  border-radius: 8px;
+  background: #b88a3b;
+  font-family: Georgia, 'Noto Serif SC', serif;
+}
+
+.wizard-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 28px;
+}
+
+.next-button {
+  min-width: 148px;
+}
+
+.login-switch {
+  margin: 24px 0 0;
+  color: #62757a;
+  text-align: center;
+  font-size: 0.88rem;
+}
+
+.login-switch button {
+  min-height: 44px;
+  border: 0;
+  padding-inline: 5px;
+  background: transparent;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.step-shift-enter-active,
+.step-shift-leave-active {
   transition:
-    transform 0.5s ease,
-    opacity 0.5s ease;
+    opacity 160ms ease,
+    transform 160ms ease;
 }
 
-.slide-enter-from {
+.step-shift-enter-from {
   opacity: 0;
-  transform: translateX(-100%); /* 从右边滑出 */
+  transform: translateX(10px);
 }
 
-.slide-leave-to {
+.step-shift-leave-to {
   opacity: 0;
-  transform: translateX(100%); /* 从右边滑出 */
+  transform: translateX(-10px);
 }
 
-.slide-enter-to {
-  opacity: 1;
+@media (max-width: 640px) {
+  .password-grid,
+  .profile-grid,
+  .registration-role-grid,
+  .level-grid,
+  .certificate-list {
+    grid-template-columns: 1fr;
+  }
+
+  .stepper li b {
+    font-size: 0.64rem;
+  }
+
+  .wizard-actions :deep(.app-button) {
+    flex: 1;
+  }
 }
 
-.slide-leave-from {
-  opacity: 1;
-  transform: translateX(0%); /* 初始状态，不需要移动 */
+@media (prefers-reduced-motion: reduce) {
+  .step-shift-enter-active,
+  .step-shift-leave-active {
+    transition: none;
+  }
 }
 </style>
