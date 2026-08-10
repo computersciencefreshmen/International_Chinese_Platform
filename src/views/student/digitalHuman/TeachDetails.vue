@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useRoute, useRouter } from 'vue-router'
 import teacherAvatar from '@/assets/icon/teacher.png'
-import studentAvatar from '@/assets/student/avatar.png'
+import studentAvatar from '@/assets/student/avatar-default.svg'
 import {
   createDialogue,
   getDialogue,

@@ -1,37 +1,82 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-import logoComponent from '@/components/service/logoComponent.vue'
+
+import AppHeader from '@/components/app/AppHeader.vue'
+import AppShell from '@/components/app/AppShell.vue'
+import PageContainer from '@/components/app/PageContainer.vue'
+import defaultAvatar from '@/assets/student/avatar-default.svg'
+import { getNotifications } from '@/api/platform'
 import { useUserStore } from '@/stores'
-import defaultAvatar from '@/assets/student/avatar.png'
 
 const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
+const { locale } = useI18n()
 const isLoggingOut = ref(false)
+const unread = ref(0)
 
-const navigation = [
-  { name: '课程对接', path: '/administrator/courseDocking' },
-  { name: '审核中心', path: '/administrator/auditCenter' },
-  { name: '数据中心', path: '/administrator/dataCenter' }
-]
+const isEnglish = computed(() => locale.value === 'en')
+const navigation = computed(() => {
+  const labels = isEnglish.value
+    ? ['Course operations', 'Review center', 'Data center']
+    : ['课程对接', '审核中心', '数据中心']
+
+  return [
+    {
+      label: labels[0],
+      path: '/administrator/courseDocking',
+      matches: '/administrator/courseDocking'
+    },
+    {
+      label: labels[1],
+      path: '/administrator/auditCenter',
+      matches: '/administrator/auditCenter'
+    },
+    {
+      label: labels[2],
+      path: '/administrator/dataCenter',
+      matches: '/administrator/dataCenter'
+    }
+  ]
+})
 
 const profile = computed(() => userStore.profile || {})
-const displayName = computed(() => profile.value.displayName || '平台管理员')
-const avatarUrl = computed(() => profile.value.avatarUrl || defaultAvatar)
-
-const activePath = computed(() => route.path)
-const isNavigationActive = (path) => activePath.value.startsWith(path)
-const isMessageActive = computed(
-  () => activePath.value === '/administrator/center/AdminMessage'
-)
-const isProfileActive = computed(
+const displayName = computed(
   () =>
-    activePath.value.startsWith('/administrator/center') &&
-    !isMessageActive.value
+    profile.value.displayName ||
+    (isEnglish.value ? 'Platform administrator' : '平台管理员')
+)
+const avatarUrl = computed(() => profile.value.avatarUrl || defaultAvatar)
+const roleLabel = computed(() =>
+  isEnglish.value ? 'PLATFORM ADMIN' : '平台管理'
+)
+const navigationLabel = computed(() =>
+  isEnglish.value ? 'Administrator navigation' : '管理员工作台主导航'
 )
 
-const goTo = (path) => router.push(path)
+const refreshUnread = async () => {
+  if (!userStore.isAuthenticated) return
+  try {
+    const data = await getNotifications({
+      status: 'unread',
+      page: 1,
+      pageSize: 1
+    })
+    unread.value = Number(data?.unread || 0)
+  } catch {
+    unread.value = 0
+  }
+}
+
+const openNotifications = () => {
+  unread.value = 0
+  router.push('/administrator/center/AdminMessage')
+}
+
+const openProfile = () =>
+  router.push('/administrator/center/changePasswordAdmin')
 
 const handleLogout = async () => {
   if (isLoggingOut.value) return
@@ -46,82 +91,39 @@ const handleLogout = async () => {
     await router.replace('/login')
   }
 }
+
+onMounted(refreshUnread)
+watch(
+  () => route.fullPath,
+  (path) => {
+    if (!path.endsWith('/AdminMessage')) refreshUnread()
+  }
+)
 </script>
 
 <template>
-  <div class="bg-image flex min-h-screen flex-col">
-    <header
-      class="admin-header sticky top-0 z-[100] flex min-h-16 flex-row items-center border-b border-gray-300 bg-primary bg-primary1 px-4 py-1"
-    >
-      <button
-        type="button"
-        class="logo-button shrink-0 rounded-lg p-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500"
-        aria-label="返回管理员课程对接页"
-        @click="goTo('/administrator/courseDocking')"
-      >
-        <logoComponent />
-      </button>
+  <AppShell role="administrator">
+    <template #header>
+      <AppHeader
+        role="administrator"
+        :role-label="roleLabel"
+        :navigation="navigation"
+        :navigation-label="navigationLabel"
+        home-path="/administrator/courseDocking"
+        :profile-name="displayName"
+        :avatar-url="avatarUrl"
+        :unread-count="unread"
+        :is-logging-out="isLoggingOut"
+        @notifications="openNotifications"
+        @profile="openProfile"
+        @logout="handleLogout"
+      />
+    </template>
 
-      <nav
-        class="ml-8 flex min-w-0 flex-1 flex-row items-center"
-        aria-label="管理员工作台主导航"
-      >
-        <button
-          v-for="item in navigation"
-          :key="item.path"
-          type="button"
-          class="nav-item mx-1 cursor-pointer rounded-lg px-4 py-2 text-base font-medium transition hover:bg-blue-300 lg:text-xl"
-          :class="{ active: isNavigationActive(item.path) }"
-          :aria-current="isNavigationActive(item.path) ? 'page' : undefined"
-          @click="goTo(item.path)"
-        >
-          {{ item.name }}
-        </button>
-      </nav>
-
-      <div class="flex shrink-0 items-center justify-center gap-2">
-        <button
-          type="button"
-          class="icon-button rounded-lg border-2 p-2 transition hover:border-blue-300 hover:bg-blue-50"
-          :class="
-            isMessageActive ? 'border-blue-300 bg-blue-50' : 'border-primary'
-          "
-          title="查看消息通知"
-          aria-label="查看消息通知"
-          :aria-current="isMessageActive ? 'page' : undefined"
-          @click="goTo('/administrator/center/AdminMessage')"
-        >
-          <img class="h-6 w-6" src="@/assets/student/message.png" alt="" />
-        </button>
-
-        <button
-          type="button"
-          class="flex max-w-52 items-center justify-center rounded-full p-1 transition hover:bg-blue-300"
-          :class="{ 'bg-blue-300': isProfileActive }"
-          :aria-current="isProfileActive ? 'page' : undefined"
-          @click="goTo('/administrator/center/changePasswordAdmin')"
-        >
-          <img
-            class="mr-2 h-10 w-10 rounded-full border-2 border-gray-300 object-cover"
-            :src="avatarUrl"
-            alt=""
-          />
-          <span class="truncate">{{ displayName }}</span>
-        </button>
-
-        <button
-          type="button"
-          class="rounded-lg border border-red-200 bg-white/90 px-3 py-2 font-medium text-red-600 transition hover:bg-red-50 disabled:cursor-wait disabled:opacity-60"
-          :disabled="isLoggingOut"
-          @click="handleLogout"
-        >
-          {{ isLoggingOut ? '退出中…' : '退出登录' }}
-        </button>
-      </div>
-    </header>
-
-    <router-view class="flex-1" />
-  </div>
+    <PageContainer>
+      <RouterView />
+    </PageContainer>
+  </AppShell>
 </template>
 
 <style scoped>

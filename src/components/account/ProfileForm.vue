@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import defaultAvatar from '@/assets/student/avatar.png'
+import defaultAvatar from '@/assets/student/avatar-default.svg'
 import {
   deleteFile,
   getProfile,

@@ -143,14 +143,17 @@ def open_page(page: Page, path: str) -> None:
 
 
 def login_through_ui(page: Page, role: str) -> dict[str, Any]:
-    email, role_label, expected_path = ACCOUNTS[role]
+    email, _legacy_role_label, expected_path = ACCOUNTS[role]
     step(f"logging in {role} through the UI")
     open_page(page, "/login")
 
-    page.locator("main").get_by_text(role_label, exact=True).click()
-    page.locator("#email").fill(email)
-    page.locator("#password").fill(DEMO_PASSWORD)
-    page.locator("main input[type='checkbox']").check()
+    role_input = page.locator(f'input[name="role"][value="{role}"]')
+    page.locator(
+        f'label.role-option:has(input[name="role"][value="{role}"])'
+    ).click()
+    expect(role_input).to_be_checked()
+    page.locator("#login-email").fill(email)
+    page.locator("#login-password").fill(DEMO_PASSWORD)
     page.locator("main").get_by_role(
         "button", name="登录", exact=True
     ).click()
@@ -186,6 +189,9 @@ class WorkflowSuite:
                 timezone_id="Asia/Shanghai",
             )
             context.tracing.start(screenshots=True, snapshots=True, sources=True)
+            context.add_init_script(
+                "window.localStorage.setItem('lang', 'zh')"
+            )
             page = context.new_page()
             page.set_default_timeout(20_000)
             page.on(
@@ -410,7 +416,7 @@ class WorkflowSuite:
 
         step("appointment: student sees the booking and enters through the UI")
         open_page(student_page, "/student/home")
-        student_card = student_page.locator(".appointment-list article").filter(
+        student_card = student_page.locator("article.lesson-card").filter(
             has_text=topic
         )
         expect(student_card).to_be_visible()
@@ -620,9 +626,7 @@ class WorkflowSuite:
                 "the revoked teacher"
             )
             open_page(student_page, "/student/order")
-            student_search = student_page.get_by_placeholder(
-                "搜索教师、学校或教学方向"
-            )
+            student_search = student_page.locator('input[name="teacher-search"]')
             student_search.fill(teacher_display_name)
             student_search.press("Enter")
             hidden_card = student_page.locator("article.teacher-card").filter(
@@ -631,7 +635,7 @@ class WorkflowSuite:
             expect(hidden_card).to_have_count(0)
             expect(
                 student_page.get_by_text(
-                    "没有找到符合条件的教师", exact=True
+                    "没有符合条件的教师", exact=True
                 )
             ).to_be_visible()
 
@@ -640,7 +644,7 @@ class WorkflowSuite:
                 f"/student/teacherDetail?teacherId={teacher_id}",
             )
             expect(
-                student_page.get_by_text("教师资料无法加载", exact=True)
+                student_page.get_by_text("没有找到教师资料", exact=True)
             ).to_be_visible()
 
             booking_response = student.fetch(
@@ -691,9 +695,7 @@ class WorkflowSuite:
 
             step("teacher verification: student discovers the teacher again")
             open_page(student_page, "/student/order")
-            student_search = student_page.get_by_placeholder(
-                "搜索教师、学校或教学方向"
-            )
+            student_search = student_page.locator('input[name="teacher-search"]')
             student_search.fill(teacher_display_name)
             student_search.press("Enter")
             restored_card = student_page.locator("article.teacher-card").filter(
@@ -701,7 +703,7 @@ class WorkflowSuite:
             )
             expect(restored_card).to_be_visible()
             expect(
-                restored_card.get_by_text("已认证", exact=True)
+                restored_card.get_by_text("认证教师", exact=True)
             ).to_be_visible()
         finally:
             restore_verified_state()

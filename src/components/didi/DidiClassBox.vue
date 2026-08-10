@@ -2,7 +2,7 @@
 import { ref, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useStudentPersonStore } from '@/stores/modules/studentPerson'
-import studentAvatar from '@/assets/student/avatar.png'
+import studentAvatar from '@/assets/student/avatar-default.svg'
 import teacherAvatar from '@/assets/icon/teacher.png'
 
 const studentPersonStore = useStudentPersonStore()

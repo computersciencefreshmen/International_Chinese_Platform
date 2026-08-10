@@ -1,21 +1,31 @@
 <script setup>
-import { ref, nextTick } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 
 const props = defineProps({
   type: {
     type: String,
     default: 'text'
   },
-  placeholder: String,
-  modelValue: String,
-  label: String,
-  error: String,
-  // 是否显示有弧度的圆角
+  placeholder: {
+    type: String,
+    default: ''
+  },
+  modelValue: {
+    type: [String, Number],
+    default: ''
+  },
+  label: {
+    type: String,
+    default: ''
+  },
+  error: {
+    type: String,
+    default: ''
+  },
   roundedLg: {
     type: Boolean,
     default: false
   },
-  // 是否标签显示在输入框内部
   innerLabel: {
     type: Boolean,
     default: true
@@ -23,6 +33,38 @@ const props = defineProps({
   id: {
     type: String,
     required: true
+  },
+  name: {
+    type: String,
+    default: ''
+  },
+  autocomplete: {
+    type: String,
+    default: ''
+  },
+  inputmode: {
+    type: String,
+    default: ''
+  },
+  min: {
+    type: [String, Number],
+    default: undefined
+  },
+  max: {
+    type: [String, Number],
+    default: undefined
+  },
+  maxlength: {
+    type: [String, Number],
+    default: undefined
+  },
+  required: {
+    type: Boolean,
+    default: false
+  },
+  disabled: {
+    type: Boolean,
+    default: false
   },
   emailOptions: {
     type: Array,
@@ -34,19 +76,39 @@ const props = defineProps({
   },
   showEmailTypeSelector: {
     type: Boolean,
-    default: false // 默认不显示选择器
+    default: false
+  },
+  emailTypeLabel: {
+    type: String,
+    default: '邮箱域名'
   },
   showCountdown: {
     type: Boolean,
-    default: false // 默认不显示倒计时
+    default: false
   },
   countdownTime: {
     type: Number,
-    default: 60 // 默认倒计时时间（秒）
+    default: 60
   },
   isSendCode: {
     type: Boolean,
-    default: false // 默认不显示倒计时
+    default: false
+  },
+  requestCode: {
+    type: Function,
+    default: null
+  },
+  codeButtonLabel: {
+    type: String,
+    default: '获取验证码'
+  },
+  codeBusyLabel: {
+    type: String,
+    default: '正在发送'
+  },
+  countdownLabel: {
+    type: String,
+    default: '{seconds}s 后重试'
   }
 })
 
@@ -57,139 +119,299 @@ const emit = defineEmits([
   'codeStarted'
 ])
 
-const emailType = ref('') // 当前选择的邮箱类型
-// const throttleTimeout = ref(null) // 用于节流的定时器
-const countdown = ref(props.countdownTime) // 倒计时秒数
-const isCounting = ref(false) // 是否正在倒计时
+const emailType = ref('')
+const countdown = ref(props.countdownTime)
+const isCounting = ref(false)
+const codeBusy = ref(false)
+let countdownTimer = null
 
-// 节流函数
-// const handleVerificationCodeInput = (event) => {
-//   const value = event.target.value
+const errorId = computed(() => `${props.id}-error`)
+const countdownText = computed(() =>
+  props.countdownLabel.replace('{seconds}', String(countdown.value))
+)
 
-//   // 清除之前的定时器
-//   if (throttleTimeout.value) {
-//     clearTimeout(throttleTimeout.value)
-//   }
+const clearCountdown = () => {
+  if (countdownTimer) window.clearInterval(countdownTimer)
+  countdownTimer = null
+}
 
-//   // 设置新的定时器
-//   throttleTimeout.value = setTimeout(() => {
-//     emit('update:verificationCode', value)
-//   }, 500) // 500ms 内只触发一次
-// }
+const beginCountdown = () => {
+  clearCountdown()
+  isCounting.value = true
+  countdown.value = props.countdownTime
+  countdownTimer = window.setInterval(() => {
+    countdown.value -= 1
+    if (countdown.value <= 0) {
+      clearCountdown()
+      isCounting.value = false
+      countdown.value = props.countdownTime
+    }
+  }, 1000)
+}
 
-// 倒计时逻辑
 const startCountdown = async () => {
-  // 先触发验证
-  emit('verificationCode')
+  if (isCounting.value || codeBusy.value || props.disabled) return
 
-  // 等待父组件处理验证并更新props
+  emit('verificationCode')
   await nextTick()
 
-  // 如果验证通过
-  if (props.isSendCode) {
-    isCounting.value = true
-    countdown.value = props.countdownTime
-    emit('codeStarted') // 通知父组件可以发送验证码
-
-    const interval = setInterval(() => {
-      if (countdown.value > 0) {
-        countdown.value--
-      } else {
-        clearInterval(interval)
-        isCounting.value = false
-      }
-    }, 1000)
+  if (props.requestCode) {
+    codeBusy.value = true
+    try {
+      const sent = await props.requestCode()
+      if (sent !== false) beginCountdown()
+    } finally {
+      codeBusy.value = false
+    }
+    return
   }
+
+  if (!props.isSendCode) return
+  emit('codeStarted')
+  beginCountdown()
 }
+
+onBeforeUnmount(clearCountdown)
 </script>
+
 <template>
-  <div class="mb-6 flex justify-center items-center w-full">
-    <label
-      v-if="!props.innerLabel"
-      :for="props.id"
-      class="flex items-center text-gray-700 mr-6 font-sans font-thin text-lg"
-      >{{ props.label }}</label
-    >
-    <div class="relative flex-1">
-      <label
-        v-if="props.innerLabel"
-        :for="props.id"
-        class="flex items-center text-gray-700 absolute inset-y-0 left-0 ml-6"
-        >{{ props.label }}</label
-      >
+  <div
+    class="field"
+    :class="{
+      'field--error': error,
+      'field--horizontal': !innerLabel,
+      'field--rounded': roundedLg
+    }"
+  >
+    <label :for="id" class="field__label">
+      {{ label }}<span v-if="required" aria-hidden="true"> *</span>
+    </label>
+
+    <div class="field__control">
       <input
-        :type="props.type"
-        :placeholder="props.placeholder"
-        :value="props.modelValue"
-        @input="emit('update:modelValue', $event.target.value)"
-        class="w-full rounded-full px-24 py-2 border border-gray-300 focus:outline-none focus:border-blue-500"
+        :id="id"
+        :name="name || id"
+        :type="type"
+        :placeholder="placeholder"
+        :value="modelValue"
+        :autocomplete="autocomplete || undefined"
+        :inputmode="inputmode || undefined"
+        :min="min"
+        :max="max"
+        :maxlength="maxlength"
+        :required="required"
+        :disabled="disabled"
+        :aria-invalid="error ? 'true' : 'false'"
+        :aria-describedby="error ? errorId : undefined"
         :class="{
-          'border-red-500': props.error,
-          '!rounded-lg': roundedLg,
-          'px-6': !props.innerLabel
+          'field__input--with-selector': showEmailTypeSelector,
+          'field__input--with-action': showCountdown
         }"
-        :id="props.id"
+        class="field__input"
+        @input="emit('update:modelValue', $event.target.value)"
       />
 
-      <!-- 邮箱类型选择器（可选） -->
-      <div
-        v-if="props.showEmailTypeSelector"
-        class="absolute inset-y-0 right-0 flex items-center pr-3 border-l-2"
-      >
+      <label v-if="showEmailTypeSelector" class="field__selector">
+        <span class="sr-only">{{ emailTypeLabel }}</span>
         <select
           v-model="emailType"
+          :aria-label="emailTypeLabel"
           @change="emit('update:emailType', emailType)"
-          class="bg-transparent border-none focus:outline-none"
         >
-          <option disabled value="">请选择邮箱域名</option>
+          <option disabled value="">@</option>
           <option
-            v-for="option in props.emailOptions"
+            v-for="option in emailOptions"
             :key="option.value"
             :value="option.value"
-            class="text-center"
           >
             {{ option.value }}
           </option>
         </select>
-      </div>
+      </label>
 
-      <!-- 倒计时（可选） -->
-      <div
-        v-if="props.showCountdown"
-        class="absolute inset-y-0 right-0 flex items-center pr-3"
-      >
+      <div v-if="showCountdown" class="field__action">
         <button
           v-if="!isCounting"
-          class="bg-transparent border-none text-blue-500 focus:outline-none"
+          type="button"
+          :disabled="codeBusy || disabled"
+          :aria-busy="codeBusy ? 'true' : undefined"
           @click="startCountdown"
         >
-          获取验证码
+          {{ codeBusy ? codeBusyLabel : codeButtonLabel }}
         </button>
-        <span v-else class="text-gray-500 cursor-not-allowed"
-          >{{ countdown }}s后重新获取</span
-        >
+        <span v-else role="status" aria-live="polite">{{ countdownText }}</span>
       </div>
-      <transition name="fade">
-        <p
-          v-if="props.error"
-          class="absolute -bottom-5 left-6 text-red-500 text-sm"
-        >
-          {{ props.error }}
-        </p>
-      </transition>
     </div>
+
+    <p v-if="error" :id="errorId" class="field__error" role="alert">
+      {{ error }}
+    </p>
   </div>
 </template>
 
 <style scoped>
-/* 添加动画 */
-.fade-enter-active,
-.fade-leave-active {
-  transition: opacity 0.5s;
+.field {
+  display: grid;
+  gap: 7px;
+  width: 100%;
+  margin-bottom: 18px;
 }
 
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
+.field__label {
+  color: #173a40;
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.field__label span {
+  color: #b64738;
+}
+
+.field__control {
+  position: relative;
+}
+
+.field__input {
+  width: 100%;
+  min-height: 48px;
+  border: 1px solid #c9d2cf;
+  border-radius: 10px;
+  padding: 11px 14px;
+  color: #102a2f;
+  background: #fffdf7;
+  font: inherit;
+  line-height: 1.45;
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    background-color 160ms ease;
+}
+
+.field__input::placeholder {
+  color: #7c8c8f;
+}
+
+.field__input:hover:not(:disabled) {
+  border-color: #7d9893;
+}
+
+.field__input:focus-visible,
+.field__selector select:focus-visible,
+.field__action button:focus-visible {
+  outline: 3px solid #1769d2;
+  outline-offset: 2px;
+}
+
+.field__input:disabled {
+  cursor: not-allowed;
+  background: #edeae2;
+}
+
+.field__input--with-selector {
+  padding-right: min(42%, 190px);
+}
+
+.field__input--with-action {
+  padding-right: 132px;
+}
+
+.field__selector,
+.field__action {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  bottom: 3px;
+  display: flex;
+  align-items: center;
+  border-left: 1px solid #d9dfdc;
+  padding-left: 8px;
+}
+
+.field__selector select,
+.field__action button {
+  min-width: 44px;
+  min-height: 40px;
+  border: 0;
+  border-radius: 8px;
+  padding: 0 9px;
+  color: #2f746b;
+  background: transparent;
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 650;
+}
+
+.field__action button {
+  cursor: pointer;
+}
+
+.field__action button:hover:not(:disabled) {
+  background: #edf3ef;
+}
+
+.field__action button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.field__action span {
+  min-width: 112px;
+  color: #62757a;
+  text-align: center;
+  font-size: 0.75rem;
+}
+
+.field__error {
+  margin: 0;
+  color: #9f352b;
+  font-size: 0.8125rem;
+}
+
+.field--error .field__input {
+  border-color: #b64738;
+  box-shadow: 0 0 0 1px rgba(182, 71, 56, 0.13);
+}
+
+.field--rounded .field__input {
+  border-radius: 16px;
+}
+
+.field--horizontal {
+  grid-template-columns: minmax(90px, auto) 1fr;
+  align-items: center;
+}
+
+.field--horizontal .field__error {
+  grid-column: 2;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+@media (max-width: 480px) {
+  .field__input--with-action {
+    padding-right: 118px;
+  }
+
+  .field__action button,
+  .field__action span {
+    min-width: 98px;
+    padding-inline: 5px;
+  }
+
+  .field--horizontal {
+    grid-template-columns: 1fr;
+  }
+
+  .field--horizontal .field__error {
+    grid-column: 1;
+  }
 }
 </style>

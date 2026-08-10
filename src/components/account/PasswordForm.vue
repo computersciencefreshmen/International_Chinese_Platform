@@ -1,10 +1,12 @@
 <script setup>
 import { reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
+import { useI18n } from 'vue-i18n'
 import { updatePassword } from '@/api/platform'
 import { useUserStore } from '@/stores'
 
 const userStore = useUserStore()
+const { t } = useI18n()
 const saving = ref(false)
 const errorMessage = ref('')
 const form = reactive({
@@ -16,7 +18,7 @@ const form = reactive({
 async function submit() {
   errorMessage.value = ''
   if (form.newPassword !== form.confirmPassword) {
-    errorMessage.value = '两次输入的新密码不一致'
+    errorMessage.value = t('account.password.errors.mismatch')
     return
   }
   if (
@@ -24,7 +26,7 @@ async function submit() {
     !/[A-Za-z]/.test(form.newPassword) ||
     !/\d/.test(form.newPassword)
   ) {
-    errorMessage.value = '新密码至少 8 位，并同时包含字母和数字'
+    errorMessage.value = t('account.password.errors.strength')
     return
   }
 
@@ -35,9 +37,9 @@ async function submit() {
     form.currentPassword = ''
     form.newPassword = ''
     form.confirmPassword = ''
-    ElMessage.success('密码已更新，其他设备会话已退出')
-  } catch (error) {
-    errorMessage.value = error?.response?.data?.msg || '密码修改失败'
+    ElMessage.success(t('account.password.success'))
+  } catch {
+    errorMessage.value = t('account.password.errors.failed')
   } finally {
     saving.value = false
   }
@@ -49,12 +51,21 @@ async function submit() {
     <div class="security-card">
       <div class="security-index">02</div>
       <header>
-        <p>SECURITY · 账号安全</p>
-        <h1 id="password-title">更换登录密码</h1>
-        <span>更新成功后，系统会撤销其他会话并为当前设备轮换安全会话。</span>
+        <p>{{ t('account.password.eyebrow') }}</p>
+        <h1 id="password-title">{{ t('account.password.title') }}</h1>
+        <span>{{ t('account.password.description') }}</span>
       </header>
+      <el-alert
+        v-if="userStore.profile?.mustResetPassword"
+        class="mandatory-reset"
+        :title="t('account.password.mustResetTitle')"
+        :description="t('account.password.mustResetDescription')"
+        type="warning"
+        show-icon
+        :closable="false"
+      />
       <el-form label-position="top" @submit.prevent="submit">
-        <el-form-item label="当前密码">
+        <el-form-item :label="t('account.password.current')">
           <el-input
             v-model="form.currentPassword"
             type="password"
@@ -62,7 +73,7 @@ async function submit() {
             show-password
           />
         </el-form-item>
-        <el-form-item label="新密码">
+        <el-form-item :label="t('account.password.new')">
           <el-input
             v-model="form.newPassword"
             type="password"
@@ -70,7 +81,7 @@ async function submit() {
             show-password
           />
         </el-form-item>
-        <el-form-item label="确认新密码">
+        <el-form-item :label="t('account.password.confirm')">
           <el-input
             v-model="form.confirmPassword"
             type="password"
@@ -80,7 +91,9 @@ async function submit() {
           />
         </el-form-item>
         <div class="password-rule">
-          <span>至少 8 位</span><span>包含字母</span><span>包含数字</span>
+          <span>{{ t('account.password.rules.length') }}</span
+          ><span>{{ t('account.password.rules.letter') }}</span
+          ><span>{{ t('account.password.rules.number') }}</span>
         </div>
         <el-alert
           v-if="errorMessage"
@@ -90,7 +103,7 @@ async function submit() {
           :closable="false"
         />
         <el-button type="primary" native-type="submit" :loading="saving">
-          安全更新密码
+          {{ t('account.password.submit') }}
         </el-button>
       </el-form>
     </div>
@@ -151,6 +164,10 @@ header h1 {
 header span {
   color: #66757b;
   line-height: 1.8;
+}
+
+.mandatory-reset {
+  margin-bottom: 22px;
 }
 
 .password-rule {

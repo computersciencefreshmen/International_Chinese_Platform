@@ -1,26 +1,44 @@
 <script setup>
-import { ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useRoute, useRouter } from 'vue-router'
 import NotificationCenter from '@/components/account/NotificationCenter.vue'
 import PasswordForm from '@/components/account/PasswordForm.vue'
 import ProfileForm from '@/components/account/ProfileForm.vue'
 
 const route = useRoute()
-const activeTab = ref(route.query.tab === 'security' ? 'security' : 'profile')
+const router = useRouter()
+const { t } = useI18n()
+
+const tabs = computed(() => [
+  { id: 'profile', label: t('teacher.account.profile') },
+  { id: 'security', label: t('teacher.account.security') },
+  { id: 'notices', label: t('teacher.account.notices') }
+])
+
+const normalizeTab = (value) =>
+  ['profile', 'security', 'notices'].includes(value) ? value : 'profile'
+
+const activeTab = computed({
+  get: () => normalizeTab(route.query.tab),
+  set: (tab) => {
+    router.replace({
+      path: route.path,
+      query: { ...route.query, tab: normalizeTab(tab) }
+    })
+  }
+})
 </script>
 
 <template>
   <div class="teacher-account">
-    <nav aria-label="教师账户设置">
+    <nav :aria-label="t('teacher.account.navigationLabel')">
       <button
-        v-for="item in [
-          { id: 'profile', label: '教学名片' },
-          { id: 'security', label: '账号安全' },
-          { id: 'notices', label: '消息通知' }
-        ]"
+        v-for="item in tabs"
         :key="item.id"
         type="button"
         :class="{ active: activeTab === item.id }"
+        :aria-current="activeTab === item.id ? 'page' : undefined"
         @click="activeTab = item.id"
       >
         {{ item.label }}
@@ -37,34 +55,48 @@ const activeTab = ref(route.query.tab === 'security' ? 'security' : 'profile')
 <style scoped>
 .teacher-account {
   min-height: 100%;
-  background: #fffdf7;
+  background: var(--color-surface, #fffdf7);
 }
 
 nav {
   position: sticky;
   z-index: 5;
-  top: 0;
+  top: var(--app-header-height, 72px);
   display: flex;
   gap: 2px;
-  border-bottom: 1px solid rgba(23, 44, 53, 0.16);
-  padding: 12px clamp(20px, 4vw, 52px) 0;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--color-line, rgba(23, 44, 53, 0.16));
+  padding: 12px clamp(16px, 4vw, 52px) 0;
   background: rgba(255, 253, 247, 0.94);
   backdrop-filter: blur(10px);
 }
 
 button {
+  min-width: 44px;
+  min-height: 44px;
   border: 0;
   border-bottom: 3px solid transparent;
   padding: 11px 18px;
-  color: #66757b;
+  color: var(--color-text-muted, #66757b);
+  white-space: nowrap;
   background: transparent;
   cursor: pointer;
-  font-family: 'Noto Serif SC', 'Source Han Serif SC', serif;
+  font-family: var(--font-display);
+}
+
+button:hover,
+button.active {
+  border-color: var(--color-cinnabar, #b64738);
+  color: var(--color-ink, #172c35);
 }
 
 button.active {
-  border-color: #bf3d2f;
-  color: #172c35;
   font-weight: 700;
+}
+
+button:focus-visible {
+  border-radius: var(--radius-control, 10px);
+  outline: 3px solid var(--color-focus, #1769d2);
+  outline-offset: 2px;
 }
 </style>

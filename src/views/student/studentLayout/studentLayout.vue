@@ -1,30 +1,64 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-import logoComponent from '@/components/service/logoComponent.vue'
-import LanguageToggle from '@/components/service/LanguageToggle.vue'
-import defaultAvatar from '@/assets/student/avatar.png'
+
+import AppHeader from '@/components/app/AppHeader.vue'
+import AppShell from '@/components/app/AppShell.vue'
+import PageContainer from '@/components/app/PageContainer.vue'
+import defaultAvatar from '@/assets/student/avatar-default.svg'
 import { getNotifications } from '@/api/platform'
 import { useUserStore } from '@/stores'
 
 const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
+const { locale } = useI18n()
+const isLoggingOut = ref(false)
 const unread = ref(0)
 
-const tabs = [
-  { name: '学习首页', path: '/student/home', match: '/student/home' },
-  { name: '预约老师', path: '/student/order', match: '/student/order' },
-  { name: '网络课程', path: '/student/course', match: '/student/course' },
-  { name: '对话练习', path: '/student/chatTurn', match: '/student/chatTurn' }
-]
+const isEnglish = computed(() => locale.value === 'en')
+const navigation = computed(() => {
+  const labels = isEnglish.value
+    ? ['Overview', 'Find teachers', 'Courses', 'Conversation']
+    : ['学习首页', '预约老师', '网络课程', '对话练习']
+
+  return [
+    {
+      label: labels[0],
+      path: '/student/home',
+      matches: '/student/home'
+    },
+    {
+      label: labels[1],
+      path: '/student/order',
+      matches: ['/student/order', '/student/teacherDetail']
+    },
+    {
+      label: labels[2],
+      path: '/student/course',
+      matches: '/student/course'
+    },
+    {
+      label: labels[3],
+      path: '/student/chatTurn',
+      matches: '/student/chatTurn'
+    }
+  ]
+})
 
 const profile = computed(() => userStore.profile || {})
 const avatar = computed(() => profile.value.avatarUrl || defaultAvatar)
-
-function isActive(tab) {
-  return route.path.startsWith(tab.match)
-}
+const displayName = computed(
+  () => profile.value.displayName || (isEnglish.value ? 'Learner' : '学习者')
+)
+const roleLabel = computed(() =>
+  isEnglish.value ? 'LEARNER SPACE' : '学习空间'
+)
+const navigationLabel = computed(() =>
+  isEnglish.value ? 'Learner workspace navigation' : '学生工作台主导航'
+)
+const isFluidPage = computed(() => route.path === '/student/liveClass')
 
 async function refreshUnread() {
   if (!userStore.isAuthenticated) return
@@ -45,6 +79,23 @@ function openNotifications() {
   router.push('/student/center/message')
 }
 
+function openProfile() {
+  router.push('/student/center/info')
+}
+
+async function handleLogout() {
+  if (isLoggingOut.value) return
+  isLoggingOut.value = true
+  try {
+    await userStore.logout()
+  } catch {
+    // 本地会话仍由 store 清理，保证用户可以安全离开工作台。
+  } finally {
+    isLoggingOut.value = false
+    await router.replace('/login')
+  }
+}
+
 onMounted(refreshUnread)
 watch(
   () => route.fullPath,
@@ -55,44 +106,28 @@ watch(
 </script>
 
 <template>
-  <div class="student-shell">
-    <header class="student-header">
-      <logoComponent class="brand" />
-      <nav aria-label="学生主导航">
-        <RouterLink
-          v-for="tab in tabs"
-          :key="tab.path"
-          :to="tab.path"
-          :class="{ active: isActive(tab) }"
-        >
-          {{ tab.name }}
-        </RouterLink>
-      </nav>
-      <div class="header-tools">
-        <LanguageToggle class="language-toggle" />
-        <button
-          type="button"
-          class="notice-button"
-          aria-label="打开消息通知"
-          @click="openNotifications"
-        >
-          <span aria-hidden="true">信</span>
-          <b v-if="unread > 0">{{ unread > 99 ? '99+' : unread }}</b>
-        </button>
-        <button
-          type="button"
-          class="profile-button"
-          @click="router.push('/student/center/info')"
-        >
-          <img :src="avatar" alt="个人头像" />
-          <span>{{ profile.displayName || '学习者' }}</span>
-        </button>
-      </div>
-    </header>
-    <main class="student-content">
+  <AppShell role="student">
+    <template #header>
+      <AppHeader
+        role="student"
+        :role-label="roleLabel"
+        :navigation="navigation"
+        :navigation-label="navigationLabel"
+        home-path="/student/home"
+        :profile-name="displayName"
+        :avatar-url="avatar"
+        :unread-count="unread"
+        :is-logging-out="isLoggingOut"
+        @notifications="openNotifications"
+        @profile="openProfile"
+        @logout="handleLogout"
+      />
+    </template>
+
+    <PageContainer :fluid="isFluidPage" :padded="!isFluidPage">
       <RouterView />
-    </main>
-  </div>
+    </PageContainer>
+  </AppShell>
 </template>
 
 <style scoped>

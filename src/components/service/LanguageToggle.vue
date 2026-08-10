@@ -1,10 +1,12 @@
 <script setup>
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+
 import { useLocaleStore } from '@/stores'
-import { useI18n } from 'vue-i18n' //引入vue-i18n语言库
-import { computed } from 'vue' //引入vue的计算属性
-const localeStore = useLocaleStore() //获取语言存储
-const { locale } = useI18n() //获取当前语言
-//计算具体的语言
+
+const localeStore = useLocaleStore()
+const { locale } = useI18n()
+
 const currentLocale = computed({
   get: () => locale.value,
   set: (value) => {
@@ -12,31 +14,79 @@ const currentLocale = computed({
   }
 })
 
-//切换语言
-const changeLanguage = () => {
-  localeStore.setLocale(currentLocale.value)
+const changeLanguage = (value) => {
+  if (currentLocale.value !== value) currentLocale.value = value
+  if (typeof document !== 'undefined') {
+    document.documentElement.lang = value === 'zh' ? 'zh-CN' : 'en'
+  }
 }
 </script>
 
 <template>
-  <!-- <select
-    class="w-full sm:py-2 sm:px-4 border border-gray-300 rounded-full shadow-sm outline-none"
-    v-model="currentLocale"
-    @change="changeLanguage"
-  >
-    <option value="zh">中文</option>
-    <option value="en">English</option>
-  </select> -->
-  <el-select
-    placeholder="Select"
-    class="!w-28"
-    size="large"
-    v-model="currentLocale"
-    @change="changeLanguage"
-  >
-    <el-option label="中文" value="zh" />
-    <el-option label="English" value="en" />
-  </el-select>
+  <div class="language-toggle" role="group" aria-label="Language / 语言">
+    <button
+      type="button"
+      :class="{ 'is-active': currentLocale === 'zh' }"
+      :aria-pressed="currentLocale === 'zh'"
+      lang="zh-CN"
+      @click="changeLanguage('zh')"
+    >
+      中文
+    </button>
+    <button
+      type="button"
+      :class="{ 'is-active': currentLocale === 'en' }"
+      :aria-pressed="currentLocale === 'en'"
+      lang="en"
+      @click="changeLanguage('en')"
+    >
+      EN
+    </button>
+  </div>
 </template>
 
-<style scoped></style>
+<style scoped>
+.language-toggle {
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: 2px;
+  border: 1px solid var(--color-line, rgba(16, 42, 47, 0.14));
+  border-radius: var(--radius-pill, 999px);
+  padding: 2px;
+  background: rgba(245, 241, 232, 0.72);
+}
+
+.language-toggle button {
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  border-radius: var(--radius-pill, 999px);
+  padding: 7px 9px;
+  color: var(--color-muted, #62757a);
+  background: transparent;
+  font-size: 0.75rem;
+  font-weight: 750;
+  line-height: 1;
+  transition:
+    color var(--transition-fast, 160ms ease),
+    background var(--transition-fast, 160ms ease),
+    box-shadow var(--transition-fast, 160ms ease);
+}
+
+.language-toggle button:hover {
+  color: var(--color-ink, #102a2f);
+}
+
+.language-toggle button.is-active {
+  color: var(--color-surface, #fffdf7);
+  background: var(--color-ink-soft, #173a40);
+  box-shadow: 0 3px 9px rgba(16, 42, 47, 0.14);
+}
+
+@media (max-width: 400px) {
+  .language-toggle button {
+    min-width: 40px;
+    padding-inline: 7px;
+  }
+}
+</style>

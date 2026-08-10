@@ -8,5 +8,707 @@
     "cancel": "取消"
   },
   "login": "登录",
-  "register": "注册"
+  "register": "注册",
+  "common": {
+    "skipToContent": "跳到主要内容",
+    "requestFailed": "请求未能完成，请稍后重试。"
+  },
+  "a11y": {
+    "skipToContent": "跳到主要内容"
+  },
+  "system": {
+    "errorBoundary": {
+      "eyebrow": "页面出现问题",
+      "title": "暂时无法显示此页面",
+      "description": "你的数据不会丢失。请重新加载页面；如果问题仍然存在，可以稍后再试。",
+      "reload": "重新加载"
+    }
+  },
+  "shell": {
+    "brandHome": "返回工作台首页",
+    "menu": {
+      "open": "打开导航菜单",
+      "close": "关闭导航菜单",
+      "drawer": "工作台导航"
+    },
+    "account": "账户",
+    "notifications": "通知",
+    "profile": "个人资料",
+    "logout": "退出登录",
+    "loggingOut": "正在退出…"
+  },
+  "roles": {
+    "student": {
+      "label": "学生"
+    },
+    "teacher": {
+      "label": "教师"
+    },
+    "administrator": {
+      "label": "管理员"
+    }
+  },
+  "nav": {
+    "student": {
+      "home": "首页",
+      "teachers": "找教师",
+      "courses": "选课程",
+      "conversation": "中文练习"
+    },
+    "teacher": {
+      "home": "首页",
+      "requests": "教学对接",
+      "courses": "课程管理"
+    },
+    "administrator": {
+      "operations": "平台运营",
+      "reviews": "审核中心",
+      "data": "数据中心"
+    }
+  },
+  "teacher": {
+    "account": {
+      "profile": "个人资料",
+      "security": "安全设置",
+      "notices": "消息通知",
+      "navigationLabel": "教师账户设置"
+    }
+  },
+  "auth": {
+    "brandShort": "国际中文教育",
+    "brandEnglish": "International Chinese",
+    "brandHomeLabel": "返回公开首页",
+    "modeNavigation": "登录与注册",
+    "legalNavigation": "法律信息",
+    "eyebrow": "走出课本，走进真实生活",
+    "heroTitle": "让中文真正走进你的生活。",
+    "heroDescription": "认识经过认证的教师，选择适合目标的学习路径，在真正重要的场景里使用中文。",
+    "quoteCaption": "合适的教师，是一段好学习旅程的起点。",
+    "loginEyebrow": "欢迎回来",
+    "loginTitle": "继续你的中文学习",
+    "loginDescription": "登录后回到课程、预约与中文练习。",
+    "roleLegend": "选择登录身份",
+    "recoveryLink": "登录遇到问题？",
+    "noAccount": "第一次使用平台？",
+    "haveAccount": "已经有账户？",
+    "betaLabel": "公开测试版",
+    "terms": "服务条款",
+    "privacy": "隐私说明",
+    "trust": {
+      "verified": "教师资料经过平台认证",
+      "firstParty": "安全的第一方会话",
+      "realLearning": "围绕真实场景学习"
+    },
+    "roles": {
+      "student": "学生",
+      "teacher": "教师",
+      "administrator": "管理员"
+    },
+    "fields": {
+      "email": "邮箱",
+      "password": "密码",
+      "verificationCode": "验证码",
+      "confirmPassword": "确认密码",
+      "name": "姓名",
+      "nationality": "国籍",
+      "region": "国家或地区",
+      "age": "年龄"
+    },
+    "placeholders": {
+      "email": "you{'@'}example.com",
+      "password": "请输入密码",
+      "fullEmail": "请输入完整邮箱地址",
+      "verificationCode": "请输入 6 位验证码",
+      "newPassword": "设置一个强密码",
+      "confirmPassword": "请再次输入密码",
+      "name": "我们应该如何称呼你？",
+      "nationality": "例如：加拿大",
+      "region": "你目前居住在哪里？",
+      "age": "请输入年龄"
+    },
+    "actions": {
+      "login": "登录",
+      "createAccount": "创建账户",
+      "sendCode": "发送验证码",
+      "sendingCode": "正在发送…",
+      "next": "继续",
+      "back": "返回"
+    },
+    "messages": {
+      "loginSuccess": "欢迎回来。",
+      "registerSuccess": "账户创建成功。",
+      "codeSent": "验证码已发送，请查看邮箱。",
+      "codeSentDevelopment": "开发环境验证码已生成。",
+      "roleRedirected": "该操作仅面向学生账户，已为你返回对应工作台。"
+    },
+    "errors": {
+      "emailRequired": "请输入邮箱。",
+      "emailInvalid": "请输入有效的邮箱地址。",
+      "passwordRequired": "请输入密码。",
+      "passwordStrength": "密码至少 8 位，并包含大小写字母和数字。",
+      "passwordConfirmationRequired": "请再次输入密码。",
+      "passwordMismatch": "两次输入的密码不一致。",
+      "invalidProfile": "暂时无法读取账户资料。",
+      "loginFailed": "登录失败，请检查信息后重试。",
+      "registerFailed": "账户创建失败，请稍后重试。",
+      "roleRequired": "请选择学生或教师身份。",
+      "codeInvalid": "请输入完整验证码。",
+      "codeSendFailed": "验证码发送失败，可以立即重试。",
+      "termsRequired": "请先同意服务条款和隐私说明。",
+      "nameRequired": "请输入姓名。",
+      "nationalityRequired": "请输入国籍。",
+      "regionRequired": "请输入国家或地区。",
+      "ageInvalid": "请输入 6 至 120 之间的年龄。",
+      "levelRequired": "请选择当前中文水平。",
+      "teacherReviewRequired": "请确认你已了解教师审核流程。"
+    },
+    "register": {
+      "eyebrow": "创建账户",
+      "title": "从一份适合你的学习档案开始",
+      "description": "三个简短步骤即可建立工作台，过程中可以随时返回修改。",
+      "progressLabel": "注册进度",
+      "accountTitle": "保护你的账户",
+      "accountDescription": "选择身份，并验证今后用于登录的邮箱。",
+      "profileTitle": "介绍一下你自己",
+      "profileDescription": "这些信息用于个性化体验、教师匹配和账户支持。",
+      "studentStepTitle": "规划你的学习路径",
+      "studentStepDescription": "选择当前水平，并告诉教师你希望实现的目标。",
+      "teacherStepTitle": "准备教师申请",
+      "teacherStepDescription": "声明相关资质。管理员审核通过后，资料才会公开。",
+      "passwordHint": "至少 8 位，并包含大小写字母和数字。",
+      "agreePrefix": "我已阅读并同意",
+      "and": "和",
+      "codeCountdown": "{seconds} 秒后可重新发送",
+      "codeSentTo": "验证码已发送至 {email}",
+      "codeValidity": "验证码 10 分钟内有效。",
+      "privacyNoteTitle": "为什么需要这些信息",
+      "privacyNote": "这些资料用于账户安全、教师匹配与平台运营，具体处理方式见隐私说明。",
+      "levelLegend": "当前中文水平",
+      "learningGoalLabel": "你希望用中文完成什么？",
+      "learningGoalPlaceholder": "例如：在工作中自信交流、准备 HSK 4，或与家人沟通。",
+      "certificateLegend": "相关资质",
+      "certificateHelp": "请选择你已取得的资质。这里仅作声明，不是证书上传，也不代表已经通过认证。",
+      "teacherReviewTitle": "教师资料需要审核",
+      "teacherReviewDescription": "管理员审核前，你的资料不会公开。平台可能联系你补充证明材料。",
+      "teacherReviewAcknowledgement": "我明白，声明资质不等于完成教师认证。",
+      "steps": {
+        "account": "账户",
+        "profile": "资料",
+        "learning": "学习"
+      },
+      "roleDescriptions": {
+        "student": "寻找教师、预约课程并管理学习进度。",
+        "teacher": "申请成为教师，认证后管理课程与教学。"
+      },
+      "levels": {
+        "beginner": "我还没有学过中文。",
+        "hsk1": "我能理解少量常用词和简单短语。",
+        "hsk2": "我能完成基础日常交流。",
+        "hsk3": "我能应对许多熟悉的生活场景。",
+        "hsk4": "我能讨论较广泛的生活和学习话题。",
+        "hsk5": "我的听读和表达较为流畅。",
+        "hsk6": "我能理解并自信表达复杂观点。"
+      },
+      "certificates": {
+        "international": "国际中文教师证书",
+        "tcsl": "对外汉语教师资格证",
+        "ability": "汉语作为外语教学能力证书",
+        "mandarin": "普通话水平测试证书"
+      }
+    },
+    "session": {
+      "offline": "暂时无法连接服务，请检查网络后重新登录。",
+      "expired": "登录会话已过期，请重新登录后继续刚才的操作。",
+      "authenticationRequired": "请先登录，完成后会返回你刚才访问的页面。"
+    },
+    "quote": "海内存知己，天涯若比邻。"
+  },
+  "public": {
+    "a11y": {
+      "skipToContent": "跳到主要内容"
+    },
+    "brand": {
+      "name": "国际中文教育",
+      "tagline": "学以致用，走进生活"
+    },
+    "language": {
+      "label": "选择语言"
+    },
+    "nav": {
+      "home": "首页",
+      "teachers": "找教师",
+      "courses": "选课程",
+      "dashboard": "我的工作台",
+      "signIn": "登录",
+      "createAccount": "创建账户",
+      "primary": "主导航",
+      "mobile": "移动端导航",
+      "toggleMenu": "展开或收起导航菜单"
+    },
+    "footer": {
+      "mission": "连接中文学习者、认证教师与真实学习场景的公开测试平台。",
+      "explore": "探索",
+      "legal": "法律信息",
+      "support": "账户支持",
+      "terms": "服务条款",
+      "privacy": "隐私说明",
+      "beta": "公开测试版 · 功能可能调整"
+    },
+    "common": {
+      "applyFilters": "应用筛选",
+      "clearFilters": "清除筛选",
+      "teacherLoadErrorTitle": "暂时无法加载教师",
+      "courseLoadErrorTitle": "暂时无法加载课程",
+      "loadErrorBody": "请检查网络后重试，平台其他功能可能仍可使用。",
+      "loadingTeachers": "正在加载认证教师…",
+      "loadingCourses": "正在加载已发布课程…",
+      "retry": "重试",
+      "pagination": "分页",
+      "previous": "上一页",
+      "next": "下一页",
+      "pageOf": "第 {page} 页，共 {total} 页",
+      "breadcrumb": "面包屑导航"
+    },
+    "teacher": {
+      "unnamed": "教师资料",
+      "verified": "认证教师",
+      "profilePending": "专业资料正在完善",
+      "bioPending": "教师正在准备个人介绍。",
+      "experience": "教学经验",
+      "years": "{count} 年",
+      "courses": "课程",
+      "languages": "授课语言",
+      "referenceRate": "参考价格",
+      "priceOnRequest": "请咨询教师",
+      "viewProfile": "查看资料",
+      "viewNamed": "查看 {name} 的资料"
+    },
+    "course": {
+      "untitled": "未命名课程",
+      "summaryPending": "课程简介正在完善。",
+      "teacher": "授课教师",
+      "duration": "课时长度",
+      "minutes": "{count} 分钟",
+      "referencePrice": "参考价格",
+      "free": "暂未标价",
+      "viewDetails": "查看课程",
+      "levels": {
+        "beginner": "入门",
+        "elementary": "初级",
+        "intermediate": "中级",
+        "advanced": "高级",
+        "all": "不限水平"
+      }
+    },
+    "home": {
+      "metaTitle": "把中文学到真实场景里",
+      "metaDescription": "浏览认证中文教师与已发布课程，从公开了解一路顺畅进入注册和预约。",
+      "eyebrow": "国际中文教育 · 公开测试版",
+      "title": "和可信赖的老师一起，把中文学到真实场景里。",
+      "lead": "注册前即可查看认证教师与实用课程；决定继续时，可以直接发起预约请求。",
+      "findTeacher": "寻找教师",
+      "exploreCourses": "浏览课程",
+      "trustNote": "先浏览，再决定。只有预约或进入学习空间时才需要注册。",
+      "stepsEyebrow": "清晰的学习路径",
+      "stepsTitle": "从好奇到开口，只需三步",
+      "stepsLead": "用真实信息做选择，与教师确认课堂，并把后续学习集中管理。",
+      "stepOneTitle": "发现",
+      "stepOneBody": "比较认证资料、授课语言、教学专长与已发布课程。",
+      "stepTwoTitle": "预约",
+      "stepTwoBody": "按你的时区提交预约，由教师确认后才会正式排课。",
+      "stepThreeTitle": "学习",
+      "stepThreeBody": "进入课堂、完成作业，并在课间持续练习中文。",
+      "teachersEyebrow": "认识教师",
+      "teachersTitle": "找到值得信赖的教师",
+      "teachersLead": "所有公开资料都来自已启用并通过平台审核的教师。",
+      "viewAllTeachers": "查看全部教师",
+      "noTeachersTitle": "首批教师正在准备",
+      "noTeachersBody": "生产环境不会用演示资料充数；教师通过审核后，真实资料会显示在这里。",
+      "joinAsTeacher": "申请成为教师",
+      "coursesEyebrow": "选择学习方式",
+      "coursesTitle": "探索已发布课程",
+      "coursesLead": "先了解课程重点、水平、建议时长和参考价格，再判断是否适合。",
+      "viewAllCourses": "查看全部课程",
+      "noCoursesTitle": "课程正在准备",
+      "noCoursesBody": "认证教师正在完善首批公开课程。平台不会把演示内容伪装成真实课程。",
+      "valuesEyebrow": "兼顾学习与教学",
+      "valuesTitle": "从容地开始一段学习",
+      "valuesLead": "学生在行动前看清信息，教师则拥有围绕真实教学工作的专业空间。",
+      "studentValueTitle": "面向学习者",
+      "studentValueBody": "开放浏览，集中管理预约与作业，在具体语境中练习中文。",
+      "startLearning": "创建学生账户",
+      "teacherValueTitle": "面向教师",
+      "teacherValueBody": "展示专业能力，审核后发布课程，并在同一工作台处理教学请求。",
+      "finalEyebrow": "下一次中文交流",
+      "finalTitle": "先找到那个你愿意跟随学习的人。",
+      "finalBody": "现在就浏览公开资料；准备预约时，几分钟即可完成账户创建。"
+    },
+    "teachers": {
+      "metaTitle": "认证中文教师",
+      "metaDescription": "按专长与评分寻找认证中文教师，查看透明资料和参考价格。",
+      "eyebrow": "教师目录",
+      "title": "寻找值得信赖的教师",
+      "lead": "浏览已启用、已认证的教师资料，按专长、语言与教学方式选择。",
+      "availableCount": "认证教师",
+      "searchLabel": "搜索教师",
+      "searchPlaceholder": "姓名、语言或教学方向",
+      "specialtyLabel": "教学专长",
+      "specialtyPlaceholder": "例如：口语或 HSK",
+      "ratingLabel": "最低评分",
+      "anyRating": "不限评分",
+      "ratingFour": "4.0 分及以上",
+      "ratingFourFive": "4.5 分及以上",
+      "ratingFourEight": "4.8 分及以上",
+      "emptyTitle": "没有符合条件的教师",
+      "emptyBody": "请扩大搜索范围或清除筛选。新教师通过认证后会出现在这里。",
+      "results": "共 {count} 位教师",
+      "verifiedOnly": "仅显示认证资料"
+    },
+    "courses": {
+      "metaTitle": "已发布中文课程",
+      "metaDescription": "注册前即可按主题与水平浏览认证教师发布的中文课程。",
+      "eyebrow": "课程目录",
+      "title": "选择真正用得上的中文课程",
+      "lead": "查看认证教师发布的课程，清楚了解重点、水平与参考价格。",
+      "publishedCount": "已发布课程",
+      "searchLabel": "搜索课程",
+      "searchPlaceholder": "课程名称、技能或主题",
+      "categoryLabel": "课程分类",
+      "categoryPlaceholder": "例如：口语或 HSK",
+      "emptyTitle": "没有符合条件的课程",
+      "emptyBody": "请扩大搜索范围或清除筛选。新课程审核通过后会显示在这里。",
+      "results": "共 {count} 门课程",
+      "publishedOnly": "仅显示已发布课程"
+    },
+    "teacherDetail": {
+      "metaTitle": "教师资料",
+      "metaDescription": "查看认证中文教师的经验、教学方式、课程与参考价格。",
+      "loading": "正在加载教师资料…",
+      "notFoundTitle": "没有找到教师资料",
+      "notFoundBody": "该资料可能已不再公开，或访问地址有误。",
+      "backToTeachers": "返回教师目录",
+      "signInToBook": "登录后预约",
+      "requestBooking": "发起预约",
+      "returnToWorkspace": "返回工作台",
+      "confirmationRequired": "所有预约都需要教师确认。",
+      "noCharge": "公开测试期间不会收取费用。",
+      "timezone": "时间按你的设备时区显示：{timezone}。",
+      "aboutEyebrow": "教师资料",
+      "aboutTitle": "关于这位教师",
+      "location": "所在地区",
+      "methodEyebrow": "教学方式",
+      "methodTitle": "课堂如何进行",
+      "methodPending": "教师正在完善详细的教学说明。",
+      "coursesEyebrow": "已发布内容",
+      "coursesTitle": "这位教师的课程",
+      "publishedCourses": "共 {count} 门已发布课程",
+      "noCoursesTitle": "暂时没有已发布课程",
+      "noCoursesBody": "你仍可先了解教师资料；课程通过平台审核后会显示在这里。"
+    },
+    "courseDetail": {
+      "metaTitle": "课程详情",
+      "metaDescription": "查看已发布中文课程的重点、水平、教师、时长与参考价格。",
+      "loading": "正在加载课程详情…",
+      "notFoundTitle": "没有找到课程",
+      "notFoundBody": "该课程可能已不再发布，或访问地址有误。",
+      "backToCourses": "返回课程目录",
+      "signInToContinue": "登录后继续",
+      "openLearningSpace": "进入学习空间",
+      "returnToWorkspace": "返回工作台",
+      "suggestedCapacity": "建议人数",
+      "learners": "{count} 人",
+      "meetTeacher": "查看教师资料",
+      "noPurchaseNotice": "公开测试版暂不处理课程购买，页面价格仅供参考。",
+      "overviewEyebrow": "课程概览",
+      "overviewTitle": "你会学习什么",
+      "descriptionPending": "教师正在完善完整课程说明。",
+      "teacherEyebrow": "授课教师",
+      "verifiedTeacherNote": "该课程由已启用的认证教师发布。",
+      "viewTeacherProfile": "查看完整教师资料",
+      "nextEyebrow": "准备继续？",
+      "nextTitle": "先选择教师，再确认时间",
+      "nextBody": "了解教师资料，登录后即可发起课堂预约。"
+    },
+    "recovery": {
+      "metaTitle": "账户支持",
+      "metaDescription": "公开测试期间，通过真实支持邮箱获取登录与账户恢复帮助。",
+      "emailSubject": "国际中文教育平台账户支持",
+      "eyebrow": "账户支持",
+      "title": "安全地回到你的学习",
+      "lead": "测试版暂未提供自动重置密码。你可以联系真实支持人员核验请求。",
+      "stepOneTitle": "使用注册邮箱",
+      "stepOneBody": "请尽量使用账户绑定的邮箱联系我们。",
+      "stepTwoTitle": "说明问题",
+      "stepTwoBody": "请说明无法登录、邮箱失效或异常活动等情况，但不要发送密码。",
+      "stepThreeTitle": "等待身份核验",
+      "stepThreeBody": "修改账户前，支持人员可能要求提供非敏感的账户信息。",
+      "securityTitle": "保护你的凭据",
+      "securityBody": "我们不会通过邮件索要密码、验证码或 Gmail 应用专用密码。",
+      "emailSupport": "发送邮件给账户支持",
+      "backToSignIn": "返回登录",
+      "supportAddress": "支持邮箱："
+    },
+    "system": {
+      "403": {
+        "eyebrow": "访问受限",
+        "title": "这个页面属于其他角色",
+        "body": "你的账户已登录，但没有权限打开此页面。请返回自己的工作台或上一页。"
+      },
+      "404": {
+        "eyebrow": "页面不存在",
+        "title": "没有找到这个页面",
+        "body": "地址可能已失效或不完整。你可以继续浏览公开教师和课程目录。"
+      },
+      "backHome": "返回首页",
+      "goBack": "返回上一页"
+    },
+    "legal": {
+      "eyebrow": "公开测试版信息",
+      "versionLabel": "版本",
+      "version": "Beta 1.0",
+      "updatedLabel": "更新日期",
+      "updatedDate": "2026 年 8 月 9 日",
+      "onThisPage": "本页内容",
+      "betaNoticeTitle": "正式推广前请完成专业复核",
+      "betaNoticeBody": "本文案按平台当前真实行为说明测试版能力，用于产品透明度，不替代专业法律意见。",
+      "contactTitle": "问题与账户请求",
+      "contactBody": "请通过支持页面联系当前平台负责人，不要提交密码或验证码。",
+      "contactAction": "联系支持",
+      "terms": {
+        "title": "服务条款",
+        "lead": "本条款说明国际中文教育平台公开测试版的基本使用规则。",
+        "sections": {
+          "service": {
+            "title": "测试版服务",
+            "body": "平台目前支持账户注册、公开浏览教师与课程、提交预约、在线课堂、作业、通知和中文练习。随着产品完善，测试功能可能调整、暂停或下线。"
+          },
+          "accounts": {
+            "title": "账户与角色",
+            "body": "你应提供准确信息、妥善保管登录凭据，并仅使用账户对应的角色权限。教师资料和课程只有在完成相应平台审核后才会公开。"
+          },
+          "publicContent": {
+            "title": "公开资料与课程",
+            "body": "平台仅应公开已启用、已认证的教师和已发布课程。参考价格、建议人数与课程描述仅作信息展示，不构成购买、录取或席位保证。"
+          },
+          "bookings": {
+            "title": "预约请求",
+            "body": "学生提交请求后，只有教师接受才算确认。当前测试版不收取费用。时间按学生设备时区显示，双方都应在上课前再次核对。"
+          },
+          "conduct": {
+            "title": "合理使用",
+            "body": "请勿冒用账户、干扰课堂、上传违法内容、骚扰用户或绕过权限控制。为保护用户与服务，平台可以限制存在风险的账户。"
+          },
+          "availability": {
+            "title": "可用性与限制",
+            "body": "测试版持续迭代，不保证服务始终不中断。由于尚未部署 TURN 中继，严格网络环境下可能无法建立实时音视频连接。"
+          }
+        }
+      },
+      "privacy": {
+        "title": "隐私说明",
+        "lead": "本说明概括公开测试版当前保存的数据及其用途。",
+        "sections": {
+          "data": {
+            "title": "我们收集的信息",
+            "body": "平台会保存注册信息、角色与资料、会话记录、学习活动、预约、课堂、作业、消息、通知，以及你主动提供的文件。"
+          },
+          "use": {
+            "title": "信息用途",
+            "body": "这些信息用于运营账户、认证教师、发布已审核内容、协作学习、保护服务和提供账户支持。测试版目前不使用付费外部 AI 服务。"
+          },
+          "sessions": {
+            "title": "会话与安全",
+            "body": "生产环境使用数据库会话和安全的 HttpOnly Cookie 完成认证。验证码会过期，敏感服务凭据不会写入浏览器代码。"
+          },
+          "files": {
+            "title": "文件与对象存储",
+            "body": "私有文件保存在受权限控制的对象存储中。下载前会先核验权限，再签发短时有效链接；文件类型、大小和配额均有限制。"
+          },
+          "retention": {
+            "title": "保留与测试运营",
+            "body": "数据会在运营测试版、维护安全和处理合理支持请求所需期间保留。运维变更后，备份仍可能保留至既定周期结束。"
+          },
+          "rights": {
+            "title": "查询与请求",
+            "body": "如需查询数据或变更账户，请使用公开支持渠道。执行操作前，平台可能需要核验请求人确为账户持有人。"
+          }
+        }
+      }
+    },
+    "booking": {
+      "noChargeNotice": "公开测试期间不会收取费用。",
+      "submitting": "正在发送…",
+      "dialogTitle": "发起课堂预约",
+      "successBody": "预约已发送给 {teacher}；教师接受前，该课堂尚未确认。",
+      "courseLabel": "关联课程",
+      "durationOption": "{minutes} 分钟",
+      "intro": "向 {teacher} 提交课堂请求，发送前可以核对全部信息。",
+      "defaultTopic": "实用中文课堂",
+      "durationLegend": "课堂时长",
+      "cancel": "取消",
+      "messageLabel": "给教师留言（选填）",
+      "pendingStatus": "等待教师确认",
+      "messagePlaceholder": "可以补充学习目标、问题或希望教师提前了解的信息。",
+      "topicPlaceholder": "例如：职场自我介绍或 HSK 4 口语",
+      "errors": {
+        "startInvalid": "请选择有效的开始时间。",
+        "startTooLate": "预约日期距离现在太远，请选择更早的时间。",
+        "topicRequired": "请告诉教师你希望学习的内容。",
+        "conflict": "该时段已不可用，请重新选择时间后再试。",
+        "startPast": "请选择未来的时间。",
+        "submitFailed": "预约发送失败，请检查网络后重试。"
+      },
+      "startLabel": "期望开始时间",
+      "successTime": "预约时间：{time}",
+      "successTitle": "预约请求已发送",
+      "submit": "发送预约",
+      "confirmationNotice": "教师接受后，预约才会成为正式课堂。",
+      "timezoneHelp": "时间按你的设备时区显示：{timezone}。",
+      "customCourseOption": "与这位教师定制一节课",
+      "topicLabel": "学习主题",
+      "goToStudentHome": "前往学生首页",
+      "stayHere": "留在当前页面",
+      "statusLabel": "预约状态"
+    }
+  },
+  "account": {
+    "password": {
+      "mustResetDescription": "为保护账户安全，请设置新密码后再进入工作台。",
+      "description": "请设置一个未在其他服务中使用的强密码。",
+      "new": "新密码",
+      "mustResetTitle": "请先修改临时密码",
+      "confirm": "确认新密码",
+      "eyebrow": "账户安全",
+      "rules": {
+        "number": "至少包含一个数字",
+        "letter": "同时包含大写和小写字母",
+        "length": "至少 8 个字符"
+      },
+      "errors": {
+        "strength": "新密码未满足全部安全要求。",
+        "failed": "密码修改失败，请检查当前密码后重试。",
+        "mismatch": "两次输入的新密码不一致。"
+      },
+      "success": "密码修改成功。",
+      "submit": "更新密码",
+      "title": "修改密码",
+      "current": "当前密码"
+    }
+  },
+  "studentHome": {
+    "learner": "学习者",
+    "common": {
+      "notAvailable": "暂无信息",
+      "priceOnRequest": "请咨询教师",
+      "teacherFallback": "中文教师"
+    },
+    "header": {
+      "title": "{name}，今天继续把中文用起来。",
+      "lead": "首页只把最值得处理的下一步放到最前面，让学习不被一排数字淹没。",
+      "timezone": "时间按你的设备时区显示：{timezone}"
+    },
+    "focus": {
+      "seal": "今",
+      "lessonEyebrow": "今日重点 · 实时课堂",
+      "lessonTitle": "下一次对话：{topic}",
+      "lessonDescription": "{time} 与 {teacher} 见面，已确认的课堂可以直接进入。",
+      "assignmentEyebrow": "今日重点 · 学习作业",
+      "assignmentTitle": "继续完成《{title}》",
+      "assignmentDescription": "来自《{course}》· 截止 {due}，已保存的进度会留在作业中。",
+      "requestEyebrow": "今日重点 · 预约确认",
+      "requestTitle": "预约请求正在等待教师确认",
+      "requestDescription": "{teacher} 正在查看你提交的 {time} 预约；等待期间可以继续了解教师资料。",
+      "discoverEyebrow": "今日重点 · 寻找教师",
+      "discoverTitle": "找到适合你的中文教师",
+      "discoverDescription": "浏览已认证资料，按教学方向、授课语言和参考价格做出选择。"
+    },
+    "actions": {
+      "enterClassroom": "进入课堂",
+      "continueAssignment": "继续作业",
+      "viewTeacher": "查看教师",
+      "findTeacher": "寻找教师",
+      "retry": "重试",
+      "confirmCancel": "确认取消",
+      "keepBooking": "保留预约",
+      "cancelling": "正在取消…",
+      "cancelBooking": "取消预约",
+      "openAssignments": "打开作业",
+      "viewAllTeachers": "查看全部教师",
+      "viewAllCourses": "查看全部课程",
+      "viewCourse": "查看课程"
+    },
+    "appointments": {
+      "eyebrow": "下一堂已确认课",
+      "title": "你的下一次实时课堂",
+      "minutes": "{count} 分钟",
+      "defaultTopic": "中文情景对话",
+      "cancelTitle": "取消这次预约？",
+      "cancelConfirm": "确定取消“{topic}”吗？教师会收到通知。",
+      "emptyMark": "待",
+      "emptyTitle": "还没有已确认的课堂",
+      "emptyBody": "准备好安排下一次对话时，可以从已认证教师中选择。",
+      "pendingTitle": "等待教师确认",
+      "status": {
+        "pending": "等待确认",
+        "accepted": "已确认",
+        "rejected": "未被接受",
+        "cancelled": "已取消",
+        "completed": "已完成",
+        "unknown": "状态未知"
+      }
+    },
+    "assignments": {
+      "eyebrow": "学习任务",
+      "title": "待完成作业",
+      "noDeadline": "长期有效",
+      "defaultTitle": "学习作业",
+      "courseFallback": "已发布课程",
+      "due": "截止 {date}",
+      "draft": "已保存草稿",
+      "notStarted": "尚未开始",
+      "draftMark": "稿",
+      "taskMark": "作",
+      "emptyMark": "清",
+      "emptyTitle": "当前没有待完成作业",
+      "emptyBody": "教师发布且仍需完成的作业会显示在这里。"
+    },
+    "teachers": {
+      "eyebrow": "认证指导",
+      "title": "值得认识的教师",
+      "lead": "这里展示的都是真实启用、已经通过平台审核的教师资料。",
+      "avatarAlt": "{name} 的头像",
+      "seal": "师",
+      "verified": "已认证",
+      "profilePending": "专业资料正在完善",
+      "experience": "教学经验",
+      "years": "{count} 年",
+      "referenceRate": "参考价格",
+      "emptyTitle": "认证教师正在准备",
+      "emptyBody": "平台不会用演示账户充数；真实教师通过审核后会显示在这里。"
+    },
+    "courses": {
+      "eyebrow": "已发布学习内容",
+      "title": "可以探索的课程",
+      "lead": "先了解课程重点、教师、时长和参考价格，再决定是否适合。",
+      "coverAlt": "《{title}》课程封面",
+      "coverMark": "中文 · 在场景中",
+      "defaultTitle": "中文课程",
+      "categoryFallback": "通用中文",
+      "summaryPending": "教师正在完善课程简介。",
+      "minutes": "{count} 分钟",
+      "emptyMark": "课",
+      "emptyTitle": "已发布课程正在准备",
+      "emptyBody": "认证教师发布并通过平台审核后，真实课程会显示在这里。"
+    },
+    "messages": {
+      "cancelled": "预约已取消。"
+    },
+    "errors": {
+      "schedule": "暂时无法加载学习安排，其他学习功能仍可继续使用。",
+      "assignments": "暂时无法加载作业，请单独重试这一部分。",
+      "teachers": "暂时无法加载教师推荐，课程发现仍可使用。",
+      "courses": "暂时无法加载课程推荐，教师发现仍可使用。",
+      "cancel": "取消预约失败，请稍后重试。"
+    }
+  }
 }

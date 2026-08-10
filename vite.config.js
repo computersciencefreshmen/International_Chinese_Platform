@@ -2,10 +2,21 @@ import { fileURLToPath, URL } from 'node:url'
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import vueDevTools from 'vite-plugin-vue-devtools'
+import AutoImport from 'unplugin-auto-import/vite'
+import Components from 'unplugin-vue-components/vite'
+import { ElementPlusResolver } from 'unplugin-vue-components/resolvers'
 
-// https://vite.dev/config/
-export default defineConfig({
-  plugins: [vue(), vueDevTools()],
+export default defineConfig(({ mode }) => ({
+  plugins: [
+    vue(),
+    AutoImport({
+      resolvers: [ElementPlusResolver()]
+    }),
+    Components({
+      resolvers: [ElementPlusResolver({ importStyle: 'css' })]
+    }),
+    ...(mode === 'development' ? [vueDevTools()] : [])
+  ],
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url))
@@ -19,9 +30,24 @@ export default defineConfig({
         target: 'ws://127.0.0.1:7777',
         ws: true
       }
-    },
-    hmr: {
-      overlay: false
+    }
+  },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined
+          if (
+            id.includes('/vue/') ||
+            id.includes('vue-router') ||
+            id.includes('pinia') ||
+            id.includes('vue-i18n')
+          ) {
+            return 'vue-vendor'
+          }
+          return undefined
+        }
+      }
     }
   }
-})
+}))

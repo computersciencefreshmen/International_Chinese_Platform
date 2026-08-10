@@ -2,7 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useRoute, useRouter } from 'vue-router'
-import defaultAvatar from '@/assets/student/avatar.png'
+import defaultAvatar from '@/assets/student/avatar-default.svg'
 import {
   completeClassroom,
   createClassroomTicket,
@@ -21,7 +21,10 @@ const joinInfo = ref(null)
 const messages = ref([])
 const loading = ref(true)
 const errorMessage = ref('')
+const connectionError = ref('')
+const reconnectExhausted = ref(false)
 const connectionStatus = ref('connecting')
+const classroomReady = ref(false)
 const onlineUserIds = ref([])
 const raisedHands = ref([])
 const chatInput = ref('')
@@ -249,6 +252,7 @@ function handleSocketEvent(event) {
     event.type === 'presence.joined' ||
     event.type === 'presence.left'
   ) {
+    if (event.type === 'presence.snapshot') classroomReady.value = true
     onlineUserIds.value = event.onlineUserIds || []
     return
   }
@@ -273,17 +277,26 @@ function handleSocketEvent(event) {
 }
 
 function scheduleReconnect() {
-  if (intentionalClose || reconnectAttempts >= 5) {
+  if (intentionalClose) return
+  if (reconnectAttempts >= 5) {
     connectionStatus.value = 'closed'
+    reconnectExhausted.value = true
+    connectionError.value =
+      '自动重连已达到上限。请检查网络或代理设置后手动重连。'
     return
   }
+  reconnectExhausted.value = false
   connectionStatus.value = 'reconnecting'
+  if (!connectionError.value) {
+    connectionError.value = '课堂连接中断，正在自动重连…'
+  }
   const delay = Math.min(1000 * 2 ** reconnectAttempts, 10_000)
   reconnectAttempts += 1
   reconnectTimer = window.setTimeout(connectSocket, delay)
 }
 
 async function connectSocket() {
+  window.clearTimeout(reconnectTimer)
   try {
     const ticket = await createClassroomTicket(classroomId.value)
     if (intentionalClose) return
@@ -293,6 +306,10 @@ async function connectSocket() {
     socket.addEventListener('open', () => {
       connectionStatus.value = 'open'
       reconnectAttempts = 0
+      reconnectExhausted.value = false
+      connectionError.value = ''
+      errorMessage.value = ''
+      window.clearTimeout(reconnectTimer)
       window.clearInterval(pingTimer)
       pingTimer = window.setInterval(
         () => sendEvent({ type: 'ping', nonce: String(Date.now()) }),
@@ -308,6 +325,7 @@ async function connectSocket() {
       }
     })
     socket.addEventListener('close', () => {
+      classroomReady.value = false
       window.clearInterval(pingTimer)
       scheduleReconnect()
     })
@@ -315,11 +333,20 @@ async function connectSocket() {
       connectionStatus.value = 'reconnecting'
     })
   } catch (error) {
-    if (reconnectAttempts === 0) {
-      errorMessage.value = error?.response?.data?.msg || '课堂连接授权失败'
-    }
+    connectionError.value =
+      error?.response?.data?.msg || error?.message || '课堂连接授权失败'
     scheduleReconnect()
   }
+}
+
+async function reconnectManually() {
+  if (intentionalClose) return
+  window.clearTimeout(reconnectTimer)
+  reconnectAttempts = 0
+  reconnectExhausted.value = false
+  connectionError.value = ''
+  connectionStatus.value = 'connecting'
+  await connectSocket()
 }
 
 async function initialize() {
@@ -329,6 +356,11 @@ async function initialize() {
     return
   }
   loading.value = true
+  errorMessage.value = ''
+  connectionError.value = ''
+  reconnectExhausted.value = false
+  reconnectAttempts = 0
+  intentionalClose = false
   try {
     const [info, history] = await Promise.all([
       getClassroomJoinInfo(classroomId.value),
@@ -384,6 +416,8 @@ function leaveClassroom() {
 }
 
 async function finishClassroom() {
+  if (!classroomReady.value || completing.value) return
+
   try {
     await ElMessageBox.confirm(
       '结束后双方都不能再次进入本课堂，聊天记录和课堂审计仍会保留。',
@@ -429,11 +463,42 @@ onBeforeUnmount(() => {
       </div>
       <div class="header-actions">
         <el-button plain @click="leaveClassroom">暂时离开</el-button>
-        <el-button type="danger" :loading="completing" @click="finishClassroom">
+        <el-button
+          type="danger"
+          :disabled="!classroomReady"
+          :loading="completing"
+          @click="finishClassroom"
+        >
           结束课堂
         </el-button>
       </div>
     </header>
+
+    <section
+      v-if="connectionError && !loading && !errorMessage"
+      class="connection-alert"
+      :class="{ 'connection-alert--exhausted': reconnectExhausted }"
+      role="status"
+      aria-live="polite"
+    >
+      <span class="connection-alert__mark" aria-hidden="true">!</span>
+      <div>
+        <strong>
+          {{ reconnectExhausted ? '课堂连接暂时中断' : '正在恢复课堂连接' }}
+        </strong>
+        <p>{{ connectionError }}</p>
+        <p v-if="reconnectExhausted" class="connection-alert__advice">
+          建议切换稳定网络、关闭可能拦截 WebSocket 的代理，再尝试重新连接。
+        </p>
+      </div>
+      <button
+        v-if="reconnectExhausted"
+        type="button"
+        @click="reconnectManually"
+      >
+        手动重连
+      </button>
+    </section>
 
     <el-skeleton v-if="loading" class="page-state" :rows="12" animated />
     <el-result v-else-if="errorMessage" icon="error" :title="errorMessage">
@@ -631,6 +696,71 @@ onBeforeUnmount(() => {
 .connection-pill.connecting i {
   background: var(--amber);
   animation: blink 0.8s ease-in-out infinite alternate;
+}
+
+.connection-pill.closed i {
+  background: #e77d6d;
+}
+
+.connection-alert {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  margin: 0 0 16px;
+  border: 1px solid rgba(234, 183, 104, 0.45);
+  padding: 12px 14px;
+  color: #f5dfbd;
+  background: rgba(113, 76, 28, 0.2);
+}
+
+.connection-alert--exhausted {
+  border-color: rgba(231, 125, 109, 0.55);
+  color: #ffd7d0;
+  background: rgba(121, 45, 37, 0.24);
+}
+
+.connection-alert__mark {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-weight: 800;
+}
+
+.connection-alert strong {
+  display: block;
+  font-size: 0.9rem;
+}
+
+.connection-alert p {
+  margin: 3px 0 0;
+  color: #c7d6d5;
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+
+.connection-alert .connection-alert__advice {
+  color: #efc9c2;
+}
+
+.connection-alert button {
+  min-width: 96px;
+  min-height: 44px;
+  border: 1px solid currentColor;
+  padding: 0 15px;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.connection-alert button:focus-visible {
+  outline: 3px solid #71d8d4;
+  outline-offset: 3px;
 }
 
 .classroom-grid {
@@ -901,6 +1031,16 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 620px) {
+  .connection-alert {
+    align-items: flex-start;
+    grid-template-columns: auto 1fr;
+  }
+
+  .connection-alert button {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+
   .classroom-header > div:first-child {
     align-items: flex-start;
     flex-direction: column;

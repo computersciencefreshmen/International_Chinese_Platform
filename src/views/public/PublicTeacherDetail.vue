@@ -1,0 +1,1310 @@
+<script setup>
+import { computed, reactive, ref, watch, watchEffect } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useRoute, useRouter } from 'vue-router'
+
+import { createAppointment, getTeacher } from '@/api/platform'
+import CustomModal from '@/components/basic/CustomModal.vue'
+import PublicAsyncState from '@/components/public/PublicAsyncState.vue'
+import PublicCourseCard from '@/components/public/PublicCourseCard.vue'
+import { usePublicMeta } from '@/components/public/usePublicMeta'
+import { useUserStore } from '@/stores'
+
+const route = useRoute()
+const router = useRouter()
+const userStore = useUserStore()
+const { t, locale } = useI18n()
+
+const teacher = ref(null)
+const status = ref('loading')
+const failure = ref('load')
+const bookingVisible = ref(false)
+const submitting = ref(false)
+const bookingState = ref('form')
+const bookingError = ref('')
+const createdAppointment = ref(null)
+const durationOptions = [30, 45, 60, 90]
+
+const roleHome = {
+  teacher: '/teacher/home',
+  administrator: '/administrator/courseDocking'
+}
+
+const padDatePart = (value) => String(value).padStart(2, '0')
+
+const toLocalDateTimeValue = (date) =>
+  [
+    date.getFullYear(),
+    '-',
+    padDatePart(date.getMonth() + 1),
+    '-',
+    padDatePart(date.getDate()),
+    'T',
+    padDatePart(date.getHours()),
+    ':',
+    padDatePart(date.getMinutes())
+  ].join('')
+
+const defaultStart = () => {
+  const date = new Date()
+  date.setDate(date.getDate() + 1)
+  date.setHours(10, 0, 0, 0)
+  return toLocalDateTimeValue(date)
+}
+
+const minimumStart = computed(() => {
+  const date = new Date(Date.now() + 15 * 60 * 1000)
+  date.setSeconds(0, 0)
+  return toLocalDateTimeValue(date)
+})
+
+const maximumStart = computed(() => {
+  const date = new Date()
+  date.setDate(date.getDate() + 366)
+  return toLocalDateTimeValue(date)
+})
+
+const form = reactive({
+  courseId: '',
+  topic: '',
+  message: '',
+  scheduledStart: defaultStart(),
+  durationMinutes: 60
+})
+
+usePublicMeta(
+  'public.teacherDetail.metaTitle',
+  'public.teacherDetail.metaDescription'
+)
+
+const specialties = computed(() =>
+  Array.isArray(teacher.value?.specialties) ? teacher.value.specialties : []
+)
+const languages = computed(() =>
+  Array.isArray(teacher.value?.languages) ? teacher.value.languages : []
+)
+const teachingStyle = computed(() =>
+  Array.isArray(teacher.value?.teachingStyle) ? teacher.value.teachingStyle : []
+)
+
+const courses = computed(() =>
+  (Array.isArray(teacher.value?.courses) ? teacher.value.courses : []).map(
+    (course) => ({
+      ...course,
+      teacher: {
+        id: teacher.value.id,
+        displayName: teacher.value.displayName,
+        avatarUrl: teacher.value.avatarUrl,
+        school: teacher.value.school,
+        title: teacher.value.title
+      }
+    })
+  )
+)
+
+const initials = computed(() =>
+  String(teacher.value?.displayName || t('public.teacher.unnamed'))
+    .trim()
+    .slice(0, 1)
+    .toUpperCase()
+)
+
+const referenceRate = computed(() => {
+  const cents = Number(teacher.value?.hourlyRateCents)
+  if (!Number.isFinite(cents) || cents <= 0) {
+    return t('public.teacher.priceOnRequest')
+  }
+  return new Intl.NumberFormat(locale.value === 'zh' ? 'zh-CN' : 'en-US', {
+    style: 'currency',
+    currency: 'CNY',
+    maximumFractionDigits: 0
+  }).format(cents / 100)
+})
+
+const timezone = computed(() => {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+  } catch {
+    return 'UTC'
+  }
+})
+
+const bookingLabel = computed(() => {
+  if (!userStore.isAuthenticated) return t('public.teacherDetail.signInToBook')
+  if (userStore.role === 'student')
+    return t('public.teacherDetail.requestBooking')
+  return t('public.teacherDetail.returnToWorkspace')
+})
+
+const bookingDialogTitle = computed(() =>
+  bookingState.value === 'success'
+    ? t('public.booking.successTitle')
+    : t('public.booking.dialogTitle')
+)
+
+const bookingConfirmLabel = computed(() => {
+  if (bookingState.value === 'success') {
+    return t('public.booking.goToStudentHome')
+  }
+  if (submitting.value) return t('public.booking.submitting')
+  return t('public.booking.submit')
+})
+
+const bookingCancelLabel = computed(() =>
+  bookingState.value === 'success'
+    ? t('public.booking.stayHere')
+    : t('public.booking.cancel')
+)
+
+const successTime = computed(() => {
+  const value =
+    createdAppointment.value?.scheduledStart || form.scheduledStart || null
+  const date = value ? new Date(value) : null
+  if (!date || !Number.isFinite(date.getTime())) return ''
+  return new Intl.DateTimeFormat(locale.value === 'zh' ? 'zh-CN' : 'en-US', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZoneName: 'short'
+  }).format(date)
+})
+
+const resetBooking = () => {
+  form.courseId = ''
+  form.topic = t('public.booking.defaultTopic')
+  form.message = ''
+  form.scheduledStart = defaultStart()
+  form.durationMinutes = 60
+  bookingError.value = ''
+  bookingState.value = 'form'
+  createdAppointment.value = null
+}
+
+const openBooking = () => {
+  if (!teacher.value || submitting.value) return
+  resetBooking()
+  bookingVisible.value = true
+}
+
+const bookingIntentTarget = () =>
+  router.resolve({
+    name: 'publicTeacherDetail',
+    params: { teacherId: route.params.teacherId },
+    query: { ...route.query, intent: 'book' }
+  }).fullPath
+
+const consumeBookingIntent = () => {
+  const query = { ...route.query }
+  delete query.intent
+  return router
+    .replace({
+      name: 'publicTeacherDetail',
+      params: { teacherId: route.params.teacherId },
+      query
+    })
+    .catch(() => {})
+}
+
+const handleBooking = () => {
+  if (!userStore.isAuthenticated) {
+    router.push({
+      path: '/login',
+      query: {
+        mode: 'login',
+        redirect: bookingIntentTarget()
+      }
+    })
+    return
+  }
+
+  if (userStore.role === 'student') {
+    openBooking()
+    return
+  }
+
+  router.push(roleHome[userStore.role] || '/')
+}
+
+const handleCourseChange = () => {
+  const selected = courses.value.find((course) => course.id === form.courseId)
+  if (selected) form.topic = selected.title
+}
+
+const validateBooking = () => {
+  bookingError.value = ''
+  if (!form.topic.trim()) {
+    bookingError.value = t('public.booking.errors.topicRequired')
+    return null
+  }
+
+  const scheduledStart = new Date(form.scheduledStart)
+  if (!form.scheduledStart || !Number.isFinite(scheduledStart.getTime())) {
+    bookingError.value = t('public.booking.errors.startInvalid')
+    return null
+  }
+
+  if (scheduledStart.getTime() <= Date.now()) {
+    bookingError.value = t('public.booking.errors.startPast')
+    return null
+  }
+
+  const latestAllowed = Date.now() + 366 * 24 * 60 * 60 * 1000
+  if (scheduledStart.getTime() > latestAllowed) {
+    bookingError.value = t('public.booking.errors.startTooLate')
+    return null
+  }
+
+  return scheduledStart
+}
+
+const submitBooking = async () => {
+  if (submitting.value || bookingState.value === 'success' || !teacher.value) {
+    return
+  }
+
+  const scheduledStart = validateBooking()
+  if (!scheduledStart) return
+
+  submitting.value = true
+  bookingError.value = ''
+  try {
+    createdAppointment.value = await createAppointment({
+      teacherId: teacher.value.id,
+      courseId: form.courseId || null,
+      topic: form.topic.trim(),
+      message: form.message.trim(),
+      scheduledStart: scheduledStart.toISOString(),
+      durationMinutes: Number(form.durationMinutes)
+    })
+    bookingState.value = 'success'
+  } catch (error) {
+    bookingError.value =
+      Number(error?.response?.status) === 409
+        ? t('public.booking.errors.conflict')
+        : t('public.booking.errors.submitFailed')
+  } finally {
+    submitting.value = false
+  }
+}
+
+const closeBooking = () => {
+  if (submitting.value) return
+  bookingVisible.value = false
+}
+
+const goToStudentHome = () => {
+  const appointmentId = createdAppointment.value?.id
+  bookingVisible.value = false
+  router.push({
+    name: 'studentHome',
+    query: appointmentId ? { appointmentId } : {}
+  })
+}
+
+const handleBookingConfirm = () => {
+  if (bookingState.value === 'success') {
+    goToStudentHome()
+    return
+  }
+  submitBooking()
+}
+
+const handleBookingKeydown = (event) => {
+  if (event.key !== 'Enter' || event.isComposing) return
+  const tagName = event.target?.tagName
+  if (tagName === 'TEXTAREA' || tagName === 'SELECT' || tagName === 'BUTTON') {
+    return
+  }
+  event.preventDefault()
+  submitBooking()
+}
+
+const loadTeacher = async () => {
+  bookingVisible.value = false
+  status.value = 'loading'
+  failure.value = 'load'
+  teacher.value = null
+  try {
+    teacher.value = await getTeacher(route.params.teacherId)
+    status.value = 'ready'
+  } catch (error) {
+    failure.value =
+      Number(error?.response?.status) === 404 ? 'notFound' : 'load'
+    status.value = 'error'
+  }
+}
+
+watch(
+  () => route.params.teacherId,
+  () => loadTeacher(),
+  { immediate: true }
+)
+
+watch(
+  [
+    status,
+    () => userStore.isAuthenticated,
+    () => userStore.role,
+    () => route.query.intent
+  ],
+  ([currentStatus, isAuthenticated, role, intent]) => {
+    if (currentStatus !== 'ready' || !isAuthenticated || intent !== 'book') {
+      return
+    }
+
+    if (role === 'student') {
+      if (!bookingVisible.value) openBooking()
+      consumeBookingIntent()
+      return
+    }
+
+    if (roleHome[role]) router.replace(roleHome[role])
+  },
+  { immediate: true }
+)
+
+watchEffect(() => {
+  if (typeof document === 'undefined' || !teacher.value?.displayName) return
+  document.title = [teacher.value.displayName, t('public.brand.name')].join(
+    ' · '
+  )
+})
+</script>
+
+<template>
+  <div class="teacher-detail">
+    <PublicAsyncState
+      v-if="status !== 'ready'"
+      :state="status"
+      :title="
+        status === 'loading'
+          ? t('public.teacherDetail.loading')
+          : failure === 'notFound'
+            ? t('public.teacherDetail.notFoundTitle')
+            : t('public.common.teacherLoadErrorTitle')
+      "
+      :description="
+        status === 'error'
+          ? failure === 'notFound'
+            ? t('public.teacherDetail.notFoundBody')
+            : t('public.common.loadErrorBody')
+          : ''
+      "
+      :action-label="
+        status === 'error'
+          ? failure === 'notFound'
+            ? t('public.teacherDetail.backToTeachers')
+            : t('public.common.retry')
+          : ''
+      "
+      @action="
+        failure === 'notFound' ? $router.push('/teachers') : loadTeacher()
+      "
+    />
+
+    <template v-else>
+      <nav
+        class="detail-breadcrumb"
+        :aria-label="t('public.common.breadcrumb')"
+      >
+        <RouterLink to="/">{{ t('public.nav.home') }}</RouterLink>
+        <span aria-hidden="true">/</span>
+        <RouterLink to="/teachers">{{ t('public.nav.teachers') }}</RouterLink>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">{{ teacher.displayName }}</span>
+      </nav>
+
+      <section class="teacher-profile" aria-labelledby="teacher-name">
+        <div class="teacher-profile__identity">
+          <div class="teacher-profile__avatar">
+            <img
+              v-if="teacher.avatarUrl"
+              :src="teacher.avatarUrl"
+              :alt="teacher.displayName || t('public.teacher.unnamed')"
+              width="144"
+              height="144"
+              decoding="async"
+            />
+            <span v-else>{{ initials }}</span>
+          </div>
+          <div>
+            <div class="teacher-profile__name-line">
+              <h1 id="teacher-name">
+                {{ teacher.displayName || t('public.teacher.unnamed') }}
+              </h1>
+              <span v-if="teacher.verified" class="teacher-profile__verified">
+                <svg viewBox="0 0 20 20" aria-hidden="true">
+                  <path d="m6.2 10.1 2.3 2.3 5.3-5.4" />
+                </svg>
+                {{ t('public.teacher.verified') }}
+              </span>
+            </div>
+            <p class="teacher-profile__title">
+              {{ teacher.title || t('public.teacher.profilePending') }}
+            </p>
+            <p v-if="teacher.school" class="teacher-profile__school">
+              {{ teacher.school }}
+            </p>
+            <div class="teacher-profile__tags">
+              <span v-for="item in specialties" :key="item">{{ item }}</span>
+            </div>
+          </div>
+        </div>
+
+        <aside class="booking-panel" aria-labelledby="booking-panel-title">
+          <p>{{ t('public.teacher.referenceRate') }}</p>
+          <strong id="booking-panel-title">{{ referenceRate }}</strong>
+          <button type="button" class="booking-cta" @click="handleBooking">
+            {{ bookingLabel }} <span aria-hidden="true">→</span>
+          </button>
+          <ul>
+            <li>{{ t('public.teacherDetail.confirmationRequired') }}</li>
+            <li>{{ t('public.teacherDetail.noCharge') }}</li>
+            <li>
+              {{ t('public.teacherDetail.timezone', { timezone }) }}
+            </li>
+          </ul>
+        </aside>
+      </section>
+
+      <section class="teacher-detail__content">
+        <div class="teacher-story">
+          <p class="detail-eyebrow">
+            {{ t('public.teacherDetail.aboutEyebrow') }}
+          </p>
+          <h2>{{ t('public.teacherDetail.aboutTitle') }}</h2>
+          <p class="teacher-story__bio">
+            {{ teacher.bio || t('public.teacher.bioPending') }}
+          </p>
+
+          <dl class="teacher-story__facts">
+            <div>
+              <dt>{{ t('public.teacher.experience') }}</dt>
+              <dd>
+                {{
+                  t('public.teacher.years', {
+                    count: Number(teacher.experienceYears) || 0
+                  })
+                }}
+              </dd>
+            </div>
+            <div>
+              <dt>{{ t('public.teacher.languages') }}</dt>
+              <dd>{{ languages.length ? languages.join(' · ') : '—' }}</dd>
+            </div>
+            <div>
+              <dt>{{ t('public.teacherDetail.location') }}</dt>
+              <dd>
+                {{
+                  [teacher.region, teacher.country]
+                    .filter(Boolean)
+                    .join(', ') || '—'
+                }}
+              </dd>
+            </div>
+          </dl>
+        </div>
+
+        <aside class="teacher-method">
+          <p class="detail-eyebrow">
+            {{ t('public.teacherDetail.methodEyebrow') }}
+          </p>
+          <h2>{{ t('public.teacherDetail.methodTitle') }}</h2>
+          <div v-if="teachingStyle.length" class="teacher-method__list">
+            <span v-for="item in teachingStyle" :key="item">{{ item }}</span>
+          </div>
+          <p v-else>{{ t('public.teacherDetail.methodPending') }}</p>
+        </aside>
+      </section>
+
+      <section class="teacher-courses" aria-labelledby="teacher-courses-title">
+        <div class="teacher-courses__heading">
+          <div>
+            <p class="detail-eyebrow">
+              {{ t('public.teacherDetail.coursesEyebrow') }}
+            </p>
+            <h2 id="teacher-courses-title">
+              {{ t('public.teacherDetail.coursesTitle') }}
+            </h2>
+          </div>
+          <span>
+            {{
+              t('public.teacherDetail.publishedCourses', {
+                count: courses.length
+              })
+            }}
+          </span>
+        </div>
+
+        <div v-if="courses.length" class="teacher-courses__grid">
+          <PublicCourseCard
+            v-for="course in courses"
+            :key="course.id"
+            :course="course"
+          />
+        </div>
+        <PublicAsyncState
+          v-else
+          state="empty"
+          compact
+          :title="t('public.teacherDetail.noCoursesTitle')"
+          :description="t('public.teacherDetail.noCoursesBody')"
+        />
+      </section>
+    </template>
+
+    <CustomModal
+      :is-visible="bookingVisible"
+      :close-on-backdrop="false"
+      :cancel-text="bookingCancelLabel"
+      :confirm-text="bookingConfirmLabel"
+      @close="closeBooking"
+      @confirm="handleBookingConfirm"
+    >
+      <template #title>{{ bookingDialogTitle }}</template>
+      <template #content>
+        <div class="booking-dialog" :aria-busy="submitting">
+          <section
+            v-if="bookingState === 'success'"
+            class="booking-success"
+            role="status"
+          >
+            <span class="booking-success__mark" aria-hidden="true">✓</span>
+            <p>
+              {{
+                t('public.booking.successBody', {
+                  teacher: teacher?.displayName
+                })
+              }}
+            </p>
+            <dl>
+              <div>
+                <dt>{{ t('public.booking.statusLabel') }}</dt>
+                <dd>{{ t('public.booking.pendingStatus') }}</dd>
+              </div>
+              <div v-if="successTime">
+                <dt>{{ t('public.booking.startLabel') }}</dt>
+                <dd>
+                  {{ t('public.booking.successTime', { time: successTime }) }}
+                </dd>
+              </div>
+            </dl>
+          </section>
+
+          <form
+            v-else
+            class="booking-form"
+            novalidate
+            @submit.prevent="submitBooking"
+            @keydown="handleBookingKeydown"
+          >
+            <p class="booking-form__intro">
+              {{
+                t('public.booking.intro', {
+                  teacher: teacher?.displayName
+                })
+              }}
+            </p>
+
+            <div class="booking-form__assurances">
+              <p>{{ t('public.booking.confirmationNotice') }}</p>
+              <p>{{ t('public.booking.noChargeNotice') }}</p>
+            </div>
+
+            <label class="booking-field" for="booking-course">
+              <span>{{ t('public.booking.courseLabel') }}</span>
+              <select
+                id="booking-course"
+                v-model="form.courseId"
+                :disabled="submitting"
+                @change="handleCourseChange"
+              >
+                <option value="">
+                  {{ t('public.booking.customCourseOption') }}
+                </option>
+                <option
+                  v-for="course in courses"
+                  :key="course.id"
+                  :value="course.id"
+                >
+                  {{ course.title }}
+                </option>
+              </select>
+            </label>
+
+            <label class="booking-field" for="booking-topic">
+              <span>{{ t('public.booking.topicLabel') }}</span>
+              <input
+                id="booking-topic"
+                v-model="form.topic"
+                type="text"
+                maxlength="160"
+                required
+                :disabled="submitting"
+                :placeholder="t('public.booking.topicPlaceholder')"
+              />
+            </label>
+
+            <label class="booking-field" for="booking-start">
+              <span>{{ t('public.booking.startLabel') }}</span>
+              <input
+                id="booking-start"
+                v-model="form.scheduledStart"
+                type="datetime-local"
+                :min="minimumStart"
+                :max="maximumStart"
+                step="900"
+                required
+                :disabled="submitting"
+                aria-describedby="booking-time-help"
+              />
+              <small id="booking-time-help">
+                {{
+                  t('public.booking.timezoneHelp', {
+                    timezone
+                  })
+                }}
+              </small>
+            </label>
+
+            <fieldset class="booking-duration" :disabled="submitting">
+              <legend>{{ t('public.booking.durationLegend') }}</legend>
+              <div>
+                <label v-for="minutes in durationOptions" :key="minutes">
+                  <input
+                    v-model="form.durationMinutes"
+                    type="radio"
+                    name="booking-duration"
+                    :value="minutes"
+                  />
+                  <span>
+                    {{
+                      t('public.booking.durationOption', {
+                        minutes
+                      })
+                    }}
+                  </span>
+                </label>
+              </div>
+            </fieldset>
+
+            <label class="booking-field" for="booking-message">
+              <span>{{ t('public.booking.messageLabel') }}</span>
+              <textarea
+                id="booking-message"
+                v-model="form.message"
+                rows="3"
+                maxlength="2000"
+                :disabled="submitting"
+                :placeholder="t('public.booking.messagePlaceholder')"
+              ></textarea>
+            </label>
+
+            <p
+              v-if="bookingError"
+              class="booking-form__error"
+              role="alert"
+              aria-live="assertive"
+            >
+              {{ bookingError }}
+            </p>
+          </form>
+        </div>
+      </template>
+    </CustomModal>
+  </div>
+</template>
+
+<style scoped>
+.teacher-detail {
+  width: min(100% - 2rem, 80rem);
+  min-height: 70vh;
+  margin-inline: auto;
+  padding: 2rem 0 clamp(4rem, 8vw, 7rem);
+}
+
+.detail-breadcrumb {
+  display: flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.55rem;
+  overflow: hidden;
+  color: var(--public-muted);
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
+.detail-breadcrumb a {
+  color: var(--public-jade);
+  text-decoration: none;
+}
+
+.detail-breadcrumb span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.teacher-profile {
+  position: relative;
+  display: grid;
+  margin-top: 1rem;
+  padding: clamp(1.5rem, 4vw, 3rem);
+  overflow: hidden;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) minmax(17rem, 0.38fr);
+  gap: 2rem;
+  border-radius: 7rem 1.5rem 1.5rem;
+  color: #fff;
+  background:
+    radial-gradient(
+      circle at 82% 12%,
+      rgba(182, 71, 56, 0.5),
+      transparent 13rem
+    ),
+    var(--public-ink);
+}
+
+.teacher-profile::after {
+  position: absolute;
+  top: -7rem;
+  right: 16%;
+  width: 19rem;
+  height: 19rem;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 50%;
+  content: '';
+}
+
+.teacher-profile__identity {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: clamp(1.2rem, 3vw, 2rem);
+}
+
+.teacher-profile__avatar {
+  display: grid;
+  width: clamp(6.5rem, 13vw, 9rem);
+  aspect-ratio: 1;
+  flex: 0 0 auto;
+  overflow: hidden;
+  place-items: center;
+  border: 2px solid rgba(255, 253, 247, 0.48);
+  border-radius: 2.8rem 2.8rem 2.8rem 0.75rem;
+  color: var(--public-ink);
+  font-family: var(--public-display-font);
+  font-size: 3.2rem;
+  background: var(--public-paper);
+}
+
+.teacher-profile__avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.teacher-profile__name-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+}
+
+.teacher-profile h1 {
+  margin: 0;
+  font-family: var(--public-display-font);
+  font-size: clamp(2.25rem, 5vw, 4.35rem);
+  font-weight: 630;
+  letter-spacing: -0.04em;
+}
+
+.teacher-profile__verified {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: #a8d8cf;
+  font-size: 0.75rem;
+  font-weight: 760;
+}
+
+.teacher-profile__verified svg {
+  width: 1.15rem;
+  height: 1.15rem;
+  border-radius: 50%;
+  fill: var(--public-jade);
+  stroke: #fff;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.teacher-profile__title,
+.teacher-profile__school {
+  margin: 0.5rem 0 0;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.teacher-profile__school {
+  font-size: 0.82rem;
+}
+
+.teacher-profile__tags {
+  display: flex;
+  margin-top: 1rem;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.teacher-profile__tags span {
+  padding: 0.4rem 0.7rem;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 999px;
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 0.75rem;
+}
+
+.booking-panel {
+  position: relative;
+  z-index: 2;
+  padding: 1.35rem;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: var(--public-radius-lg);
+  color: var(--public-ink);
+  background: var(--public-surface);
+  box-shadow: 0 1.5rem 3rem rgba(0, 0, 0, 0.18);
+}
+
+.booking-panel > p {
+  margin: 0;
+  color: var(--public-muted);
+  font-size: 0.75rem;
+}
+
+.booking-panel > strong {
+  display: block;
+  margin-top: 0.3rem;
+  font-family: var(--public-display-font);
+  font-size: 1.75rem;
+}
+
+.booking-panel > .booking-cta {
+  display: flex;
+  min-height: 3rem;
+  margin-top: 1rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  border-radius: 999px;
+  color: #fff;
+  font-size: 0.84rem;
+  font-weight: 780;
+  text-decoration: none;
+  background: var(--public-vermilion);
+}
+
+.booking-panel ul {
+  display: grid;
+  margin: 1rem 0 0;
+  padding: 0;
+  gap: 0.45rem;
+  color: var(--public-muted);
+  font-size: 0.72rem;
+  line-height: 1.5;
+  list-style: none;
+}
+
+.booking-panel li::before {
+  margin-right: 0.42rem;
+  color: var(--public-jade);
+  content: '✓';
+}
+
+.teacher-detail__content {
+  display: grid;
+  padding: clamp(4rem, 8vw, 7rem) 0;
+  grid-template-columns: minmax(0, 1.25fr) minmax(18rem, 0.75fr);
+  gap: 1rem;
+}
+
+.teacher-story,
+.teacher-method {
+  padding: clamp(1.5rem, 3vw, 2.5rem);
+  border: 1px solid var(--public-line);
+  border-radius: var(--public-radius-lg);
+  background: var(--public-surface);
+}
+
+.detail-eyebrow {
+  margin: 0;
+  color: var(--public-vermilion);
+  font-size: 0.7rem;
+  font-weight: 820;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.teacher-story h2,
+.teacher-method h2,
+.teacher-courses h2 {
+  margin: 0.65rem 0 0;
+  font-family: var(--public-display-font);
+  font-size: clamp(1.75rem, 3vw, 2.6rem);
+  font-weight: 630;
+}
+
+.teacher-story__bio,
+.teacher-method > p:last-child {
+  margin: 1.2rem 0 0;
+  color: var(--public-muted);
+  line-height: 1.9;
+  white-space: pre-wrap;
+}
+
+.teacher-story__facts {
+  display: grid;
+  margin: 2rem 0 0;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 1px solid var(--public-line);
+}
+
+.teacher-story__facts div {
+  padding: 1rem 0.6rem;
+}
+
+.teacher-story__facts div + div {
+  border-left: 1px solid var(--public-line);
+}
+
+.teacher-story__facts dt,
+.teacher-story__facts dd {
+  margin: 0;
+}
+
+.teacher-story__facts dt {
+  color: var(--public-muted);
+  font-size: 0.7rem;
+}
+
+.teacher-story__facts dd {
+  margin-top: 0.35rem;
+  font-weight: 740;
+}
+
+.teacher-method {
+  color: #fff;
+  background: var(--public-jade);
+}
+
+.teacher-method .detail-eyebrow {
+  color: var(--public-paper);
+}
+
+.teacher-method > p:last-child {
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.teacher-method__list {
+  display: flex;
+  margin-top: 1.5rem;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.teacher-method__list span {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 999px;
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 0.78rem;
+}
+
+.teacher-courses__heading {
+  display: flex;
+  margin-bottom: 2rem;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.teacher-courses__heading > span {
+  color: var(--public-muted);
+  font-size: 0.78rem;
+}
+
+.teacher-courses__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+@media (max-width: 62rem) {
+  .teacher-profile {
+    grid-template-columns: 1fr;
+  }
+
+  .booking-panel {
+    max-width: none;
+  }
+
+  .teacher-courses__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 46rem) {
+  .teacher-detail {
+    width: min(100% - 1.25rem, 80rem);
+  }
+
+  .teacher-profile {
+    border-radius: 4.5rem 1rem 1rem;
+  }
+
+  .teacher-profile__identity {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .teacher-detail__content,
+  .teacher-courses__grid {
+    grid-template-columns: 1fr;
+  }
+
+  .teacher-story__facts {
+    grid-template-columns: 1fr;
+  }
+
+  .teacher-story__facts div + div {
+    border-top: 1px solid var(--public-line);
+    border-left: 0;
+  }
+
+  .teacher-courses__heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+.booking-cta {
+  width: 100%;
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+}
+
+.booking-cta:focus-visible {
+  outline: 3px solid var(--focus-color, #1769d2);
+  outline-offset: 3px;
+}
+
+.booking-dialog {
+  color: var(--public-ink);
+}
+
+.booking-form {
+  display: grid;
+  gap: 1rem;
+}
+
+.booking-form__intro {
+  margin: 0;
+  color: var(--public-muted);
+}
+
+.booking-form__assurances {
+  display: grid;
+  padding: 0.85rem 1rem;
+  gap: 0.35rem;
+  border: 1px solid var(--public-line);
+  border-radius: var(--public-radius-md);
+  background: color-mix(in srgb, var(--public-jade) 7%, transparent);
+}
+
+.booking-form__assurances p {
+  margin: 0;
+  font-size: 0.78rem;
+}
+
+.booking-form__assurances p::before {
+  margin-right: 0.45rem;
+  color: var(--public-jade);
+  content: '✓';
+}
+
+.booking-field {
+  display: grid;
+  gap: 0.45rem;
+  color: var(--public-ink);
+  font-size: 0.78rem;
+  font-weight: 730;
+}
+
+.booking-field input,
+.booking-field select,
+.booking-field textarea {
+  width: 100%;
+  min-height: 3rem;
+  border: 1px solid var(--public-line);
+  border-radius: var(--public-radius-sm);
+  padding: 0.7rem 0.8rem;
+  color: var(--public-ink);
+  font: inherit;
+  background: var(--public-surface);
+}
+
+.booking-field textarea {
+  min-height: 6rem;
+  resize: vertical;
+}
+
+.booking-field input:focus-visible,
+.booking-field select:focus-visible,
+.booking-field textarea:focus-visible {
+  border-color: var(--public-jade);
+  outline: 3px solid var(--focus-color, #1769d2);
+  outline-offset: 2px;
+}
+
+.booking-field :disabled,
+.booking-duration :disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.booking-field small {
+  color: var(--public-muted);
+  font-size: 0.68rem;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.booking-duration {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.booking-duration legend {
+  margin-bottom: 0.55rem;
+  color: var(--public-ink);
+  font-size: 0.78rem;
+  font-weight: 730;
+}
+
+.booking-duration > div {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+
+.booking-duration label {
+  position: relative;
+  cursor: pointer;
+}
+
+.booking-duration input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.booking-duration span {
+  display: grid;
+  min-height: 3rem;
+  place-items: center;
+  border: 1px solid var(--public-line);
+  border-radius: 999px;
+  color: var(--public-muted);
+  font-size: 0.73rem;
+  font-weight: 700;
+}
+
+.booking-duration input:checked + span {
+  border-color: var(--public-jade);
+  color: var(--public-surface);
+  background: var(--public-jade);
+}
+
+.booking-duration input:focus-visible + span {
+  outline: 3px solid var(--focus-color, #1769d2);
+  outline-offset: 2px;
+}
+
+.booking-form__error {
+  margin: 0;
+  padding: 0.8rem 0.9rem;
+  border-left: 3px solid var(--public-vermilion);
+  border-radius: var(--public-radius-sm);
+  color: var(--public-vermilion);
+  font-size: 0.78rem;
+  line-height: 1.55;
+  background: color-mix(in srgb, var(--public-vermilion) 7%, transparent);
+}
+
+.booking-success {
+  display: grid;
+  text-align: center;
+}
+
+.booking-success__mark {
+  display: grid;
+  width: 3.5rem;
+  height: 3.5rem;
+  margin-inline: auto;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--public-surface);
+  font-size: 1.5rem;
+  font-weight: 800;
+  background: var(--public-jade);
+}
+
+.booking-success > p {
+  margin: 1rem 0;
+  color: var(--public-muted);
+}
+
+.booking-success dl {
+  display: grid;
+  margin: 0;
+  border: 1px solid var(--public-line);
+  border-radius: var(--public-radius-md);
+  text-align: left;
+}
+
+.booking-success dl > div {
+  display: grid;
+  padding: 0.8rem 1rem;
+  grid-template-columns: 0.65fr 1fr;
+  gap: 0.75rem;
+}
+
+.booking-success dl > div + div {
+  border-top: 1px solid var(--public-line);
+}
+
+.booking-success dt,
+.booking-success dd {
+  margin: 0;
+}
+
+.booking-success dt {
+  color: var(--public-muted);
+  font-size: 0.72rem;
+}
+
+.booking-success dd {
+  color: var(--public-ink);
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+@media (max-width: 30rem) {
+  .booking-duration > div {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+</style>

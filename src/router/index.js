@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+
 import { useStudentStore, useUserStore } from '@/stores'
 
 const roleHome = {
@@ -8,9 +9,18 @@ const roleHome = {
 }
 
 const passwordResetRoute = {
-  student: { path: '/student/center/changePassword' },
-  teacher: { path: '/teacher/user', query: { tab: 'security' } },
-  administrator: { path: '/administrator/center/changePasswordAdmin' }
+  student: {
+    path: '/student/center/changePassword',
+    query: { reason: 'temporary-password' }
+  },
+  teacher: {
+    path: '/teacher/user',
+    query: { tab: 'security', reason: 'temporary-password' }
+  },
+  administrator: {
+    path: '/administrator/center/changePasswordAdmin',
+    query: { reason: 'temporary-password' }
+  }
 }
 
 const router = createRouter({
@@ -18,68 +28,111 @@ const router = createRouter({
   routes: [
     {
       path: '/',
-      redirect: '/login'
+      component: () => import('@/components/public/PublicShell.vue'),
+      children: [
+        {
+          path: '',
+          name: 'publicHome',
+          component: () => import('@/views/public/PublicHome.vue')
+        },
+        {
+          path: 'teachers',
+          name: 'publicTeachers',
+          component: () => import('@/views/public/TeacherDirectory.vue')
+        },
+        {
+          path: 'teachers/:teacherId',
+          name: 'publicTeacherDetail',
+          component: () => import('@/views/public/PublicTeacherDetail.vue')
+        },
+        {
+          path: 'courses',
+          name: 'publicCourses',
+          component: () => import('@/views/public/CourseDirectory.vue')
+        },
+        {
+          path: 'courses/:courseId',
+          name: 'publicCourseDetail',
+          component: () => import('@/views/public/PublicCourseDetail.vue')
+        },
+        {
+          path: 'legal/terms',
+          name: 'terms',
+          component: () => import('@/views/public/LegalPage.vue')
+        },
+        {
+          path: 'legal/privacy',
+          name: 'privacy',
+          component: () => import('@/views/public/LegalPage.vue')
+        },
+        {
+          path: 'account-recovery',
+          name: 'accountRecovery',
+          component: () => import('@/views/public/AccountRecovery.vue')
+        },
+        {
+          path: '403',
+          name: 'forbidden',
+          component: () => import('@/views/public/SystemStatePage.vue'),
+          props: { status: '403' }
+        },
+        {
+          path: '404',
+          name: 'notFound',
+          component: () => import('@/views/public/SystemStatePage.vue'),
+          props: { status: '404' }
+        }
+      ]
     },
     {
       path: '/login',
+      name: 'login',
       component: () => import('@/views/login/loginPage.vue')
     },
     {
-      // 学生端架子模块
       path: '/student',
       component: () =>
         import('@/views/student/studentLayout/studentLayout.vue'),
       meta: { requiresAuth: true, role: 'student' },
-      redirect: '/student/home', // 重定向到首页
+      redirect: '/student/home',
       children: [
-        // 子路由配置
         {
-          // 学生首页模块
-          path: 'home', // 子路由路径
+          path: 'home',
           name: 'studentHome',
           component: () =>
             import('@/views/student/studentHomePage/studentHomePage.vue')
         },
         {
-          // 学生预约老师模块
           path: 'order',
           name: 'orderTeacher',
-          component: () =>
-            import('@/views/student/orderTeacher/orderTeacher.vue')
+          component: () => import('@/views/public/TeacherDirectory.vue')
         },
         {
-          // 学生网络课程模块
           path: 'course',
           name: 'onlineCourse',
           component: () =>
             import('@/views/student/onlineCourses/onlineCourses.vue')
         },
         {
-          // 学生个人中心模块
           path: 'center',
           name: 'personalCenter',
-          redirect: '/student/center/info', // 重定向到个人信息模块
+          redirect: '/student/center/info',
           component: () =>
             import('@/views/student/personalCenter/personalCenter.vue'),
-
-          // 个人中心子路由
           children: [
             {
-              // 个人信息模块
               path: 'info',
               name: 'personalInfo',
               component: () =>
                 import('@/views/student/personalCenter/personalInfo.vue')
             },
             {
-              // 修改密码模块
               path: 'changePassword',
               name: 'changePassword',
               component: () =>
                 import('@/views/student/personalCenter/changePassword.vue')
             },
             {
-              // 消息通知模块
               path: 'message',
               name: 'message',
               component: () =>
@@ -88,23 +141,25 @@ const router = createRouter({
           ]
         },
         {
-          //话轮页面
           path: 'chatTurn',
           name: 'chatTurn',
           component: () => import('@/views/student/chatTurn/chatTurn.vue')
         },
         {
-          //作业页面
           path: 'homeWork',
           name: 'homeWork',
           component: () => import('@/views/student/homeWork/homeWork.vue')
         },
         {
-          //老师详情页面
           path: 'teacherDetail',
           name: 'teacherDetail',
-          component: () =>
-            import('@/views/student/orderTeacher/teacherDetail.vue')
+          redirect: (to) => {
+            const teacherId =
+              typeof to.query.teacherId === 'string' ? to.query.teacherId : ''
+            return teacherId
+              ? { name: 'publicTeacherDetail', params: { teacherId } }
+              : { name: 'publicTeachers' }
+          }
         },
         {
           path: 'liveClass',
@@ -123,44 +178,37 @@ const router = createRouter({
       path: '/teacher',
       component: () => import('@/views/teacher/LayoutPage/LayoutPage.vue'),
       meta: { requiresAuth: true, role: 'teacher' },
-      redirect: '/teacher/home', // 重定向到首页
+      redirect: '/teacher/home',
       children: [
-        // 首页
         {
           path: 'home',
           name: 'home',
           component: () =>
             import('@/views/teacher/teacherHomePage/teacherHomePage.vue')
         },
-        // 授课对接模块
         {
           path: 'teachingDocking',
           name: 'teachingDocking',
           component: () =>
             import('@/views/teacher/TeachingDockingPage/teachingDockingPage.vue')
         },
-        // 网络课程模块
         {
           path: 'onlineCourses',
           name: 'onlineCourses',
           component: () =>
-            import('@/views/teacher/OnlineCoursesPage/OnlineCoursesPage.vue'),
-          children: []
+            import('@/views/teacher/OnlineCoursesPage/OnlineCoursesPage.vue')
         },
-        // 个人中心模块
         {
           path: 'user',
           name: 'user',
           component: () => import('@/views/teacher/UserPage/UserPage.vue')
         },
-        // 上传课程模块
         {
           path: 'uploadCourses',
           name: 'uploadCourses',
           component: () =>
             import('@/views/teacher/UploadCoursesPage/UploadCoursesPage.vue')
         },
-        // 课程详情模块
         {
           path: 'courseDetails',
           name: 'courseDetails',
@@ -179,48 +227,40 @@ const router = createRouter({
       component: () =>
         import('@/views/administrator/administratorLayout/administratorLayout.vue'),
       meta: { requiresAuth: true, role: 'administrator' },
-      redirect: '/administrator/courseDocking', // 重定向到首页
+      redirect: '/administrator/courseDocking',
       children: [
-        // 子路由配置
         {
-          //课程对接模块
-          path: 'courseDocking', // 子路由路径
+          path: 'courseDocking',
           name: 'courseDocking',
           component: () =>
             import('@/views/administrator/courseDocking/courseDocking.vue')
         },
         {
-          //审核中心模块
           path: 'auditCenter',
           name: 'auditCenter',
           component: () =>
             import('@/views/administrator/auditCenter/auditCenter.vue')
         },
         {
-          //数据中心模块
           path: 'dataCenter',
           name: 'dataCenter',
           component: () =>
             import('@/views/administrator/dataCenter/dataCenter.vue')
         },
         {
-          //个人中心模块
           path: 'center',
           name: 'center',
           redirect: '/administrator/center/changePasswordAdmin',
           component: () =>
             import('@/views/administrator/personalCenter/personalCenter.vue'),
-          // 个人中心子路由
           children: [
             {
-              // 修改密码模块
               path: 'changePasswordAdmin',
               name: 'changePasswordAdmin',
               component: () =>
                 import('@/views/administrator/personalCenter/changePassword.vue')
             },
             {
-              // 消息通知模块
               path: 'AdminMessage',
               name: 'AdminMessage',
               component: () =>
@@ -232,7 +272,10 @@ const router = createRouter({
     },
     {
       path: '/:pathMatch(.*)*',
-      redirect: '/login'
+      redirect: (to) => ({
+        path: '/404',
+        query: { from: to.fullPath }
+      })
     }
   ]
 })
@@ -240,7 +283,14 @@ const router = createRouter({
 router.beforeEach(async (to) => {
   const userStore = useUserStore()
   const studentStore = useStudentStore()
-  await userStore.restoreSession()
+  const authRecord = to.matched.find((record) => record.meta.requiresAuth)
+  const needsSynchronousSession = Boolean(authRecord) || to.path === '/login'
+
+  if (needsSynchronousSession) {
+    await userStore.restoreSession()
+  } else if (!userStore.sessionRestored) {
+    void userStore.restoreSession()
+  }
 
   const currentRole = userStore.role
 
@@ -258,29 +308,32 @@ router.beforeEach(async (to) => {
 
   if (userStore.isAuthenticated && currentRole === 'student') {
     studentStore.setUserInfo(userStore.profile)
-  } else {
+  } else if (!userStore.isAuthenticated) {
     studentStore.clearUserInfo()
   }
 
   if (to.path === '/login' && userStore.isAuthenticated && currentRole) {
-    return roleHome[currentRole] || '/login'
+    return roleHome[currentRole] || '/'
   }
 
-  const authRecord = to.matched.find((record) => record.meta.requiresAuth)
-  if (!authRecord) {
-    return true
-  }
+  if (!authRecord) return true
 
   if (!userStore.isAuthenticated || !currentRole) {
     return {
       path: '/login',
-      query: { redirect: to.fullPath }
+      query: {
+        redirect: to.fullPath,
+        reason: userStore.restoreError ? 'offline' : 'authentication-required'
+      }
     }
   }
 
   const expectedRole = authRecord.meta.role
   if (expectedRole && expectedRole !== currentRole) {
-    return roleHome[currentRole] || '/login'
+    return {
+      path: '/403',
+      query: { from: to.fullPath, role: currentRole }
+    }
   }
 
   return true
@@ -289,7 +342,7 @@ router.beforeEach(async (to) => {
 let unauthorizedRedirectInProgress = false
 
 if (typeof window !== 'undefined') {
-  window.addEventListener('auth:unauthorized', async () => {
+  window.addEventListener('auth:unauthorized', async (event) => {
     if (unauthorizedRedirectInProgress) return
 
     unauthorizedRedirectInProgress = true
@@ -304,7 +357,10 @@ if (typeof window !== 'undefined') {
       if (currentRoute.path !== '/login') {
         await router.replace({
           path: '/login',
-          query: { redirect: currentRoute.fullPath }
+          query: {
+            redirect: currentRoute.fullPath,
+            reason: event.detail?.reason || 'expired'
+          }
         })
       }
     } finally {
@@ -312,5 +368,22 @@ if (typeof window !== 'undefined') {
     }
   })
 }
+
+let chunkRecoveryAttempted = false
+router.onError((error) => {
+  const message = String(error?.message || '')
+  const isChunkFailure =
+    message.includes('Failed to fetch dynamically imported module') ||
+    message.includes('Importing a module script failed')
+
+  if (
+    isChunkFailure &&
+    !chunkRecoveryAttempted &&
+    typeof window !== 'undefined'
+  ) {
+    chunkRecoveryAttempted = true
+    window.location.reload()
+  }
+})
 
 export default router
