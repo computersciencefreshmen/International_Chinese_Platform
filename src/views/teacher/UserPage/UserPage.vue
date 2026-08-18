@@ -11,18 +11,22 @@ const router = useRouter()
 const { t } = useI18n()
 
 const tabs = computed(() => [
-  { id: 'profile', label: t('teacher.account.profile') },
-  { id: 'security', label: t('teacher.account.security') },
-  { id: 'notices', label: t('teacher.account.notices') }
+  { id: 'profile', label: t('accountOperations.tabs.profile') },
+  { id: 'security', label: t('accountOperations.tabs.security') },
+  { id: 'notices', label: t('accountOperations.tabs.notifications') }
 ])
 
-const normalizeTab = (value) =>
-  ['profile', 'security', 'notices'].includes(value) ? value : 'profile'
+const normalizeTab = (value) => {
+  const candidate = Array.isArray(value) ? value[0] : value
+  return ['profile', 'security', 'notices'].includes(candidate)
+    ? candidate
+    : 'profile'
+}
 
 const activeTab = computed({
   get: () => normalizeTab(route.query.tab),
   set: (tab) => {
-    router.replace({
+    router.push({
       path: route.path,
       query: { ...route.query, tab: normalizeTab(tab) }
     })
@@ -32,13 +36,14 @@ const activeTab = computed({
 
 <template>
   <div class="teacher-account">
-    <nav :aria-label="t('teacher.account.navigationLabel')">
+    <nav :aria-label="t('accountOperations.tabs.navigationLabel')">
       <button
         v-for="item in tabs"
         :key="item.id"
         type="button"
         :class="{ active: activeTab === item.id }"
         :aria-current="activeTab === item.id ? 'page' : undefined"
+        :data-testid="`account-tab-${item.id}`"
         @click="activeTab = item.id"
       >
         {{ item.label }}

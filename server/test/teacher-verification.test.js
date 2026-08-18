@@ -84,6 +84,27 @@ test('administrator approval and revocation gate public discovery and booking', 
     )
     .run(courseId, teacher.id, '认证门禁测试课', new Date().toISOString())
 
+  const coverFileId = randomUUID()
+  await database
+    .prepare(
+      `INSERT INTO files (
+        id, owner_id, storage_key, original_name, mime_type,
+        size_bytes, sha256, category
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .run(
+      coverFileId,
+      teacher.id,
+      `files/${teacher.id}/${coverFileId}`,
+      'cover.png',
+      'image/png',
+      128,
+      'b'.repeat(64),
+      'course_cover'
+    )
+  await database
+    .prepare('UPDATE courses SET cover_file_id = ? WHERE id = ?')
+    .run(coverFileId, courseId)
   const publicBeforeApproval = await app.inject({
     method: 'GET',
     url: '/api/v1/teachers'
@@ -194,6 +215,11 @@ test('administrator approval and revocation gate public discovery and booking', 
     url: `/api/v1/teachers/${teacher.id}`
   })
   assert.equal(publicDetailAfterApproval.statusCode, 200)
+
+  const publicCourse = publicDetailAfterApproval.json().data.courses[0]
+  assert.equal(publicCourse.id, courseId)
+  assert.equal(publicCourse.coverFileId, coverFileId)
+  assert.equal(publicCourse.coverUrl, `/api/v1/files/${coverFileId}/content`)
 
   const bookingAfterApproval = await app.inject({
     method: 'POST',

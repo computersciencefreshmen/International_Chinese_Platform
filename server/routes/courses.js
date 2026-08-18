@@ -15,9 +15,10 @@ const courseLevelSchema = z.enum([
   'all'
 ])
 
-const nullablePathSchema = z
-  .union([z.string().trim().max(2048), z.null()])
-  .transform((value) => (value === '' ? null : value))
+const nullableCoverFileIdSchema = z.union([
+  z.string().uuid('课程封面文件 ID 格式不正确'),
+  z.null()
+])
 
 const courseFields = {
   title: z.string().trim().min(1, '课程名称不能为空').max(160),
@@ -25,7 +26,7 @@ const courseFields = {
   description: z.string().trim().max(30000).default(''),
   level: courseLevelSchema.default('beginner'),
   category: z.string().trim().min(1).max(80).default('general'),
-  coverUrl: nullablePathSchema.optional(),
+  coverFileId: nullableCoverFileIdSchema.optional(),
   durationMinutes: z.coerce.number().int().min(1).max(1440).default(60),
   priceCents: z.coerce.number().int().min(0).max(100000000).default(0),
   capacity: z.coerce.number().int().min(1).max(10000).default(30)
@@ -40,7 +41,7 @@ const updateCourseSchema = z
     description: z.string().trim().max(30000).optional(),
     level: courseLevelSchema.optional(),
     category: z.string().trim().min(1).max(80).optional(),
-    coverUrl: nullablePathSchema.optional(),
+    coverFileId: nullableCoverFileIdSchema.optional(),
     durationMinutes: z.coerce.number().int().min(1).max(1440).optional(),
     priceCents: z.coerce.number().int().min(0).max(100000000).optional(),
     capacity: z.coerce.number().int().min(1).max(10000).optional()
@@ -140,7 +141,10 @@ export function courseFromRow(row) {
     description: row.description,
     level: row.level,
     category: row.category,
-    coverUrl: row.cover_url ?? null,
+    coverFileId: row.cover_file_id ?? null,
+    coverUrl: row.cover_file_id
+      ? `/api/v1/files/${row.cover_file_id}/content`
+      : (row.cover_url ?? null),
     durationMinutes: row.duration_minutes,
     priceCents: row.price_cents,
     capacity: row.capacity,
@@ -183,6 +187,20 @@ async function findCourse(db, courseId) {
   return await db
     .prepare(`${courseSelect} WHERE c.id = ? LIMIT 1`)
     .get(courseId)
+}
+
+async function isOwnedCourseCoverFile(db, coverFileId, ownerId) {
+  if (coverFileId === null || coverFileId === undefined) return true
+
+  const file = await db
+    .prepare(
+      `SELECT id, owner_id, category
+       FROM files
+       WHERE id = ?
+       FOR UPDATE`
+    )
+    .get(coverFileId)
+  return file?.owner_id === ownerId && file.category === 'course_cover'
 }
 
 function canReadUnpublishedCourse(request, course) {
@@ -345,29 +363,43 @@ export async function courseRoutes(app) {
       const input = result.data
       const id = randomUUID()
       const now = new Date().toISOString()
-      await db
-        .prepare(
-          `INSERT INTO courses (
-          id, teacher_id, title, summary, description, level, category,
-          cover_url, duration_minutes, price_cents, capacity, status,
-          created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?)`
-        )
-        .run(
-          id,
-          request.auth.user.id,
-          input.title,
-          input.summary,
-          input.description,
-          input.level,
-          input.category,
-          input.coverUrl ?? null,
-          input.durationMinutes,
-          input.priceCents,
-          input.capacity,
-          now,
-          now
-        )
+      const create = db.transaction(async () => {
+        const coverFileId = input.coverFileId ?? null
+        if (
+          !(await isOwnedCourseCoverFile(db, coverFileId, request.auth.user.id))
+        ) {
+          return { error: 'INVALID_COVER_FILE' }
+        }
+
+        await db
+          .prepare(
+            `INSERT INTO courses (
+            id, teacher_id, title, summary, description, level, category,
+            cover_file_id, duration_minutes, price_cents, capacity, status,
+            created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?)`
+          )
+          .run(
+            id,
+            request.auth.user.id,
+            input.title,
+            input.summary,
+            input.description,
+            input.level,
+            input.category,
+            coverFileId,
+            input.durationMinutes,
+            input.priceCents,
+            input.capacity,
+            now,
+            now
+          )
+        return { id }
+      })
+      const outcome = await create()
+      if (outcome.error === 'INVALID_COVER_FILE') {
+        return responseError(reply, 400, '课程封面文件无效')
+      }
 
       return responseData(
         reply,
@@ -392,50 +424,79 @@ export async function courseRoutes(app) {
         return validationError(reply, result)
       }
 
-      const course = await findCourse(db, paramsResult.data.id)
-      if (!course) {
+      const update = db.transaction(async () => {
+        const course = await db
+          .prepare('SELECT * FROM courses WHERE id = ? FOR UPDATE')
+          .get(paramsResult.data.id)
+        if (!course) return { error: 'NOT_FOUND' }
+        if (course.teacher_id !== request.auth.user.id) {
+          return { error: 'FORBIDDEN' }
+        }
+        if (!['draft', 'rejected'].includes(course.status)) {
+          return { error: 'IMMUTABLE', currentStatus: course.status }
+        }
+        if (
+          result.data.coverFileId !== undefined &&
+          !(await isOwnedCourseCoverFile(
+            db,
+            result.data.coverFileId,
+            request.auth.user.id
+          ))
+        ) {
+          return { error: 'INVALID_COVER_FILE' }
+        }
+
+        const columnMap = {
+          title: 'title',
+          summary: 'summary',
+          description: 'description',
+          level: 'level',
+          category: 'category',
+          coverFileId: 'cover_file_id',
+          durationMinutes: 'duration_minutes',
+          priceCents: 'price_cents',
+          capacity: 'capacity'
+        }
+        const assignments = []
+        const values = []
+
+        for (const [field, column] of Object.entries(columnMap)) {
+          if (result.data[field] !== undefined) {
+            assignments.push(`${column} = ?`)
+            values.push(result.data[field])
+          }
+        }
+        if (result.data.coverFileId !== undefined) {
+          assignments.push('cover_url = NULL')
+        }
+
+        assignments.push('updated_at = ?')
+        values.push(new Date().toISOString(), course.id)
+        await db
+          .prepare(`UPDATE courses SET ${assignments.join(', ')} WHERE id = ?`)
+          .run(...values)
+        return { courseId: course.id }
+      })
+      const outcome = await update()
+      if (outcome.error === 'NOT_FOUND') {
         return responseError(reply, 404, '课程不存在')
       }
-      if (course.teacher_id !== request.auth.user.id) {
+      if (outcome.error === 'FORBIDDEN') {
         return responseError(reply, 403, '只能修改自己的课程')
       }
-      if (!['draft', 'rejected'].includes(course.status)) {
+      if (outcome.error === 'IMMUTABLE') {
         return responseError(reply, 409, '当前状态不允许修改课程', {
-          currentStatus: course.status,
+          currentStatus: outcome.currentStatus,
           allowedStatuses: ['draft', 'rejected']
         })
       }
-
-      const columnMap = {
-        title: 'title',
-        summary: 'summary',
-        description: 'description',
-        level: 'level',
-        category: 'category',
-        coverUrl: 'cover_url',
-        durationMinutes: 'duration_minutes',
-        priceCents: 'price_cents',
-        capacity: 'capacity'
+      if (outcome.error === 'INVALID_COVER_FILE') {
+        return responseError(reply, 400, '课程封面文件无效')
       }
-      const assignments = []
-      const values = []
-
-      for (const [field, column] of Object.entries(columnMap)) {
-        if (result.data[field] !== undefined) {
-          assignments.push(`${column} = ?`)
-          values.push(result.data[field])
-        }
-      }
-
-      assignments.push('updated_at = ?')
-      values.push(new Date().toISOString(), course.id)
-      await db
-        .prepare(`UPDATE courses SET ${assignments.join(', ')} WHERE id = ?`)
-        .run(...values)
 
       return responseData(
         reply,
-        courseFromRow(await findCourse(db, course.id)),
+        courseFromRow(await findCourse(db, outcome.courseId)),
         '课程已更新'
       )
     }

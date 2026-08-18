@@ -172,6 +172,16 @@ export function createMailRelayHandler({
   let provider
 
   return async function mailRelay(request) {
+    if (
+      String(env.VERCEL_ENV ?? '')
+        .trim()
+        .toLowerCase() === 'preview'
+    ) {
+      return json(503, {
+        error: 'Mail relay is disabled for this deployment'
+      })
+    }
+
     if (request.method !== 'POST') {
       return json(405, { error: 'Method not allowed' }, { allow: 'POST' })
     }

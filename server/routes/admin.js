@@ -17,7 +17,8 @@ const reviewQueueQuerySchema = z
     page: z.coerce.number().int().min(1).max(100000).default(1),
     pageSize: z.coerce.number().int().min(1).max(100).default(12),
     status: courseStatusSchema.default('pending'),
-    search: z.string().trim().max(100).optional()
+    search: z.string().trim().max(100).optional(),
+    courseId: z.string().uuid('课程 ID 格式不正确').optional()
   })
   .strict()
 
@@ -228,9 +229,13 @@ export async function adminRoutes(app) {
         return validationError(reply, result)
       }
 
-      const { page, pageSize, status, search } = result.data
+      const { page, pageSize, status, search, courseId } = result.data
       const where = ['c.status = ?']
       const parameters = [status]
+      if (courseId) {
+        where.push('c.id = ?')
+        parameters.push(courseId)
+      }
       if (search) {
         const pattern = `%${escapeLike(search)}%`
         where.push(

@@ -1,5 +1,6 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { Check, Refresh, Search, UserFilled } from '@element-plus/icons-vue'
 
@@ -8,6 +9,7 @@ import {
   getTeacherVerificationQueue
 } from '@/api/platform'
 
+const { locale, t } = useI18n()
 const queue = ref([])
 const loading = ref(false)
 const loadError = ref('')
@@ -21,32 +23,57 @@ const decisionVisible = ref(false)
 const decisionAction = ref('approve')
 const decisionNote = ref('')
 const deciding = ref(false)
+let requestSequence = 0
 
-const statusTabs = [
-  { label: '待认证', value: 'pending' },
-  { label: '已认证', value: 'verified' }
-]
-
+const dateLocale = computed(() => (locale.value === 'zh' ? 'zh-CN' : 'en-US'))
+const statusTabs = computed(() => [
+  {
+    label: t('administratorOperations.verification.pending'),
+    value: 'pending'
+  },
+  {
+    label: t('administratorOperations.verification.verified'),
+    value: 'verified'
+  }
+])
 const totalPages = computed(() =>
   Math.max(1, Math.ceil(total.value / pageSize))
 )
-
-const formatTime = (value) =>
-  value
-    ? new Intl.DateTimeFormat('zh-CN', {
+const emptyText = computed(() =>
+  t(
+    status.value === 'pending'
+      ? 'administratorOperations.verification.emptyPending'
+      : 'administratorOperations.verification.emptyVerified'
+  )
+)
+const formatTime = (value) => {
+  const date = new Date(value)
+  return !value || Number.isNaN(date.getTime())
+    ? '—'
+    : new Intl.DateTimeFormat(dateLocale.value, {
         dateStyle: 'medium',
         timeStyle: 'short'
-      }).format(new Date(value))
-    : '—'
-
-const errorMessage = (error, fallback) =>
-  error?.response?.data?.msg || error?.message || fallback
+      }).format(date)
+}
+const localizedError = (error, key) =>
+  locale.value === 'zh' && error?.response?.data?.msg
+    ? error.response.data.msg
+    : t(key)
+const certificates = (teacher) =>
+  Array.isArray(teacher?.certificates) ? teacher.certificates : []
+const specialties = (teacher) =>
+  Array.isArray(teacher?.specialties) ? teacher.specialties : []
+const avatarText = (name) =>
+  String(name || t('administratorOperations.verification.teacher'))
+    .trim()
+    .slice(0, 1)
+    .toLocaleUpperCase()
 
 const loadQueue = async ({ resetPage = false } = {}) => {
   if (resetPage) currentPage.value = 1
+  const sequence = ++requestSequence
   loading.value = true
   loadError.value = ''
-
   try {
     const result = await getTeacherVerificationQueue({
       page: currentPage.value,
@@ -54,14 +81,19 @@ const loadQueue = async ({ resetPage = false } = {}) => {
       status: status.value,
       search: search.value.trim() || undefined
     })
-    queue.value = result?.items ?? []
-    total.value = result?.pagination?.total ?? 0
+    if (sequence !== requestSequence) return
+    queue.value = Array.isArray(result?.items) ? result.items : []
+    total.value = Number(result?.pagination?.total || 0)
   } catch (error) {
+    if (sequence !== requestSequence) return
     queue.value = []
     total.value = 0
-    loadError.value = errorMessage(error, '教师认证列表加载失败')
+    loadError.value = localizedError(
+      error,
+      'administratorOperations.verification.loadError'
+    )
   } finally {
-    loading.value = false
+    if (sequence === requestSequence) loading.value = false
   }
 }
 
@@ -69,20 +101,19 @@ const selectStatus = (value) => {
   status.value = value
   loadQueue({ resetPage: true })
 }
-
 const openDecision = (teacher, action) => {
   selectedTeacher.value = teacher
   decisionAction.value = action
   decisionNote.value = ''
   decisionVisible.value = true
 }
-
 const submitDecision = async () => {
   if (decisionAction.value === 'revoke' && !decisionNote.value.trim()) {
-    ElMessage.warning('撤销认证时必须填写具体原因')
+    ElMessage.warning(
+      t('administratorOperations.verification.revokeNoteRequired')
+    )
     return
   }
-
   deciding.value = true
   try {
     await decideTeacherVerification(selectedTeacher.value.id, {
@@ -90,58 +121,79 @@ const submitDecision = async () => {
       note: decisionNote.value.trim()
     })
     ElMessage.success(
-      decisionAction.value === 'approve'
-        ? '教师身份认证已通过'
-        : '教师身份认证已撤销'
+      t(
+        decisionAction.value === 'approve'
+          ? 'administratorOperations.verification.approveSuccess'
+          : 'administratorOperations.verification.revokeSuccess'
+      )
     )
     decisionVisible.value = false
     await loadQueue()
   } catch (error) {
-    ElMessage.error(errorMessage(error, '认证决定提交失败'))
+    ElMessage.error(
+      localizedError(error, 'administratorOperations.verification.submitError')
+    )
   } finally {
     deciding.value = false
   }
 }
 
-onMounted(() => loadQueue())
+loadQueue()
 </script>
 
 <template>
   <section class="teacher-verification">
     <div class="verification-summary">
-      <div class="summary-icon">
+      <div class="summary-icon" aria-hidden="true">
         <el-icon><UserFilled /></el-icon>
       </div>
       <div>
-        <strong>教师身份认证</strong>
-        <p>
-          根据教师提交的机构、职称与证书信息作出平台内认证决定；证书真实性仍需审核人员线下核验。
-        </p>
+        <strong>{{ t('administratorOperations.verification.title') }}</strong>
+        <p>{{ t('administratorOperations.verification.description') }}</p>
       </div>
-      <span class="summary-count">{{ total }} 人</span>
+      <span class="summary-count">
+        {{
+          t('administratorOperations.verification.resultCount', {
+            count: total
+          })
+        }}
+      </span>
     </div>
 
     <div class="verification-toolbar">
-      <div class="status-tabs">
+      <div class="status-tabs" role="tablist">
         <button
           v-for="tab in statusTabs"
           :key="tab.value"
           type="button"
+          role="tab"
+          :aria-selected="status === tab.value"
           :class="{ active: status === tab.value }"
           @click="selectStatus(tab.value)"
         >
           {{ tab.label }}
         </button>
       </div>
-      <el-input
-        v-model="search"
-        clearable
+      <form
         class="verification-search"
-        placeholder="搜索教师、邮箱或任职机构"
-        :prefix-icon="Search"
-        @keyup.enter="loadQueue({ resetPage: true })"
-        @clear="loadQueue({ resetPage: true })"
-      />
+        role="search"
+        @submit.prevent="loadQueue({ resetPage: true })"
+      >
+        <el-input
+          v-model="search"
+          clearable
+          maxlength="160"
+          :placeholder="
+            t('administratorOperations.verification.searchPlaceholder')
+          "
+          :aria-label="t('administratorOperations.common.search')"
+          :prefix-icon="Search"
+          @clear="loadQueue({ resetPage: true })"
+        />
+        <el-button native-type="submit" type="primary">
+          {{ t('administratorOperations.common.search') }}
+        </el-button>
+      </form>
     </div>
 
     <el-alert
@@ -154,18 +206,21 @@ onMounted(() => loadQueue())
     >
       <template #default>
         <el-button link type="primary" :icon="Refresh" @click="loadQueue()">
-          重新加载
+          {{ t('administratorOperations.common.retry') }}
         </el-button>
       </template>
     </el-alert>
 
-    <div class="table-shell">
+    <div class="desktop-table">
       <el-table v-loading="loading" :data="queue" row-key="id">
-        <el-table-column label="教师" min-width="220">
+        <el-table-column
+          :label="t('administratorOperations.verification.teacher')"
+          min-width="220"
+        >
           <template #default="{ row }">
             <div class="teacher-cell">
               <el-avatar :size="42" :src="row.avatarUrl">
-                {{ row.displayName.slice(0, 1) }}
+                {{ avatarText(row.displayName) }}
               </el-avatar>
               <span>
                 <strong>{{ row.displayName }}</strong>
@@ -174,13 +229,26 @@ onMounted(() => loadQueue())
             </div>
           </template>
         </el-table-column>
-        <el-table-column label="专业信息" min-width="250">
+        <el-table-column
+          :label="t('administratorOperations.verification.professionalProfile')"
+          min-width="250"
+        >
           <template #default="{ row }">
-            <strong>{{ row.title || '未填写职称' }}</strong>
-            <small class="muted">{{ row.school || '未填写任职机构' }}</small>
-            <div v-if="row.specialties.length" class="tag-row">
+            <strong>
+              {{
+                row.title ||
+                t('administratorOperations.verification.titleMissing')
+              }}
+            </strong>
+            <small class="muted">
+              {{
+                row.school ||
+                t('administratorOperations.verification.institutionMissing')
+              }}
+            </small>
+            <div v-if="specialties(row).length" class="tag-row">
               <el-tag
-                v-for="item in row.specialties.slice(0, 3)"
+                v-for="item in specialties(row).slice(0, 3)"
                 :key="item"
                 size="small"
                 effect="plain"
@@ -190,36 +258,62 @@ onMounted(() => loadQueue())
             </div>
           </template>
         </el-table-column>
-        <el-table-column label="证书材料" min-width="210">
+        <el-table-column
+          :label="t('administratorOperations.verification.certificateClaims')"
+          min-width="210"
+        >
           <template #default="{ row }">
-            <div v-if="row.certificates.length" class="certificate-list">
-              <span v-for="item in row.certificates" :key="item">
+            <div v-if="certificates(row).length" class="certificate-list">
+              <span v-for="item in certificates(row)" :key="item">
                 {{ item }}
               </span>
             </div>
-            <span v-else class="muted">未填写证书信息</span>
+            <span v-else class="muted">
+              {{
+                t('administratorOperations.verification.certificatesMissing')
+              }}
+            </span>
           </template>
         </el-table-column>
         <el-table-column
-          :label="status === 'pending' ? '提交/更新时间' : '认证时间'"
-          min-width="170"
+          :label="
+            t(
+              status === 'pending'
+                ? 'administratorOperations.verification.updatedAt'
+                : 'administratorOperations.verification.verifiedAt'
+            )
+          "
+          min-width="180"
         >
           <template #default="{ row }">
             {{ formatTime(row.verifiedAt || row.updatedAt) }}
           </template>
         </el-table-column>
-        <el-table-column label="状态" width="110">
+        <el-table-column
+          :label="t('administratorOperations.verification.status')"
+          width="120"
+        >
           <template #default="{ row }">
             <el-tag
               :type="
                 row.verificationStatus === 'verified' ? 'success' : 'warning'
               "
             >
-              {{ row.verificationStatus === 'verified' ? '已认证' : '待认证' }}
+              {{
+                t(
+                  row.verificationStatus === 'verified'
+                    ? 'administratorOperations.verification.verified'
+                    : 'administratorOperations.verification.pending'
+                )
+              }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="150" fixed="right">
+        <el-table-column
+          :label="t('administratorOperations.verification.actions')"
+          width="180"
+          fixed="right"
+        >
           <template #default="{ row }">
             <el-button
               v-if="row.verificationStatus === 'pending'"
@@ -228,7 +322,7 @@ onMounted(() => loadQueue())
               :icon="Check"
               @click="openDecision(row, 'approve')"
             >
-              通过认证
+              {{ t('administratorOperations.verification.approve') }}
             </el-button>
             <el-button
               v-else
@@ -236,18 +330,92 @@ onMounted(() => loadQueue())
               plain
               @click="openDecision(row, 'revoke')"
             >
-              撤销认证
+              {{ t('administratorOperations.verification.revoke') }}
             </el-button>
           </template>
         </el-table-column>
         <template #empty>
-          <el-empty
-            :description="
-              status === 'pending' ? '暂无待认证教师' : '暂无已认证教师'
-            "
-          />
+          <el-empty :description="emptyText" />
         </template>
       </el-table>
+    </div>
+
+    <div v-loading="loading" class="mobile-cards">
+      <article v-for="teacher in queue" :key="teacher.id">
+        <header>
+          <div class="teacher-cell">
+            <el-avatar :size="42" :src="teacher.avatarUrl">
+              {{ avatarText(teacher.displayName) }}
+            </el-avatar>
+            <span>
+              <strong>{{ teacher.displayName }}</strong>
+              <small>{{ teacher.email }}</small>
+            </span>
+          </div>
+          <el-tag
+            :type="
+              teacher.verificationStatus === 'verified' ? 'success' : 'warning'
+            "
+          >
+            {{
+              t(
+                teacher.verificationStatus === 'verified'
+                  ? 'administratorOperations.verification.verified'
+                  : 'administratorOperations.verification.pending'
+              )
+            }}
+          </el-tag>
+        </header>
+        <dl>
+          <div>
+            <dt>
+              {{
+                t('administratorOperations.verification.professionalProfile')
+              }}
+            </dt>
+            <dd>
+              {{
+                teacher.title ||
+                t('administratorOperations.verification.titleMissing')
+              }}
+              ·
+              {{
+                teacher.school ||
+                t('administratorOperations.verification.institutionMissing')
+              }}
+            </dd>
+          </div>
+          <div>
+            <dt>
+              {{ t('administratorOperations.verification.certificateClaims') }}
+            </dt>
+            <dd>
+              {{
+                certificates(teacher).join(' · ') ||
+                t('administratorOperations.verification.certificatesMissing')
+              }}
+            </dd>
+          </div>
+        </dl>
+        <el-button
+          v-if="teacher.verificationStatus === 'pending'"
+          type="success"
+          plain
+          :icon="Check"
+          @click="openDecision(teacher, 'approve')"
+        >
+          {{ t('administratorOperations.verification.approve') }}
+        </el-button>
+        <el-button
+          v-else
+          type="danger"
+          plain
+          @click="openDecision(teacher, 'revoke')"
+        >
+          {{ t('administratorOperations.verification.revoke') }}
+        </el-button>
+      </article>
+      <el-empty v-if="!loading && !queue.length" :description="emptyText" />
     </div>
 
     <el-pagination
@@ -269,19 +437,31 @@ onMounted(() => loadQueue())
     <el-dialog
       v-model="decisionVisible"
       :title="
-        decisionAction === 'approve' ? '确认教师身份认证' : '撤销教师身份认证'
+        t(
+          decisionAction === 'approve'
+            ? 'administratorOperations.verification.approveTitle'
+            : 'administratorOperations.verification.revokeTitle'
+        )
       "
-      width="min(520px, 92vw)"
+      width="min(520px, calc(100vw - 24px))"
     >
       <div v-if="selectedTeacher" class="decision-context">
         <strong>{{ selectedTeacher.displayName }}</strong>
         <span>
-          {{ selectedTeacher.school || '未填写机构' }} ·
-          {{ selectedTeacher.title || '未填写职称' }}
+          {{
+            selectedTeacher.school ||
+            t('administratorOperations.verification.institutionMissing')
+          }}
+          ·
+          {{
+            selectedTeacher.title ||
+            t('administratorOperations.verification.titleMissing')
+          }}
         </span>
         <p>
-          证书：{{
-            selectedTeacher.certificates.join('、') || '未填写证书信息'
+          {{
+            certificates(selectedTeacher).join(' · ') ||
+            t('administratorOperations.verification.certificatesMissing')
           }}
         </p>
       </div>
@@ -290,28 +470,39 @@ onMounted(() => loadQueue())
         type="warning"
         :closable="false"
         show-icon
-        title="撤销后，该教师将立即从默认公开发现中隐藏，且不能接受新的预约。"
+        :title="t('administratorOperations.verification.revokeWarning')"
       />
       <el-input
         v-model="decisionNote"
         type="textarea"
         :rows="4"
+        :aria-label="
+          t(
+            decisionAction === 'approve'
+              ? 'administratorOperations.verification.approveTitle'
+              : 'administratorOperations.verification.revokeTitle'
+          )
+        "
         maxlength="2000"
         show-word-limit
         :placeholder="
-          decisionAction === 'approve'
-            ? '可选：记录人工核验依据'
-            : '必填：说明撤销原因，教师将在通知中看到该说明'
+          t(
+            decisionAction === 'approve'
+              ? 'administratorOperations.verification.approvePlaceholder'
+              : 'administratorOperations.verification.revokePlaceholder'
+          )
         "
       />
       <template #footer>
-        <el-button @click="decisionVisible = false">取消</el-button>
+        <el-button @click="decisionVisible = false">
+          {{ t('administratorOperations.common.cancel') }}
+        </el-button>
         <el-button
           :type="decisionAction === 'approve' ? 'success' : 'danger'"
           :loading="deciding"
           @click="submitDecision"
         >
-          确认{{ decisionAction === 'approve' ? '通过' : '撤销' }}
+          {{ t('administratorOperations.common.confirm') }}
         </el-button>
       </template>
     </el-dialog>
@@ -320,9 +511,9 @@ onMounted(() => loadQueue())
 
 <style scoped>
 .teacher-verification {
-  color: #183153;
+  min-width: 0;
+  color: var(--color-ink);
 }
-
 .verification-summary {
   display: grid;
   grid-template-columns: auto 1fr auto;
@@ -330,44 +521,42 @@ onMounted(() => loadQueue())
   gap: 14px;
   margin: 22px 0;
   padding: 18px 20px;
-  border: 1px solid #dcebf2;
-  border-radius: 18px;
-  background: linear-gradient(135deg, #ffffff, #eef8fa);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: linear-gradient(
+    135deg,
+    var(--color-surface),
+    var(--color-success-soft)
+  );
 }
-
 .summary-icon {
   display: grid;
   width: 46px;
   height: 46px;
-  border-radius: 14px;
-  color: white;
-  font-size: 22px;
-  background: linear-gradient(140deg, #237ca9, #56b4b8);
   place-items: center;
+  border-radius: var(--radius-sm);
+  color: var(--color-surface);
+  background: var(--color-jade);
 }
-
 .verification-summary strong,
 .teacher-cell strong,
 .teacher-cell small,
 .muted {
   display: block;
 }
-
 .verification-summary p {
   margin: 5px 0 0;
-  color: #688093;
-  font-size: 13px;
+  color: var(--color-muted);
+  font-size: 0.82rem;
   line-height: 1.55;
 }
-
 .summary-count {
   padding: 7px 12px;
-  border-radius: 999px;
-  color: #1e779e;
+  border-radius: var(--radius-pill);
+  color: var(--color-jade);
   font-weight: 700;
-  background: #e0f3f5;
+  background: var(--color-success-soft);
 }
-
 .verification-toolbar {
   display: flex;
   align-items: center;
@@ -375,118 +564,169 @@ onMounted(() => loadQueue())
   gap: 18px;
   margin-bottom: 18px;
 }
-
 .status-tabs {
   display: flex;
-  gap: 8px;
-  padding: 5px;
-  border-radius: 13px;
-  background: #e8f2f9;
+  gap: 6px;
+  padding: 4px;
+  border-radius: var(--radius-md);
+  background: #ebe7dc;
 }
-
 .status-tabs button {
+  min-height: 44px;
   padding: 9px 18px;
   border: 0;
-  border-radius: 9px;
-  color: #587187;
+  border-radius: var(--radius-sm);
+  color: var(--color-muted);
   background: transparent;
-  cursor: pointer;
 }
-
 .status-tabs button.active {
-  color: #176b9c;
+  color: var(--color-jade);
   font-weight: 700;
-  background: white;
-  box-shadow: 0 4px 13px rgba(32, 91, 126, 0.12);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
 }
-
 .verification-search {
-  width: min(380px, 100%);
+  display: grid;
+  width: min(480px, 100%);
+  grid-template-columns: 1fr auto;
+  gap: 8px;
 }
-
+.verification-search :deep(.el-input__wrapper),
+.verification-search :deep(.el-button) {
+  min-height: 44px;
+}
 .error-alert {
   margin-bottom: 16px;
 }
-
-.table-shell {
-  overflow: hidden;
+.desktop-table {
+  max-width: 100%;
+  overflow-x: auto;
   padding: 8px 16px 16px;
-  border: 1px solid #e4edf3;
-  border-radius: 20px;
-  background: white;
-  box-shadow: 0 14px 35px rgba(40, 82, 111, 0.07);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
 }
-
 .teacher-cell {
   display: flex;
+  min-width: 0;
   align-items: center;
   gap: 12px;
 }
-
+.teacher-cell span {
+  min-width: 0;
+}
 .teacher-cell small,
 .muted {
   margin-top: 4px;
-  color: #8193a3;
-  font-size: 12px;
+  overflow: hidden;
+  color: var(--color-muted);
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
 }
-
 .tag-row {
   display: flex;
   flex-wrap: wrap;
   gap: 5px;
   margin-top: 7px;
 }
-
 .certificate-list {
   display: grid;
   gap: 5px;
-  color: #526f83;
-  font-size: 13px;
+  color: var(--color-muted);
+  font-size: 0.8rem;
 }
-
 .pagination {
   justify-content: center;
   margin-top: 24px;
 }
-
 .decision-context {
   display: grid;
   gap: 5px;
   margin-bottom: 16px;
   padding: 14px 16px;
-  border-radius: 12px;
-  color: #587187;
-  background: #edf6fa;
+  border-radius: var(--radius-sm);
+  color: var(--color-muted);
+  background: var(--color-success-soft);
 }
-
 .decision-context strong {
-  color: #23445f;
-  font-size: 16px;
+  color: var(--color-ink);
+  font-size: 1rem;
 }
-
 .decision-context p {
   margin: 4px 0 0;
 }
-
 .decision-context + .el-alert {
   margin-bottom: 14px;
 }
-
+.mobile-cards {
+  display: none;
+}
 @media (max-width: 760px) {
-  .verification-summary,
-  .verification-toolbar {
-    align-items: stretch;
+  .verification-summary {
     grid-template-columns: auto 1fr;
-    flex-direction: column;
   }
-
   .summary-count {
     grid-column: 1 / -1;
     justify-self: start;
   }
-
+  .verification-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
   .verification-search {
     width: 100%;
+  }
+  .desktop-table {
+    display: none;
+  }
+  .mobile-cards {
+    display: grid;
+    gap: 12px;
+  }
+  .mobile-cards article {
+    min-width: 0;
+    padding: 18px;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-sm);
+  }
+  .mobile-cards header {
+    display: flex;
+    min-width: 0;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .mobile-cards dl {
+    display: grid;
+    gap: 10px;
+    margin: 16px 0;
+  }
+  .mobile-cards dt {
+    color: var(--color-muted);
+    font-size: 0.72rem;
+  }
+  .mobile-cards dd {
+    margin: 3px 0 0;
+    overflow-wrap: anywhere;
+  }
+  .mobile-cards :deep(.el-button) {
+    width: 100%;
+    min-height: 44px;
+    margin: 0;
+  }
+}
+@media (max-width: 420px) {
+  .verification-summary {
+    grid-template-columns: 1fr;
+  }
+  .summary-icon {
+    display: none;
+  }
+  .mobile-cards header {
+    flex-direction: column;
   }
 }
 </style>

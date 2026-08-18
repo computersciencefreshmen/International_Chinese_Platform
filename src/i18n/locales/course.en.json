@@ -1,0 +1,88 @@
+{
+  "courseCover": {
+    "uploader": {
+      "label": "Course cover",
+      "sealMark": "C",
+      "placeholderMark": "CH",
+      "placeholderCaption": "CHINESE · IN CONTEXT",
+      "hint": "JPEG, PNG or WebP, up to 8 MiB. The image is stored securely after validation.",
+      "drop": "Drop an image here",
+      "or": "or",
+      "choose": "Choose image",
+      "replace": "Replace image",
+      "remove": "Remove image",
+      "restore": "Keep current cover",
+      "retry": "Retry upload",
+      "uploading": "Uploading {progress}%",
+      "uploaded": "Upload complete. Save the course to attach this cover.",
+      "current": "Current course cover",
+      "preview": "Selected course cover preview",
+      "errors": {
+        "type": "Choose a JPEG, PNG or WebP image.",
+        "size": "The image must be 8 MiB or smaller.",
+        "upload": "The image could not be uploaded. Check your connection and try again."
+      }
+    }
+  },
+  "courseCreate": {
+    "back": "Back to course list",
+    "eyebrow": "NEW COURSE",
+    "title": "Begin with one clear learning outcome.",
+    "lead": "Save a real draft, then send it to the review queue when it is ready.",
+    "draft": "DRAFT 01",
+    "coverTitle": "A cover is optional",
+    "coverBody": "Upload a real image now, or create the course without one. The file is attached only when the draft is saved.",
+    "sectionTitle": "Course information",
+    "requiredHint": "Fields marked * are required",
+    "fields": {
+      "title": "Course name",
+      "summary": "One-line introduction",
+      "category": "Course category",
+      "level": "Learner level",
+      "duration": "Lesson length (minutes)",
+      "price": "Reference price (CNY)",
+      "capacity": "Suggested group size",
+      "description": "Course details"
+    },
+    "placeholders": {
+      "title": "e.g. City Chinese · Asking for directions",
+      "summary": "Tell learners what they will be able to do",
+      "description": "Include learning outcomes, topics, class activities, intended learners and materials."
+    },
+    "categories": {
+      "general": "General Chinese",
+      "daily": "Everyday conversation",
+      "culture": "Culture and conversation",
+      "grammar": "Grammar workshop",
+      "hsk": "HSK preparation"
+    },
+    "levels": {
+      "beginner": "Beginner",
+      "elementary": "Elementary",
+      "intermediate": "Intermediate",
+      "advanced": "Advanced",
+      "all": "All levels"
+    },
+    "processTitle": "Publishing path",
+    "process": "Draft → Review → Published",
+    "saveHelp": "Save a draft to keep editing. After submission, editing is paused until review is complete.",
+    "saveDraft": "Save draft",
+    "saveSubmit": "Save and submit for review",
+    "messages": {
+      "invalid": "Complete the required course information first.",
+      "coverUploading": "Wait for the cover upload to finish before saving.",
+      "coverFailed": "Retry or remove the failed cover before saving.",
+      "saved": "Course draft saved.",
+      "submitted": "Course submitted for review.",
+      "submitPartial": "The draft was saved, but review submission failed. You can retry from its details page.",
+      "saveFailed": "The course could not be saved. Try again.",
+      "submitFailed": "The course could not be submitted. Try again."
+    }
+  },
+  "courseDetail": {
+    "cover": {
+      "alt": "Cover for {title}",
+      "cleanupWarning": "The course was saved, but the old unused cover could not be cleaned up now."
+    }
+  }
+}

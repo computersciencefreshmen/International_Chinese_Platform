@@ -28,15 +28,16 @@
     "backup:restore": "node --env-file-if-exists=.env --env-file-if-exists=.env.local server/ops/restore.js",
     "test": "pnpm test:api",
     "test:api": "node --test \"server/test/*.test.js\"",
+    "test:config": "node --test test/vercel-config.test.js",
     "test:unit": "vitest run",
     "test:unit:watch": "vitest",
     "test:e2e": "playwright test",
     "test:e2e:install": "playwright install chromium",
     "lint": "eslint . --fix",
     "lint:check": "eslint .",
-    "format": "prettier --write src/ server/ docs/ e2e/ test/ README.md README.en.md .github/ index.html package.json eslint.config.js vite.config.js vitest.config.js playwright.config.js vercel.json",
-    "format:check": "prettier --check src/ server/ docs/ e2e/ test/ README.md README.en.md .github/ index.html package.json eslint.config.js vite.config.js vitest.config.js playwright.config.js vercel.json",
-    "check": "pnpm lint:check && pnpm format:check && pnpm test:unit && pnpm test:api && pnpm build"
+    "format": "prettier --write src/ server/ api/ docs/ e2e/ test/ README.md README.en.md .github/ index.html package.json eslint.config.js vite.config.js vitest.config.js playwright.config.js vercel.mjs",
+    "format:check": "prettier --check src/ server/ api/ docs/ e2e/ test/ README.md README.en.md .github/ index.html package.json eslint.config.js vite.config.js vitest.config.js playwright.config.js vercel.mjs",
+    "check": "pnpm lint:check && pnpm format:check && pnpm test:config && pnpm test:unit && pnpm test:api && pnpm build"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1090.0",

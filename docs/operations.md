@@ -46,6 +46,17 @@ S3_FORCE_PATH_STYLE=false
 
 `MAIL_RELAY_URL` 必须是无用户名、密码、查询参数和片段的 HTTPS URL。公开域名下 `TRUST_PROXY` 必须是明确跳数；不要配置成 `true`。
 
+### Vercel environment isolation
+
+`vercel.mjs` 在构建时按部署环境生成路由。Production 必须显式指向生产 Railway；只有建立了独立的 Railway、PostgreSQL 和 R2 staging 后，Preview 才能配置 staging Origin。
+
+```dotenv
+PRODUCTION_BACKEND_API_ORIGIN=https://<production-railway-domain>
+PREVIEW_BACKEND_API_ORIGIN=https://<staging-railway-domain>
+```
+
+缺少 Production Origin 时构建直接失败；Preview 未配置独立 Origin 时，`/api/v1/*` 由本地函数返回 `503 PREVIEW_API_DISABLED`，绝不回退到生产后端。SMTP 与 `MAIL_RELAY_SECRET` 只存在于 Production；即使 Preview 被误配了 Secret，邮件中继也会返回 503。
+
 ### Vercel 邮件中继
 
 Railway Hobby 不提供 SMTP 出站能力，因此生产邮件由 Railway 通过 HTTPS 调用 Vercel Function。以下变量只配置在 Vercel 的目标环境：
@@ -96,10 +107,20 @@ Bucket 必须保持私有。Token 只授予目标 Bucket 的对象读写权限�
    }
    ```
 
+   实际路由由 `vercel.mjs` 根据 `VERCEL_ENV` 和精确 Origin 生成，不再维护静态 `vercel.json`。
+
 5. 将 SPA fallback 放在 rewrite 列表最后。不要转发整个 `/api/*`，否则 `/api/mail-relay` 会被误送到 Railway。
 6. 在 Railway 配置生产中继 URL 和共享 Secret；触发真实邮箱验证码，确认 API 不返回开发验证码。
 7. 刷新任意 SPA 路由，确认返回页面；请求不存在的 `/api/v1/*`，确认返回 JSON 404 而不是 `index.html`。
 8. 完成教师申请、管理员审核、课程、预约、课堂、作业全链路冒烟。
+
+生产发布必须严格按以下顺序执行：
+
+1. 在 Vercel Production 配置 `PRODUCTION_BACKEND_API_ORIGIN`；Preview 只允许配置独立 staging Origin。
+2. 先发布 Railway，让 pre-deploy migration 完成，并确认新代码、数据库约束、R2 与邮件中继配置同时生效。
+3. 只有 Railway `/api/v1/ready` 返回 200，且 `checks.database`、`checks.storage` 都为 `up` 后，才能发布 Vercel Production。
+4. 验证 Production API 返回 JSON、Preview API 返回 503、SPA 深链接刷新正常，并验证课堂 WebSocket 票据。
+5. 保留上一版 Vercel Deployment 与 Railway Image 作为即时回滚点。003/004 均为扩展型迁移，回滚应用版本时保留新增字段和约束。
 
 生产环境会拒绝 `SEED_ON_START=true`。演示数据只能在本地或测试环境显式执行 `pnpm db:seed`。
 

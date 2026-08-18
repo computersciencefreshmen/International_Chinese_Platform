@@ -33,7 +33,8 @@ const listAppointmentsSchema = z.object({
   studentId: identifierSchema.optional(),
   courseId: identifierSchema.optional(),
   from: dateTimeSchema.optional(),
-  to: dateTimeSchema.optional()
+  to: dateTimeSchema.optional(),
+  search: z.string().trim().max(160).optional()
 })
 
 const respondSchema = z.object({
@@ -76,6 +77,10 @@ function unwrapBody(body) {
   }
 
   return body ?? {}
+}
+
+function escapeLike(value) {
+  return value.replace(/[\\%_]/g, '\\$&')
 }
 
 function userSummary(row, prefix) {
@@ -124,6 +129,14 @@ function appointmentData(row) {
   }
 }
 
+const appointmentFrom = `
+  FROM appointments AS a
+  INNER JOIN users AS student ON student.id = a.student_id
+  INNER JOIN users AS teacher ON teacher.id = a.teacher_id
+  LEFT JOIN courses AS c ON c.id = a.course_id
+  LEFT JOIN classrooms AS classroom ON classroom.appointment_id = a.id
+`
+
 const appointmentSelect = `
   SELECT
     a.id,
@@ -148,16 +161,36 @@ const appointmentSelect = `
     classroom.id AS classroom_id,
     classroom.room_code,
     classroom.status AS classroom_status
-  FROM appointments AS a
-  INNER JOIN users AS student ON student.id = a.student_id
-  INNER JOIN users AS teacher ON teacher.id = a.teacher_id
-  LEFT JOIN courses AS c ON c.id = a.course_id
-  LEFT JOIN classrooms AS classroom ON classroom.appointment_id = a.id
+  ${appointmentFrom}
 `
 
 async function findAppointment(db, appointmentId) {
   return await db
     .prepare(`${appointmentSelect} WHERE a.id = ? LIMIT 1`)
+    .get(appointmentId)
+}
+
+async function findAcceptedScheduleConflict(db, appointmentId) {
+  return await db
+    .prepare(
+      `SELECT
+        conflict.id,
+        conflict.teacher_id = target.teacher_id AS teacher_conflict,
+        conflict.student_id = target.student_id AS student_conflict
+       FROM appointments AS target
+       INNER JOIN appointments AS conflict
+         ON conflict.id <> target.id
+        AND conflict.status = 'accepted'
+        AND (
+          conflict.teacher_id = target.teacher_id
+          OR conflict.student_id = target.student_id
+        )
+        AND conflict.scheduled_start < target.scheduled_end
+        AND conflict.scheduled_end > target.scheduled_start
+       WHERE target.id = ?
+       ORDER BY conflict.scheduled_start ASC, conflict.id ASC
+       LIMIT 1`
+    )
     .get(appointmentId)
 }
 
@@ -214,10 +247,24 @@ function roomCode() {
 
 function conflictError(error) {
   return (
+    error?.code === '23P01' ||
+    error?.code === '23505' ||
     error?.code === 'SQLITE_CONSTRAINT_UNIQUE' ||
     error?.code === 'SQLITE_CONSTRAINT_PRIMARYKEY' ||
     /UNIQUE constraint failed/i.test(error?.message ?? '')
   )
+}
+
+function conflictingParticipant(error, conflict) {
+  if (error?.constraint === 'appointments_accepted_teacher_time_excl') {
+    return 'teacher'
+  }
+  if (error?.constraint === 'appointments_accepted_student_time_excl') {
+    return 'student'
+  }
+  if (conflict?.teacher_conflict) return 'teacher'
+  if (conflict?.student_conflict) return 'student'
+  return null
 }
 
 function classroomJoinWindow(classroom, now = Date.now()) {
@@ -423,6 +470,18 @@ export async function appointmentRoutes(app) {
         conditions.push('a.course_id = ?')
         parameters.push(filters.courseId)
       }
+      if (filters.search) {
+        const pattern = `%${escapeLike(filters.search)}%`
+        conditions.push(`(
+          a.topic ILIKE ? ESCAPE '\\'
+          OR student.display_name ILIKE ? ESCAPE '\\'
+          OR teacher.display_name ILIKE ? ESCAPE '\\'
+          OR COALESCE(c.title, '') ILIKE ? ESCAPE '\\'
+          OR COALESCE(classroom.room_code, '') ILIKE ? ESCAPE '\\'
+          OR a.id::text ILIKE ? ESCAPE '\\'
+        )`)
+        parameters.push(pattern, pattern, pattern, pattern, pattern, pattern)
+      }
 
       const from = filters.from ? new Date(filters.from).toISOString() : null
       const to = filters.to ? new Date(filters.to).toISOString() : null
@@ -441,7 +500,7 @@ export async function appointmentRoutes(app) {
       const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : ''
       const total = (
         await db
-          .prepare(`SELECT COUNT(*) AS count FROM appointments AS a ${where}`)
+          .prepare(`SELECT COUNT(*) AS count ${appointmentFrom} ${where}`)
           .get(...parameters)
       ).count
       const offset = (filters.page - 1) * filters.pageSize
@@ -603,7 +662,34 @@ export async function appointmentRoutes(app) {
         return { appointmentId: appointment.id }
       })
 
-      const outcome = await respond()
+      let outcome
+      try {
+        outcome = await respond()
+      } catch (error) {
+        if (!conflictError(error)) throw error
+
+        const conflict = await findAcceptedScheduleConflict(
+          db,
+          request.params.id
+        )
+        if (conflict) {
+          return responseError(reply, 409, '该时间段与已接受的课堂冲突', {
+            conflictingAppointmentId: conflict.id,
+            conflictingParticipant: conflictingParticipant(error, conflict),
+            retryable: true
+          })
+        }
+        return responseError(
+          reply,
+          409,
+          '预约状态已被其他请求更新，请刷新后重试',
+          {
+            conflictingAppointmentId: null,
+            conflictingParticipant: null,
+            retryable: true
+          }
+        )
+      }
       if (outcome.error === 'NOT_FOUND') {
         return responseError(reply, 404, '预约不存在')
       }

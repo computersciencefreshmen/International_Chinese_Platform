@@ -1,6 +1,8 @@
-<script setup>
+﻿<script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
+import { useI18n } from 'vue-i18n'
+
 import defaultAvatar from '@/assets/student/avatar-default.svg'
 import {
   deleteFile,
@@ -11,6 +13,7 @@ import {
 import { useUserStore } from '@/stores'
 
 const userStore = useUserStore()
+const { locale, t } = useI18n()
 const loading = ref(true)
 const saving = ref(false)
 const errorMessage = ref('')
@@ -46,12 +49,13 @@ const avatar = computed(
 )
 
 function joinTags(values) {
-  return Array.isArray(values) ? values.join('、') : ''
+  const separator = locale.value === 'zh' ? '?' : ', '
+  return Array.isArray(values) ? values.join(separator) : ''
 }
 
 function splitTags(value) {
   return String(value || '')
-    .split(/[，,、\n]/)
+    .split(/[?,?\n]/)
     .map((item) => item.trim())
     .filter(Boolean)
     .filter((item, index, values) => values.indexOf(item) === index)
@@ -68,17 +72,17 @@ function applyProfile(profile) {
   form.bio = profile.bio || ''
 
   const teacher = profile.teacherProfile
-  if (teacher) {
-    teacherVerifiedAt.value = teacher.verifiedAt ?? null
-    form.teacherProfile.school = teacher.school || ''
-    form.teacherProfile.title = teacher.title || ''
-    form.teacherProfile.experienceYears = teacher.experienceYears || 0
-    form.teacherProfile.hourlyRateYuan = (teacher.hourlyRateCents || 0) / 100
-    form.teacherProfile.specialties = joinTags(teacher.specialties)
-    form.teacherProfile.certificates = joinTags(teacher.certificates)
-    form.teacherProfile.teachingStyle = joinTags(teacher.teachingStyle)
-    form.teacherProfile.languages = joinTags(teacher.languages)
-  }
+  if (!teacher) return
+
+  teacherVerifiedAt.value = teacher.verifiedAt ?? null
+  form.teacherProfile.school = teacher.school || ''
+  form.teacherProfile.title = teacher.title || ''
+  form.teacherProfile.experienceYears = teacher.experienceYears || 0
+  form.teacherProfile.hourlyRateYuan = (teacher.hourlyRateCents || 0) / 100
+  form.teacherProfile.specialties = joinTags(teacher.specialties)
+  form.teacherProfile.certificates = joinTags(teacher.certificates)
+  form.teacherProfile.teachingStyle = joinTags(teacher.teachingStyle)
+  form.teacherProfile.languages = joinTags(teacher.languages)
 }
 
 async function loadProfile() {
@@ -88,8 +92,8 @@ async function loadProfile() {
     const profile = await getProfile()
     applyProfile(profile)
     userStore.setSession(profile)
-  } catch (error) {
-    errorMessage.value = error?.response?.data?.msg || '个人资料加载失败'
+  } catch {
+    errorMessage.value = t('accountOperations.profile.loadFailed')
   } finally {
     loading.value = false
   }
@@ -103,14 +107,16 @@ function selectAvatar(event) {
   const file = event.target.files?.[0]
   event.target.value = ''
   if (!file) return
+
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-    ElMessage.warning('头像仅支持 JPG、PNG 或 WebP')
+    ElMessage.warning(t('accountOperations.profile.avatarTypeError'))
     return
   }
   if (file.size > 5 * 1024 * 1024) {
-    ElMessage.warning('头像不能超过 5MB')
+    ElMessage.warning(t('accountOperations.profile.avatarSizeError'))
     return
   }
+
   if (previewUrl.value) URL.revokeObjectURL(previewUrl.value)
   pendingAvatar.value = file
   previewUrl.value = URL.createObjectURL(file)
@@ -133,7 +139,7 @@ function teacherPayload() {
 
 async function saveProfile() {
   if (!form.displayName.trim()) {
-    ElMessage.warning('请填写昵称')
+    ElMessage.warning(t('accountOperations.profile.displayNameRequired'))
     return
   }
 
@@ -144,8 +150,9 @@ async function saveProfile() {
     if (pendingAvatar.value) {
       uploadedFile = await uploadFile(pendingAvatar.value, 'avatar')
     }
+
     const payload = {
-      displayName: form.displayName,
+      displayName: form.displayName.trim(),
       avatarUrl: uploadedFile?.url || form.avatarUrl || null,
       country: form.country || null,
       region: form.region || null,
@@ -161,10 +168,10 @@ async function saveProfile() {
     pendingAvatar.value = null
     if (previewUrl.value) URL.revokeObjectURL(previewUrl.value)
     previewUrl.value = ''
-    ElMessage.success('个人资料已保存')
-  } catch (error) {
+    ElMessage.success(t('accountOperations.profile.saved'))
+  } catch {
     if (uploadedFile?.id) await deleteFile(uploadedFile.id).catch(() => {})
-    errorMessage.value = error?.response?.data?.msg || '保存失败，请稍后重试'
+    errorMessage.value = t('accountOperations.profile.saveFailed')
   } finally {
     saving.value = false
   }
@@ -180,11 +187,17 @@ onBeforeUnmount(() => {
   <section class="account-sheet" aria-labelledby="profile-title">
     <header class="sheet-header">
       <div>
-        <p class="eyebrow">IDENTITY · 个人身份</p>
-        <h1 id="profile-title">完善你的学习名片</h1>
-        <p>这里的信息会用于课程、预约与课堂协作。</p>
+        <p class="eyebrow">{{ t('accountOperations.profile.eyebrow') }}</p>
+        <h1 id="profile-title">{{ t('accountOperations.profile.title') }}</h1>
+        <p>{{ t('accountOperations.profile.lead') }}</p>
       </div>
-      <span class="role-seal">{{ isTeacher ? '师' : '学' }}</span>
+      <span class="role-seal" aria-hidden="true">
+        {{
+          isTeacher
+            ? t('accountOperations.profile.teacherSeal')
+            : t('accountOperations.profile.studentSeal')
+        }}
+      </span>
     </header>
 
     <el-skeleton v-if="loading" :rows="8" animated />
@@ -196,16 +209,26 @@ onBeforeUnmount(() => {
       :closable="false"
     >
       <template #default>
-        <el-button link type="primary" @click="loadProfile">重新加载</el-button>
+        <el-button link type="primary" @click="loadProfile">
+          {{ t('accountOperations.profile.retry') }}
+        </el-button>
       </template>
     </el-alert>
 
     <el-form v-else label-position="top" @submit.prevent="saveProfile">
       <div class="profile-grid">
         <aside class="portrait-column">
-          <button class="portrait-button" type="button" @click="chooseAvatar">
-            <img :src="avatar" alt="个人头像" />
-            <span>更换头像</span>
+          <button
+            class="portrait-button"
+            type="button"
+            data-testid="profile-avatar-picker"
+            @click="chooseAvatar"
+          >
+            <img
+              :src="avatar"
+              :alt="t('accountOperations.profile.avatarAlt')"
+            />
+            <span>{{ t('accountOperations.profile.changeAvatar') }}</span>
           </button>
           <input
             ref="fileInput"
@@ -215,21 +238,32 @@ onBeforeUnmount(() => {
             @change="selectAvatar"
           />
           <p>{{ form.email }}</p>
-          <small>JPG / PNG / WebP，最大 5MB</small>
+          <small>{{ t('accountOperations.profile.avatarHint') }}</small>
         </aside>
 
         <div class="fields-column">
           <div class="two-column">
-            <el-form-item label="昵称">
-              <el-input v-model="form.displayName" maxlength="80" />
+            <el-form-item
+              :label="t('accountOperations.profile.fields.displayName')"
+            >
+              <el-input
+                v-model="form.displayName"
+                maxlength="80"
+                autocomplete="name"
+              />
             </el-form-item>
-            <el-form-item label="中文水平">
+            <el-form-item
+              :label="t('accountOperations.profile.fields.chineseLevel')"
+            >
               <el-select
                 v-model="form.chineseLevel"
                 clearable
-                placeholder="请选择"
+                :placeholder="t('accountOperations.profile.selectLevel')"
               >
-                <el-option label="入门" value="beginner" />
+                <el-option
+                  :label="t('accountOperations.profile.beginner')"
+                  value="beginner"
+                />
                 <el-option
                   v-for="level in 6"
                   :key="level"
@@ -238,17 +272,28 @@ onBeforeUnmount(() => {
                 />
               </el-select>
             </el-form-item>
-            <el-form-item label="国家 / 地区">
-              <el-input v-model="form.country" maxlength="80" />
+            <el-form-item
+              :label="t('accountOperations.profile.fields.country')"
+            >
+              <el-input
+                v-model="form.country"
+                maxlength="80"
+                autocomplete="country-name"
+              />
             </el-form-item>
-            <el-form-item label="所在城市">
-              <el-input v-model="form.region" maxlength="120" />
+            <el-form-item :label="t('accountOperations.profile.fields.region')">
+              <el-input
+                v-model="form.region"
+                maxlength="120"
+                autocomplete="address-level2"
+              />
             </el-form-item>
-            <el-form-item label="年龄">
+            <el-form-item :label="t('accountOperations.profile.fields.age')">
               <el-input-number v-model="form.age" :min="6" :max="120" />
             </el-form-item>
           </div>
-          <el-form-item label="个人简介">
+
+          <el-form-item :label="t('accountOperations.profile.fields.bio')">
             <el-input
               v-model="form.bio"
               type="textarea"
@@ -260,8 +305,12 @@ onBeforeUnmount(() => {
 
           <div v-if="isTeacher" class="teacher-fields">
             <div class="section-marker">
-              <span>TEACHING PROFILE</span>
-              <strong>专业教学资料</strong>
+              <span>{{
+                t('accountOperations.profile.teacherSectionEyebrow')
+              }}</span>
+              <strong>{{
+                t('accountOperations.profile.teacherSectionTitle')
+              }}</strong>
             </div>
             <el-alert
               class="verification-hint"
@@ -270,28 +319,34 @@ onBeforeUnmount(() => {
               :closable="false"
               :title="
                 teacherVerifiedAt
-                  ? '当前身份已认证；保存任何个人或专业资料后，需要管理员重新审核。'
-                  : '当前身份待认证；完善资料后请等待管理员人工核验。'
+                  ? t('accountOperations.profile.verifiedWarning')
+                  : t('accountOperations.profile.pendingReview')
               "
             />
             <div class="two-column">
-              <el-form-item label="院校 / 机构">
+              <el-form-item
+                :label="t('accountOperations.profile.fields.school')"
+              >
                 <el-input
                   v-model="form.teacherProfile.school"
                   maxlength="160"
                 />
               </el-form-item>
-              <el-form-item label="职称">
+              <el-form-item
+                :label="t('accountOperations.profile.fields.title')"
+              >
                 <el-input v-model="form.teacherProfile.title" maxlength="120" />
               </el-form-item>
-              <el-form-item label="教学年限">
+              <el-form-item
+                :label="t('accountOperations.profile.fields.experience')"
+              >
                 <el-input-number
                   v-model="form.teacherProfile.experienceYears"
                   :min="0"
                   :max="80"
                 />
               </el-form-item>
-              <el-form-item label="课时价格（元）">
+              <el-form-item :label="t('accountOperations.profile.fields.rate')">
                 <el-input-number
                   v-model="form.teacherProfile.hourlyRateYuan"
                   :min="0"
@@ -300,18 +355,38 @@ onBeforeUnmount(() => {
                 />
               </el-form-item>
             </div>
-            <el-form-item label="教学专长（用顿号或逗号分隔）">
-              <el-input v-model="form.teacherProfile.specialties" />
+            <el-form-item
+              :label="t('accountOperations.profile.fields.specialties')"
+            >
+              <el-input
+                v-model="form.teacherProfile.specialties"
+                :placeholder="t('accountOperations.profile.tagHint')"
+              />
             </el-form-item>
-            <el-form-item label="证书">
-              <el-input v-model="form.teacherProfile.certificates" />
+            <el-form-item
+              :label="t('accountOperations.profile.fields.certificates')"
+            >
+              <el-input
+                v-model="form.teacherProfile.certificates"
+                :placeholder="t('accountOperations.profile.tagHint')"
+              />
             </el-form-item>
             <div class="two-column">
-              <el-form-item label="教学风格">
-                <el-input v-model="form.teacherProfile.teachingStyle" />
+              <el-form-item
+                :label="t('accountOperations.profile.fields.teachingStyle')"
+              >
+                <el-input
+                  v-model="form.teacherProfile.teachingStyle"
+                  :placeholder="t('accountOperations.profile.tagHint')"
+                />
               </el-form-item>
-              <el-form-item label="授课语言">
-                <el-input v-model="form.teacherProfile.languages" />
+              <el-form-item
+                :label="t('accountOperations.profile.fields.languages')"
+              >
+                <el-input
+                  v-model="form.teacherProfile.languages"
+                  :placeholder="t('accountOperations.profile.tagHint')"
+                />
               </el-form-item>
             </div>
           </div>
@@ -327,9 +402,14 @@ onBeforeUnmount(() => {
         :closable="false"
       />
       <footer class="sheet-actions">
-        <span>所有修改都保存到后端数据库</span>
-        <el-button type="primary" native-type="submit" :loading="saving">
-          保存资料
+        <span>{{ t('accountOperations.profile.saveNote') }}</span>
+        <el-button
+          type="primary"
+          native-type="submit"
+          :loading="saving"
+          data-testid="profile-save"
+        >
+          {{ t('accountOperations.profile.save') }}
         </el-button>
       </footer>
     </el-form>
@@ -338,17 +418,17 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .account-sheet {
-  --ink: #172c35;
-  --paper: #fffdf7;
-  --cinnabar: #bf3d2f;
+  --ink: var(--color-ink, #102a2f);
+  --muted: var(--color-text-muted, #62757a);
+  --paper: var(--color-surface, #fffdf7);
+  --cinnabar: var(--color-cinnabar, #b64738);
   min-height: 100%;
   padding: clamp(24px, 4vw, 52px);
   color: var(--ink);
   background:
-    linear-gradient(90deg, rgba(23, 44, 53, 0.035) 1px, transparent 1px) 0 0 /
+    linear-gradient(90deg, rgba(16, 42, 47, 0.035) 1px, transparent 1px) 0 0 /
       32px 32px,
     var(--paper);
-  font-family: 'Noto Serif SC', 'Source Han Serif SC', serif;
 }
 
 .sheet-header,
@@ -364,23 +444,22 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   gap: 24px;
   margin-bottom: 34px;
-  border-bottom: 1px solid rgba(23, 44, 53, 0.16);
+  border-bottom: 1px solid var(--color-line, rgba(16, 42, 47, 0.16));
   padding-bottom: 24px;
 }
 
 .sheet-header h1 {
   margin: 4px 0 8px;
+  font-family: var(--font-display);
   font-size: clamp(28px, 4vw, 44px);
-  letter-spacing: -0.04em;
-}
-
-.verification-hint {
-  margin-bottom: 20px;
+  letter-spacing: -0.035em;
 }
 
 .sheet-header p {
+  max-width: 700px;
   margin: 0;
-  color: #607078;
+  color: var(--muted);
+  line-height: 1.7;
 }
 
 .eyebrow {
@@ -389,15 +468,19 @@ onBeforeUnmount(() => {
     700 11px/1.4 ui-monospace,
     monospace;
   letter-spacing: 0.18em;
+  text-transform: uppercase;
 }
 
 .role-seal {
   display: grid;
   width: 58px;
   height: 58px;
+  flex: 0 0 auto;
   place-items: center;
   border: 2px solid var(--cinnabar);
+  border-radius: var(--radius-control, 10px);
   color: var(--cinnabar);
+  font-family: var(--font-display);
   font-size: 28px;
   transform: rotate(3deg);
 }
@@ -416,11 +499,12 @@ onBeforeUnmount(() => {
 .portrait-button {
   position: relative;
   width: 100%;
+  min-height: 44px;
   padding: 0;
   overflow: hidden;
   border: 0;
-  border-radius: 2px;
-  background: #e8ece9;
+  border-radius: var(--radius-card, 16px);
+  background: #e6e8e1;
   cursor: pointer;
   aspect-ratio: 4 / 5;
 }
@@ -429,17 +513,17 @@ onBeforeUnmount(() => {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform 0.35s ease;
+  transition: transform 0.25s ease;
 }
 
 .portrait-button span {
   position: absolute;
   inset: auto 0 0;
   padding: 12px;
-  color: white;
-  background: rgba(23, 44, 53, 0.86);
+  color: #fffdf7;
+  background: rgba(16, 42, 47, 0.9);
   transform: translateY(100%);
-  transition: transform 0.25s ease;
+  transition: transform 0.2s ease;
 }
 
 .portrait-button:hover img,
@@ -452,6 +536,11 @@ onBeforeUnmount(() => {
   transform: translateY(0);
 }
 
+.portrait-button:focus-visible {
+  outline: 3px solid var(--color-focus, #1769d2);
+  outline-offset: 3px;
+}
+
 .portrait-column p {
   margin: 14px 0 4px;
   overflow-wrap: anywhere;
@@ -460,7 +549,7 @@ onBeforeUnmount(() => {
 }
 
 .portrait-column small {
-  color: #7d898e;
+  color: var(--muted);
 }
 
 .fields-column {
@@ -474,14 +563,23 @@ onBeforeUnmount(() => {
 }
 
 .two-column > * {
-  min-width: 220px;
+  min-width: min(220px, 100%);
   flex: 1 1 calc(50% - 11px);
+}
+
+:deep(.el-select),
+:deep(.el-input-number) {
+  width: 100%;
 }
 
 .teacher-fields {
   margin-top: 30px;
-  border-top: 1px solid rgba(23, 44, 53, 0.14);
+  border-top: 1px solid var(--color-line, rgba(16, 42, 47, 0.14));
   padding-top: 26px;
+}
+
+.verification-hint {
+  margin-bottom: 20px;
 }
 
 .section-marker {
@@ -496,9 +594,11 @@ onBeforeUnmount(() => {
     700 10px ui-monospace,
     monospace;
   letter-spacing: 0.16em;
+  text-transform: uppercase;
 }
 
 .section-marker strong {
+  font-family: var(--font-display);
   font-size: 20px;
 }
 
@@ -510,14 +610,15 @@ onBeforeUnmount(() => {
 }
 
 .sheet-actions span {
-  color: #758087;
+  color: var(--muted);
   font-size: 13px;
 }
 
 .sheet-actions :deep(.el-button--primary) {
   min-width: 140px;
+  min-height: 44px;
   border-color: var(--ink);
-  border-radius: 0;
+  border-radius: var(--radius-control, 10px);
   background: var(--ink);
 }
 
@@ -531,20 +632,48 @@ onBeforeUnmount(() => {
   height: 1px;
   overflow: hidden;
   clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
 }
 
 @media (max-width: 760px) {
+  .account-sheet {
+    padding-inline: 16px;
+  }
+
   .profile-grid {
     flex-direction: column;
   }
 
   .portrait-column {
-    width: 160px;
+    width: min(160px, 56vw);
   }
 
   .sheet-actions {
     align-items: stretch;
     flex-direction: column;
+  }
+
+  .sheet-actions :deep(.el-button) {
+    width: 100%;
+  }
+}
+
+@media (max-width: 420px) {
+  .sheet-header {
+    gap: 12px;
+  }
+
+  .role-seal {
+    width: 48px;
+    height: 48px;
+    font-size: 23px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .portrait-button img,
+  .portrait-button span {
+    transition: none;
   }
 }
 </style>

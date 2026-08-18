@@ -690,7 +690,20 @@ export async function fileRoutes(app) {
         await db.prepare('DELETE FROM files WHERE id = ?').run(row.id)
         await enqueueCleanup(row.storage_key, 'deleted_file')
       })
-      await remove()
+      try {
+        await remove()
+      } catch (error) {
+        if (
+          error?.code === '23503' &&
+          error.constraint === 'courses_cover_file_id_fkey'
+        ) {
+          return responseError(reply, 409, '文件正在被课程使用，无法删除', {
+            fileId: row.id,
+            resourceType: 'course'
+          })
+        }
+        throw error
+      }
       try {
         await runCleanupJobs()
       } catch (error) {

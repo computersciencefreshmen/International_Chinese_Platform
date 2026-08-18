@@ -1,33 +1,28 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useRoute, useRouter } from 'vue-router'
 import {
-  Calendar,
   Connection,
-  DataLine,
   Refresh,
   Search,
   User,
-  VideoCamera,
   View
 } from '@element-plus/icons-vue'
 
 import { getAppointments } from '@/api/platform'
 
-const statusOptions = [
-  { label: '全部', value: '' },
-  { label: '待教师处理', value: 'pending' },
-  { label: '课堂已确认', value: 'accepted' },
-  { label: '已完成', value: 'completed' },
-  { label: '未成行', value: 'inactive' }
+const VALID_STATUSES = [
+  'pending',
+  'accepted',
+  'completed',
+  'rejected',
+  'cancelled'
 ]
-
-const statusMeta = {
-  pending: { label: '待教师处理', type: 'warning', className: 'pending' },
-  accepted: { label: '课堂已确认', type: 'success', className: 'accepted' },
-  completed: { label: '已完成', type: '', className: 'completed' },
-  rejected: { label: '教师已婉拒', type: 'danger', className: 'rejected' },
-  cancelled: { label: '预约已取消', type: 'info', className: 'cancelled' }
-}
+const PAGE_SIZES = [10, 20, 50]
+const route = useRoute()
+const router = useRouter()
+const { locale, t } = useI18n()
 
 const appointments = ref([])
 const activeStatus = ref('')
@@ -35,231 +30,243 @@ const searchKeyword = ref('')
 const loading = ref(false)
 const loadError = ref('')
 const currentPage = ref(1)
-const pageSize = ref(8)
+const pageSize = ref(10)
+const total = ref(0)
 const detailVisible = ref(false)
 const selectedAppointment = ref(null)
+let requestSequence = 0
 
-const getStatusMeta = (status) =>
-  statusMeta[status] || {
-    label: status || '未知状态',
-    type: 'info',
-    className: 'cancelled'
-  }
-
-const matchesStatus = (appointment, status) => {
-  if (!status) return true
-  if (status === 'inactive') {
-    return ['rejected', 'cancelled'].includes(appointment.status)
-  }
-  return appointment.status === status
-}
-
-const statusCount = (status) =>
-  appointments.value.filter((appointment) => matchesStatus(appointment, status))
-    .length
-
-const filteredAppointments = computed(() => {
-  const keyword = searchKeyword.value.trim().toLocaleLowerCase()
-  return appointments.value
-    .filter((appointment) => matchesStatus(appointment, activeStatus.value))
-    .filter((appointment) => {
-      if (!keyword) return true
-      return [
-        appointment.topic,
-        appointment.student?.displayName,
-        appointment.teacher?.displayName,
-        appointment.course?.title,
-        appointment.classroom?.roomCode,
-        appointment.id
-      ].some((value) =>
-        String(value || '')
-          .toLocaleLowerCase()
-          .includes(keyword)
-      )
-    })
-    .sort(
-      (left, right) =>
-        Date.parse(left.scheduledStart) - Date.parse(right.scheduledStart)
-    )
-})
-
-const pagedAppointments = computed(() => {
-  const start = (currentPage.value - 1) * pageSize.value
-  return filteredAppointments.value.slice(start, start + pageSize.value)
-})
-
-const metrics = computed(() => [
-  {
-    label: '全量预约',
-    value: appointments.value.length,
-    note: '跨学生与教师',
-    icon: DataLine,
-    tone: 'blue'
-  },
-  {
-    label: '待处理',
-    value: statusCount('pending'),
-    note: '需要教师响应',
-    icon: Calendar,
-    tone: 'amber'
-  },
-  {
-    label: '已确认课堂',
-    value: statusCount('accepted'),
-    note: '已建立课堂关联',
-    icon: VideoCamera,
-    tone: 'green'
-  },
-  {
-    label: '课堂记录',
-    value: appointments.value.filter((item) => item.classroom).length,
-    note: '具备可追踪房间号',
-    icon: Connection,
-    tone: 'teal'
-  }
+const dateLocale = computed(() => (locale.value === 'zh' ? 'zh-CN' : 'en-US'))
+const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+const statusOptions = computed(() => [
+  { label: t('administratorOperations.common.all'), value: '' },
+  ...VALID_STATUSES.map((value) => ({
+    label: t('administratorOperations.docking.statuses.' + value),
+    value
+  }))
 ])
+const statusType = {
+  pending: 'warning',
+  accepted: 'success',
+  completed: 'primary',
+  rejected: 'danger',
+  cancelled: 'info'
+}
+const statusLabel = (status) =>
+  VALID_STATUSES.includes(status)
+    ? t('administratorOperations.docking.statuses.' + status)
+    : t('administratorOperations.docking.statuses.unknown')
 
 const formatDate = (value) => {
   const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return '时间待确认'
-  return new Intl.DateTimeFormat('zh-CN', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    weekday: 'short'
-  }).format(date)
+  return Number.isNaN(date.getTime())
+    ? '—'
+    : new Intl.DateTimeFormat(dateLocale.value, {
+        year: 'numeric',
+        month: 'short',
+        day: '2-digit',
+        weekday: 'short'
+      }).format(date)
 }
-
-const formatTimeRange = (start, end) => {
-  const format = (value) => {
-    const date = new Date(value)
-    if (Number.isNaN(date.getTime())) return '--:--'
-    return new Intl.DateTimeFormat('zh-CN', {
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false
-    }).format(date)
-  }
-  return `${format(start)} — ${format(end)}`
-}
-
-const formatDateTime = (value) => {
-  if (!value) return '暂无'
+const formatTime = (value) => {
   const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return value
-  return new Intl.DateTimeFormat('zh-CN', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false
-  }).format(date)
+  return Number.isNaN(date.getTime())
+    ? '—'
+    : new Intl.DateTimeFormat(dateLocale.value, {
+        hour: '2-digit',
+        minute: '2-digit'
+      }).format(date)
 }
-
+const formatDateTime = (value) => {
+  const date = new Date(value)
+  return Number.isNaN(date.getTime())
+    ? '—'
+    : new Intl.DateTimeFormat(dateLocale.value, {
+        dateStyle: 'medium',
+        timeStyle: 'short'
+      }).format(date)
+}
 const avatarText = (name, fallback) =>
   String(name || fallback)
     .trim()
     .slice(0, 1)
+    .toLocaleUpperCase()
+const queryNumber = (value, fallback) => {
+  const parsed = Number(value)
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback
+}
 
-const errorText = (error, fallback) =>
-  error?.response?.data?.msg || error?.message || fallback
+const hydrateFromRoute = () => {
+  const status = String(route.query.status || '')
+  activeStatus.value = VALID_STATUSES.includes(status) ? status : ''
+  searchKeyword.value = String(route.query.q || '').slice(0, 160)
+  currentPage.value = queryNumber(route.query.page, 1)
+  const requestedSize = queryNumber(route.query.pageSize, 10)
+  pageSize.value = PAGE_SIZES.includes(requestedSize) ? requestedSize : 10
+}
 
 const loadAppointments = async () => {
+  const sequence = ++requestSequence
   loading.value = true
   loadError.value = ''
   try {
-    const data = await getAppointments({ page: 1, pageSize: 100 })
+    const data = await getAppointments({
+      page: currentPage.value,
+      pageSize: pageSize.value,
+      status: activeStatus.value || undefined,
+      search: searchKeyword.value.trim() || undefined
+    })
+    if (sequence !== requestSequence) return
     appointments.value = Array.isArray(data?.items) ? data.items : []
+    total.value = Number(data?.pagination?.total || 0)
+    const lastPage = Math.max(1, Number(data?.pagination?.totalPages || 1))
+    if (currentPage.value > lastPage && total.value > 0) {
+      await updateQuery({ page: lastPage }, { replace: true })
+    }
   } catch (error) {
+    if (sequence !== requestSequence) return
     appointments.value = []
-    loadError.value = errorText(error, '课程对接记录加载失败，请稍后重试')
+    total.value = 0
+    loadError.value =
+      locale.value === 'zh' && error?.response?.data?.msg
+        ? error.response.data.msg
+        : t('administratorOperations.docking.loadError')
   } finally {
-    loading.value = false
+    if (sequence === requestSequence) loading.value = false
   }
 }
 
+const serializedQuery = (state) => {
+  const query = {}
+  if (state.q) query.q = state.q
+  if (state.status) query.status = state.status
+  if (state.page > 1) query.page = String(state.page)
+  if (state.pageSize !== 10) query.pageSize = String(state.pageSize)
+  return query
+}
+const updateQuery = async (changes = {}, { replace = false } = {}) => {
+  const query = serializedQuery({
+    q: searchKeyword.value.trim(),
+    status: activeStatus.value,
+    page: currentPage.value,
+    pageSize: pageSize.value,
+    ...changes
+  })
+  await (replace ? router.replace : router.push)({ query })
+}
+const submitSearch = () =>
+  updateQuery({ q: searchKeyword.value.trim(), page: 1 })
+const clearSearch = () => {
+  searchKeyword.value = ''
+  return updateQuery({ q: '', page: 1 })
+}
+const clearFilters = () => {
+  searchKeyword.value = ''
+  return updateQuery({ q: '', status: '', page: 1 })
+}
 const showDetail = (appointment) => {
   selectedAppointment.value = appointment
   detailVisible.value = true
 }
 
-const clearFilters = () => {
-  activeStatus.value = ''
-  searchKeyword.value = ''
-}
-
-watch([activeStatus, searchKeyword], () => {
-  currentPage.value = 1
-})
-
-onMounted(loadAppointments)
+watch(
+  () => route.fullPath,
+  () => {
+    hydrateFromRoute()
+    loadAppointments()
+  },
+  { immediate: true }
+)
 </script>
 
 <template>
   <main class="admin-docking">
-    <section class="overview-hero">
-      <div class="hero-copy">
-        <p class="eyebrow">MATCHING OBSERVATORY · 教学对接总览</p>
-        <h1>让每一场师生对接，都清楚地留下轨迹。</h1>
-        <p>
-          管理员在此查看平台全量预约、跨角色关系与课堂创建状态；处理权限仍归属于实际授课教师。
+    <section class="overview-hero" aria-labelledby="docking-title">
+      <div>
+        <p class="eyebrow">
+          {{ t('administratorOperations.docking.eyebrow') }}
         </p>
+        <h1 id="docking-title">
+          {{ t('administratorOperations.docking.title') }}
+        </h1>
+        <p>{{ t('administratorOperations.docking.description') }}</p>
+        <span class="timezone-note">
+          {{
+            t('administratorOperations.docking.timezone', {
+              timezone: timeZone
+            })
+          }}
+        </span>
       </div>
-      <div class="hero-emblem" aria-hidden="true">
-        <span>师</span><i></i><span>生</span>
-        <small>CONNECTED LEARNING</small>
-      </div>
+      <span class="hero-seal" aria-hidden="true">{{
+        locale === 'zh' ? '约' : 'AP'
+      }}</span>
     </section>
 
-    <section class="metrics-grid" v-loading="loading">
-      <article
-        v-for="metric in metrics"
-        :key="metric.label"
-        :class="metric.tone"
-      >
-        <span class="metric-icon"><component :is="metric.icon" /></span>
-        <div>
-          <strong>{{ metric.value }}</strong>
-          <span>{{ metric.label }}</span>
-          <small>{{ metric.note }}</small>
-        </div>
-      </article>
-    </section>
-
-    <section class="data-panel">
+    <section class="data-panel" aria-labelledby="ledger-title">
       <header class="panel-header">
         <div>
-          <p>APPOINTMENT LEDGER</p>
-          <h2>课程对接台账</h2>
+          <p class="eyebrow">
+            {{ t('administratorOperations.docking.panelEyebrow') }}
+          </p>
+          <h2 id="ledger-title">
+            {{ t('administratorOperations.docking.panelTitle') }}
+          </h2>
+          <span>
+            {{
+              t('administratorOperations.docking.resultCount', { count: total })
+            }}
+            ·
+            {{
+              t('administratorOperations.docking.pageCount', {
+                count: appointments.length
+              })
+            }}
+          </span>
         </div>
-        <div class="header-actions">
+        <form
+          class="header-actions"
+          role="search"
+          @submit.prevent="submitSearch"
+        >
           <el-input
             v-model="searchKeyword"
             :prefix-icon="Search"
             clearable
-            placeholder="搜索学生、教师、课程或课堂号"
+            maxlength="160"
+            :aria-label="t('administratorOperations.common.search')"
+            :placeholder="
+              t('administratorOperations.docking.searchPlaceholder')
+            "
+            @clear="clearSearch"
           />
+          <el-button native-type="submit" type="primary">
+            {{ t('administratorOperations.common.search') }}
+          </el-button>
           <el-button
             :icon="Refresh"
             :loading="loading"
+            :aria-label="t('administratorOperations.common.refresh')"
             @click="loadAppointments"
-          >
-            刷新
-          </el-button>
-        </div>
+          />
+        </form>
       </header>
 
-      <div class="status-tabs" role="tablist" aria-label="对接状态筛选">
+      <div
+        class="status-tabs"
+        role="tablist"
+        :aria-label="t('administratorOperations.docking.filterLabel')"
+      >
         <button
           v-for="option in statusOptions"
-          :key="option.value"
+          :key="option.value || 'all'"
           type="button"
+          role="tab"
+          :aria-selected="activeStatus === option.value"
           :class="{ active: activeStatus === option.value }"
-          @click="activeStatus = option.value"
+          @click="updateQuery({ status: option.value, page: 1 })"
         >
           {{ option.label }}
-          <span>{{ statusCount(option.value) }}</span>
         </button>
       </div>
 
@@ -272,97 +279,124 @@ onMounted(loadAppointments)
         :title="loadError"
       >
         <template #default>
-          <el-button link type="primary" @click="loadAppointments"
-            >重新加载</el-button
-          >
+          <el-button link type="primary" @click="loadAppointments">
+            {{ t('administratorOperations.common.retry') }}
+          </el-button>
         </template>
       </el-alert>
 
-      <div v-if="loading" class="record-list">
+      <div v-if="loading" class="record-list" aria-live="polite">
         <article
           v-for="item in 4"
           :key="item"
           class="record-card skeleton-card"
         >
-          <el-skeleton :rows="2" animated />
+          <el-skeleton :rows="3" animated />
         </article>
       </div>
 
-      <div v-else-if="pagedAppointments.length" class="record-list">
+      <div v-else-if="appointments.length" class="record-list">
         <article
-          v-for="appointment in pagedAppointments"
+          v-for="appointment in appointments"
           :key="appointment.id"
-          :class="['record-card', getStatusMeta(appointment.status).className]"
+          :class="['record-card', 'record-card--' + appointment.status]"
         >
-          <div class="schedule-column">
+          <div class="schedule">
             <span>{{ formatDate(appointment.scheduledStart) }}</span>
-            <strong>
-              {{
-                formatTimeRange(
-                  appointment.scheduledStart,
-                  appointment.scheduledEnd
-                )
-              }}
-            </strong>
-            <small>{{ appointment.durationMinutes }} 分钟</small>
+            <strong
+              >{{ formatTime(appointment.scheduledStart) }}–{{
+                formatTime(appointment.scheduledEnd)
+              }}</strong
+            >
+            <small>{{
+              t('administratorOperations.common.minutes', {
+                count: appointment.durationMinutes
+              })
+            }}</small>
           </div>
 
-          <div class="people-column">
+          <div class="people">
             <div class="person">
               <el-avatar
                 :size="40"
                 :src="appointment.student?.avatarUrl || undefined"
               >
-                {{ avatarText(appointment.student?.displayName, '学') }}
+                {{
+                  avatarText(
+                    appointment.student?.displayName,
+                    t('administratorOperations.docking.learner')
+                  )
+                }}
               </el-avatar>
               <span>
-                <small>学习者</small>
+                <small>{{
+                  t('administratorOperations.docking.learner')
+                }}</small>
                 <strong>{{
-                  appointment.student?.displayName || '匿名学生'
+                  appointment.student?.displayName ||
+                  t('administratorOperations.docking.anonymousLearner')
                 }}</strong>
               </span>
             </div>
-            <Connection class="connection-icon" />
+            <Connection class="connection-icon" aria-hidden="true" />
             <div class="person">
               <el-avatar
                 :size="40"
                 :src="appointment.teacher?.avatarUrl || undefined"
               >
-                {{ avatarText(appointment.teacher?.displayName, '师') }}
+                {{
+                  avatarText(
+                    appointment.teacher?.displayName,
+                    t('administratorOperations.docking.teacher')
+                  )
+                }}
               </el-avatar>
               <span>
-                <small>授课教师</small>
+                <small>{{
+                  t('administratorOperations.docking.teacher')
+                }}</small>
                 <strong>{{
-                  appointment.teacher?.displayName || '未命名教师'
+                  appointment.teacher?.displayName ||
+                  t('administratorOperations.docking.unnamedTeacher')
                 }}</strong>
               </span>
             </div>
           </div>
 
-          <div class="lesson-column">
-            <span class="record-label">LESSON</span>
+          <div class="lesson">
+            <span class="label">{{
+              t('administratorOperations.docking.lesson')
+            }}</span>
             <h3>{{ appointment.topic }}</h3>
-            <p>{{ appointment.course?.title || '独立主题预约' }}</p>
+            <p>
+              {{
+                appointment.course?.title ||
+                t('administratorOperations.docking.standaloneTopic')
+              }}
+            </p>
           </div>
 
-          <div class="classroom-column">
-            <span class="record-label">CLASSROOM</span>
+          <div class="classroom">
+            <span class="label">{{
+              t('administratorOperations.docking.classroom')
+            }}</span>
             <template v-if="appointment.classroom">
               <strong>{{ appointment.classroom.roomCode }}</strong>
               <small>{{ appointment.classroom.status }}</small>
             </template>
             <template v-else>
-              <strong class="muted-room">尚未创建</strong>
-              <small>教师接受后自动生成</small>
+              <strong>{{
+                t('administratorOperations.docking.notCreated')
+              }}</strong>
+              <small>{{
+                t('administratorOperations.docking.createdAfterAcceptance')
+              }}</small>
             </template>
           </div>
 
-          <div class="status-column">
-            <el-tag
-              :type="getStatusMeta(appointment.status).type"
-              effect="light"
-            >
-              {{ getStatusMeta(appointment.status).label }}
+          <div class="record-actions">
+            <el-tag :type="statusType[appointment.status] || 'info'">
+              {{ statusLabel(appointment.status) }}
             </el-tag>
             <el-button
               text
@@ -370,110 +404,132 @@ onMounted(loadAppointments)
               :icon="View"
               @click="showDetail(appointment)"
             >
-              查看详情
+              {{ t('administratorOperations.common.viewDetails') }}
             </el-button>
           </div>
         </article>
       </div>
 
       <div v-else-if="!loadError" class="empty-state">
-        <span>录</span>
-        <h2>没有符合条件的对接记录</h2>
-        <p>尝试切换状态或清除搜索条件。</p>
-        <el-button plain @click="clearFilters"> 清除筛选 </el-button>
+        <span aria-hidden="true">{{ locale === 'zh' ? '录' : '0' }}</span>
+        <h2>{{ t('administratorOperations.docking.emptyTitle') }}</h2>
+        <p>{{ t('administratorOperations.docking.emptyDescription') }}</p>
+        <el-button plain @click="clearFilters">
+          {{ t('administratorOperations.docking.clearFilters') }}
+        </el-button>
       </div>
 
-      <footer
-        v-if="filteredAppointments.length > pageSize"
-        class="pagination-footer"
-      >
-        <span>共 {{ filteredAppointments.length }} 条真实记录</span>
+      <footer v-if="total > 0" class="pagination-footer">
+        <span>{{
+          t('administratorOperations.docking.resultCount', { count: total })
+        }}</span>
         <el-pagination
-          v-model:current-page="currentPage"
-          v-model:page-size="pageSize"
           background
-          layout="prev, pager, next"
-          :total="filteredAppointments.length"
+          :current-page="currentPage"
+          :page-size="pageSize"
+          :page-sizes="PAGE_SIZES"
+          layout="sizes, prev, pager, next"
+          :total="total"
+          @current-change="(page) => updateQuery({ page })"
+          @size-change="(size) => updateQuery({ pageSize: size, page: 1 })"
         />
       </footer>
     </section>
 
     <el-dialog
       v-model="detailVisible"
-      width="680px"
+      width="min(680px, calc(100vw - 24px))"
       align-center
       destroy-on-close
-      title="对接记录详情"
+      :title="t('administratorOperations.docking.detailsTitle')"
     >
       <section v-if="selectedAppointment" class="detail-sheet">
         <header>
-          <div>
-            <span class="record-label">APPOINTMENT RECORD</span>
-            <h2>{{ selectedAppointment.topic }}</h2>
-          </div>
-          <el-tag
-            :type="getStatusMeta(selectedAppointment.status).type"
-            size="large"
-          >
-            {{ getStatusMeta(selectedAppointment.status).label }}
+          <h2>{{ selectedAppointment.topic }}</h2>
+          <el-tag :type="statusType[selectedAppointment.status] || 'info'">
+            {{ statusLabel(selectedAppointment.status) }}
           </el-tag>
         </header>
-
         <div class="detail-people">
           <div>
-            <User />
-            <span>
-              <small>学习者</small>
-              <strong>{{ selectedAppointment.student?.displayName }}</strong>
-              <code>{{ selectedAppointment.student?.id }}</code>
-            </span>
+            <User /><span
+              ><small>{{ t('administratorOperations.docking.learner') }}</small
+              ><strong>{{
+                selectedAppointment.student?.displayName
+              }}</strong></span
+            >
           </div>
           <Connection />
           <div>
-            <User />
-            <span>
-              <small>授课教师</small>
-              <strong>{{ selectedAppointment.teacher?.displayName }}</strong>
-              <code>{{ selectedAppointment.teacher?.id }}</code>
-            </span>
+            <User /><span
+              ><small>{{ t('administratorOperations.docking.teacher') }}</small
+              ><strong>{{
+                selectedAppointment.teacher?.displayName
+              }}</strong></span
+            >
           </div>
         </div>
-
-        <dl class="detail-grid">
+        <dl>
           <div>
-            <dt>预约时间</dt>
+            <dt>{{ t('administratorOperations.docking.scheduledTime') }}</dt>
             <dd>{{ formatDateTime(selectedAppointment.scheduledStart) }}</dd>
           </div>
           <div>
-            <dt>课时长度</dt>
-            <dd>{{ selectedAppointment.durationMinutes }} 分钟</dd>
+            <dt>{{ t('administratorOperations.docking.duration') }}</dt>
+            <dd>
+              {{
+                t('administratorOperations.common.minutes', {
+                  count: selectedAppointment.durationMinutes
+                })
+              }}
+            </dd>
           </div>
           <div>
-            <dt>关联课程</dt>
-            <dd>{{ selectedAppointment.course?.title || '独立主题预约' }}</dd>
+            <dt>{{ t('administratorOperations.docking.course') }}</dt>
+            <dd>
+              {{
+                selectedAppointment.course?.title ||
+                t('administratorOperations.docking.standaloneTopic')
+              }}
+            </dd>
           </div>
           <div>
-            <dt>课堂编号</dt>
-            <dd>{{ selectedAppointment.classroom?.roomCode || '未创建' }}</dd>
+            <dt>{{ t('administratorOperations.docking.roomCode') }}</dt>
+            <dd>
+              {{
+                selectedAppointment.classroom?.roomCode ||
+                t('administratorOperations.docking.notCreated')
+              }}
+            </dd>
           </div>
           <div class="wide">
-            <dt>学生诉求</dt>
-            <dd>{{ selectedAppointment.message || '未填写' }}</dd>
+            <dt>{{ t('administratorOperations.docking.learnerRequest') }}</dt>
+            <dd>
+              {{
+                selectedAppointment.message ||
+                t('administratorOperations.docking.noRequest')
+              }}
+            </dd>
           </div>
           <div class="wide">
-            <dt>教师回复</dt>
-            <dd>{{ selectedAppointment.responseNote || '暂无回复说明' }}</dd>
+            <dt>{{ t('administratorOperations.docking.teacherReply') }}</dt>
+            <dd>
+              {{
+                selectedAppointment.responseNote ||
+                t('administratorOperations.docking.noReply')
+              }}
+            </dd>
           </div>
-          <div class="wide technical-id">
-            <dt>预约 ID</dt>
+          <div class="wide technical">
+            <dt>{{ t('administratorOperations.docking.appointmentId') }}</dt>
             <dd>{{ selectedAppointment.id }}</dd>
           </div>
         </dl>
       </section>
       <template #footer>
-        <el-button type="primary" @click="detailVisible = false"
-          >完成查看</el-button
-        >
+        <el-button type="primary" @click="detailVisible = false">{{
+          t('administratorOperations.common.close')
+        }}</el-button>
       </template>
     </el-dialog>
   </main>
@@ -481,222 +537,154 @@ onMounted(loadAppointments)
 
 <style scoped>
 .admin-docking {
-  --ink: #17364c;
-  --muted: #718491;
-  --line: rgba(27, 75, 99, 0.12);
-  width: min(1760px, calc(100% - 34px));
-  margin: 22px auto 48px;
-  color: var(--ink);
+  width: 100%;
+  min-width: 0;
+  color: var(--color-ink);
 }
-
 .overview-hero {
   display: flex;
-  min-height: 235px;
+  min-height: 224px;
   align-items: center;
   justify-content: space-between;
   overflow: hidden;
-  padding: 42px 50px;
-  border-radius: 26px;
-  color: #f7fcfd;
+  padding: clamp(28px, 4vw, 48px);
+  border-radius: var(--radius-lg);
+  color: var(--color-surface);
   background:
-    radial-gradient(
-      circle at 85% 30%,
-      rgba(127, 215, 219, 0.3),
-      transparent 24%
+    linear-gradient(
+      90deg,
+      transparent 0 48px,
+      rgb(255 255 255 / 3.5%) 49px 50px
     ),
-    repeating-linear-gradient(
-      135deg,
-      transparent 0 23px,
-      rgba(255, 255, 255, 0.028) 23px 24px
+    linear-gradient(
+      0deg,
+      transparent 0 48px,
+      rgb(255 255 255 / 3.5%) 49px 50px
     ),
-    #173f53;
-  box-shadow: 0 24px 60px rgba(22, 70, 91, 0.2);
+    radial-gradient(circle at 90% 25%, rgb(184 138 59 / 30%), transparent 26%),
+    var(--color-ink);
+  background-size:
+    50px 50px,
+    50px 50px,
+    auto,
+    auto;
+  box-shadow: var(--shadow-md);
+}
+.overview-hero > div {
+  max-width: 780px;
 }
 .eyebrow,
-.panel-header p,
-.record-label {
+.label {
   margin: 0;
-  font-size: 10px;
+  color: var(--color-gold);
+  font-size: 0.72rem;
   font-weight: 800;
-  letter-spacing: 0.17em;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
 }
-.eyebrow {
-  color: #8cdde1;
+.overview-hero h1 {
+  margin: 12px 0 0;
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 4vw, 3.25rem);
+  line-height: 1.15;
 }
-.hero-copy h1 {
-  margin: 13px 0 0;
-  font-family: 'STKaiti', 'KaiTi', serif;
-  font-size: clamp(34px, 3vw, 50px);
-  line-height: 1.18;
-}
-.hero-copy > p:last-child {
-  max-width: 760px;
+.overview-hero p:not(.eyebrow) {
+  max-width: 720px;
   margin: 16px 0 0;
-  color: rgba(239, 249, 251, 0.7);
-  line-height: 1.75;
+  color: rgb(255 253 247 / 72%);
 }
-.hero-emblem {
-  display: grid;
-  grid-template-columns: 70px 52px 70px;
-  gap: 10px;
+.timezone-note {
+  display: inline-flex;
+  min-height: 32px;
   align-items: center;
-  margin-right: 36px;
+  margin-top: 20px;
+  padding: 4px 12px;
+  border: 1px solid rgb(255 253 247 / 18%);
+  border-radius: var(--radius-pill);
+  font-size: 0.78rem;
 }
-.hero-emblem span {
+.hero-seal {
   display: grid;
-  width: 70px;
-  height: 70px;
-  place-items: center;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 24px;
-  font-family: 'STKaiti', 'KaiTi', serif;
-  font-size: 30px;
-  background: rgba(255, 255, 255, 0.08);
-}
-.hero-emblem i {
-  height: 1px;
-  background: #83dadd;
-}
-.hero-emblem small {
-  grid-column: 1 / -1;
-  margin-top: 4px;
-  text-align: center;
-  color: #8cdde1;
-  font-size: 9px;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-}
-
-.metrics-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
-  margin-top: 18px;
-}
-.metrics-grid article {
-  display: flex;
-  gap: 15px;
-  align-items: center;
-  padding: 20px;
-  border: 1px solid var(--line);
-  border-radius: 18px;
-  background: #fff;
-  box-shadow: 0 10px 26px rgba(29, 79, 99, 0.07);
-}
-.metric-icon {
-  display: grid;
-  width: 45px;
-  height: 45px;
+  width: 92px;
+  height: 92px;
   flex: 0 0 auto;
   place-items: center;
-  border-radius: 14px;
-  color: #176b87;
-  background: #dff1f3;
+  margin-inline: 40px;
+  border: 2px solid rgb(255 253 247 / 65%);
+  color: white;
+  background: var(--color-cinnabar);
+  box-shadow: 8px 8px 0 rgb(0 0 0 / 18%);
+  font-family: var(--font-display);
+  font-size: 2rem;
+  transform: rotate(-3deg);
 }
-.metric-icon svg {
-  width: 22px;
-}
-.metrics-grid article.amber .metric-icon {
-  color: #9c6505;
-  background: #fff0c8;
-}
-.metrics-grid article.green .metric-icon {
-  color: #087454;
-  background: #d8f2e7;
-}
-.metrics-grid article.teal .metric-icon {
-  color: #186b70;
-  background: #daf0ed;
-}
-.metrics-grid article > div {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: baseline;
-  column-gap: 9px;
-}
-.metrics-grid strong {
-  font-family: Georgia, serif;
-  font-size: 29px;
-}
-.metrics-grid span {
-  font-weight: 800;
-}
-.metrics-grid small {
-  grid-column: 1 / -1;
-  margin-top: 2px;
-  color: var(--muted);
-  font-size: 10px;
-}
-
 .data-panel {
-  margin-top: 18px;
-  padding: 27px;
-  border: 1px solid var(--line);
-  border-radius: 22px;
-  background: rgba(255, 255, 255, 0.96);
-  box-shadow: 0 16px 36px rgba(28, 76, 95, 0.08);
+  min-width: 0;
+  margin-top: var(--space-5);
+  padding: clamp(18px, 3vw, 30px);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
 }
 .panel-header {
   display: flex;
-  gap: 20px;
-  align-items: center;
+  gap: 24px;
+  align-items: flex-end;
   justify-content: space-between;
-}
-.panel-header p {
-  color: #5791a4;
 }
 .panel-header h2 {
   margin: 4px 0 0;
-  font-size: 25px;
+  font-family: var(--font-display);
+  font-size: clamp(1.55rem, 3vw, 2rem);
+}
+.panel-header > div > span,
+.pagination-footer > span {
+  color: var(--color-muted);
+  font-size: 0.8rem;
 }
 .header-actions {
-  display: flex;
-  width: min(540px, 48%);
-  gap: 9px;
+  display: grid;
+  width: min(580px, 55%);
+  grid-template-columns: minmax(200px, 1fr) auto 44px;
+  gap: 8px;
 }
-.header-actions :deep(.el-input) {
-  flex: 1;
+.header-actions :deep(.el-input__wrapper),
+.header-actions :deep(.el-button),
+.status-tabs button,
+.record-actions :deep(.el-button) {
+  min-height: 44px;
 }
 .status-tabs {
   display: flex;
-  flex-wrap: wrap;
+  max-width: 100%;
   gap: 8px;
+  overflow-x: auto;
   margin: 22px 0;
-  padding-top: 20px;
-  border-top: 1px solid var(--line);
+  padding: 18px 0 4px;
+  border-top: 1px solid var(--color-line);
 }
 .status-tabs button {
-  display: inline-flex;
-  gap: 7px;
-  align-items: center;
-  padding: 9px 13px;
-  border: 1px solid transparent;
-  border-radius: 11px;
-  color: #60798a;
-  background: #f3f7f8;
+  flex: 0 0 auto;
+  padding: 8px 16px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-pill);
+  color: var(--color-muted);
+  background: transparent;
   font-weight: 700;
-  transition: 170ms ease;
 }
-.status-tabs button span {
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: #e4edef;
-  font-size: 10px;
+.status-tabs button:hover {
+  border-color: var(--color-jade);
+  color: var(--color-jade);
 }
-.status-tabs button:hover,
 .status-tabs button.active {
-  border-color: rgba(23, 106, 134, 0.2);
-  color: #0f6886;
-  background: #e8f5f6;
-}
-.status-tabs button.active span {
-  color: #fff;
-  background: #167997;
+  border-color: var(--color-ink);
+  color: var(--color-surface);
+  background: var(--color-ink);
 }
 .load-alert {
   margin-bottom: 18px;
 }
-
 .record-list {
   display: grid;
   gap: 10px;
@@ -704,64 +692,72 @@ onMounted(loadAppointments)
 .record-card {
   position: relative;
   display: grid;
+  min-width: 0;
   grid-template-columns:
-    155px minmax(270px, 1.15fr) minmax(190px, 0.9fr)
-    155px 135px;
-  gap: 20px;
+    155px minmax(250px, 1.2fr) minmax(170px, 0.9fr)
+    155px 130px;
+  gap: 18px;
   align-items: center;
   overflow: hidden;
-  padding: 18px 19px;
-  border: 1px solid var(--line);
-  border-radius: 17px;
-  background: #fbfdfd;
-  transition: 170ms ease;
+  padding: 18px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: #fbf8f0;
+  transition: var(--transition-fast);
 }
 .record-card::before {
   position: absolute;
   inset: 0 auto 0 0;
   width: 4px;
-  background: #9cafb7;
+  background: var(--color-muted);
   content: '';
 }
-.record-card.pending::before {
-  background: #eeac3b;
+.record-card--pending::before {
+  background: var(--color-gold);
 }
-.record-card.accepted::before {
-  background: #20a371;
+.record-card--accepted::before,
+.record-card--completed::before {
+  background: var(--color-jade);
 }
-.record-card.rejected::before {
-  background: #dc7078;
+.record-card--rejected::before,
+.record-card--cancelled::before {
+  background: var(--color-cinnabar);
 }
 .record-card:hover {
-  border-color: rgba(26, 104, 132, 0.2);
-  box-shadow: 0 11px 25px rgba(31, 80, 98, 0.08);
+  border-color: var(--color-line-strong);
+  box-shadow: var(--shadow-sm);
+  transform: translateY(-1px);
 }
 .skeleton-card {
-  min-height: 105px;
+  display: block;
+  min-height: 112px;
 }
-.schedule-column {
+.schedule,
+.classroom {
   display: flex;
+  min-width: 0;
   flex-direction: column;
+}
+.schedule {
   padding-right: 16px;
-  border-right: 1px solid var(--line);
+  border-right: 1px solid var(--color-line);
 }
-.schedule-column span {
-  color: #537a8c;
-  font-size: 11px;
-  font-weight: 700;
+.schedule span,
+.schedule small,
+.classroom small,
+.person small,
+.lesson p {
+  color: var(--color-muted);
+  font-size: 0.75rem;
 }
-.schedule-column strong {
-  margin: 5px 0 2px;
-  font-size: 15px;
+.schedule strong {
+  margin: 4px 0;
 }
-.schedule-column small {
-  color: var(--muted);
-  font-size: 10px;
-}
-.people-column {
+.people {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 22px minmax(0, 1fr);
-  gap: 9px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) 20px minmax(0, 1fr);
+  gap: 8px;
   align-items: center;
 }
 .person {
@@ -770,73 +766,42 @@ onMounted(loadAppointments)
   gap: 9px;
   align-items: center;
 }
-.person span {
+.person > span,
+.record-actions {
   display: flex;
   min-width: 0;
   flex-direction: column;
 }
-.person small {
-  color: var(--muted);
-  font-size: 9px;
-}
-.person strong {
+.person strong,
+.lesson h3,
+.lesson p,
+.classroom strong {
   overflow: hidden;
-  font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .connection-icon {
-  width: 19px;
-  color: #75a2b0;
+  width: 18px;
+  color: var(--color-jade);
 }
-.record-label {
-  color: #72a0ae;
-}
-.lesson-column {
+.lesson {
   min-width: 0;
 }
-.lesson-column h3 {
-  overflow: hidden;
-  margin: 4px 0 3px;
-  font-size: 14px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.lesson h3 {
+  margin: 4px 0 2px;
+  font-size: 0.95rem;
 }
-.lesson-column p {
-  overflow: hidden;
+.lesson p {
   margin: 0;
-  color: var(--muted);
-  font-size: 10px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
-.classroom-column {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
+.classroom strong {
+  margin-top: 4px;
+  color: var(--color-jade);
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
 }
-.classroom-column strong {
-  overflow: hidden;
-  margin-top: 5px;
-  color: #17647f;
-  font-family: Consolas, monospace;
-  font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.classroom-column small {
-  margin-top: 2px;
-  color: var(--muted);
-  font-size: 9px;
-}
-.classroom-column .muted-room {
-  color: #7f9098;
-  font-family: inherit;
-}
-.status-column {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
+.record-actions {
+  gap: 4px;
   align-items: flex-end;
 }
 .empty-state {
@@ -845,77 +810,71 @@ onMounted(loadAppointments)
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  border: 1px dashed rgba(30, 91, 115, 0.22);
-  border-radius: 20px;
-  background: #f7fbfb;
+  padding: 24px;
+  border: 1px dashed var(--color-line-strong);
+  border-radius: var(--radius-md);
+  text-align: center;
+  background: #fbf8f0;
 }
 .empty-state > span {
   display: grid;
   width: 58px;
   height: 58px;
   place-items: center;
-  border-radius: 18px;
-  color: #176c87;
-  background: #dceff2;
-  font-family: 'STKaiti', 'KaiTi', serif;
-  font-size: 25px;
-  font-weight: 800;
+  border: 1px solid var(--color-cinnabar);
+  color: var(--color-cinnabar);
+  font-family: var(--font-display);
+  font-size: 1.5rem;
 }
 .empty-state h2 {
   margin: 16px 0 4px;
+  font-family: var(--font-display);
 }
 .empty-state p {
   margin: 0 0 18px;
-  color: var(--muted);
+  color: var(--color-muted);
 }
 .pagination-footer {
   display: flex;
+  min-width: 0;
   align-items: center;
   justify-content: space-between;
+  gap: 16px;
   margin-top: 24px;
   padding-top: 20px;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--color-line);
 }
-.pagination-footer > span {
-  color: var(--muted);
-  font-size: 11px;
-}
-
 .detail-sheet header {
   display: flex;
-  gap: 18px;
   align-items: flex-start;
   justify-content: space-between;
-  padding-bottom: 18px;
-  border-bottom: 1px solid var(--line);
+  gap: 16px;
+  border-bottom: 1px solid var(--color-line);
 }
 .detail-sheet h2 {
-  margin: 5px 0 0;
-  font-size: 23px;
+  margin: 0 0 16px;
+  font-family: var(--font-display);
 }
 .detail-people {
   display: grid;
-  grid-template-columns: 1fr 30px 1fr;
-  gap: 14px;
+  grid-template-columns: minmax(0, 1fr) 26px minmax(0, 1fr);
+  gap: 10px;
   align-items: center;
   margin: 20px 0;
 }
 .detail-people > div {
   display: flex;
   min-width: 0;
-  gap: 11px;
+  gap: 10px;
   align-items: center;
-  padding: 13px;
-  border-radius: 14px;
-  background: #edf6f7;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  background: var(--color-success-soft);
 }
-.detail-people > div > svg {
-  width: 22px;
-  color: #31788f;
-}
-.detail-people > svg {
-  width: 21px;
-  color: #7b9ca8;
+.detail-people svg {
+  width: 20px;
+  flex: 0 0 auto;
+  color: var(--color-jade);
 }
 .detail-people span {
   display: flex;
@@ -923,85 +882,132 @@ onMounted(loadAppointments)
   flex-direction: column;
 }
 .detail-people small {
-  color: var(--muted);
-  font-size: 9px;
+  color: var(--color-muted);
+  font-size: 0.72rem;
 }
-.detail-people code {
+.detail-people strong {
   overflow: hidden;
-  margin-top: 3px;
-  color: #77909b;
-  font-size: 8px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.detail-grid {
+.detail-sheet dl {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
   margin: 0;
 }
-.detail-grid > div {
-  padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
+.detail-sheet dl > div {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
 }
-.detail-grid .wide {
+.detail-sheet .wide {
   grid-column: 1 / -1;
 }
-.detail-grid dt {
-  color: var(--muted);
-  font-size: 10px;
+.detail-sheet dt {
+  color: var(--color-muted);
+  font-size: 0.75rem;
 }
-.detail-grid dd {
-  margin: 5px 0 0;
-  line-height: 1.55;
-}
-.detail-grid .technical-id dd {
+.detail-sheet dd {
+  margin: 4px 0 0;
   overflow-wrap: anywhere;
-  color: #58798a;
-  font-family: Consolas, monospace;
-  font-size: 11px;
 }
-
-@media (max-width: 1300px) {
-  .metrics-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+.technical dd {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+}
+@media (max-width: 1120px) {
   .record-card {
-    grid-template-columns: 145px minmax(250px, 1fr) minmax(180px, 0.8fr) 120px;
+    grid-template-columns: 145px minmax(250px, 1fr) minmax(160px, 0.8fr) 130px;
   }
-  .classroom-column {
+  .classroom {
     grid-column: 2 / 4;
   }
-  .status-column {
+  .record-actions {
     grid-column: 4;
     grid-row: 1 / 3;
   }
 }
-
-@media (max-width: 900px) {
-  .hero-emblem {
+@media (max-width: 800px) {
+  .hero-seal {
     display: none;
   }
   .panel-header {
-    align-items: flex-start;
+    align-items: stretch;
     flex-direction: column;
   }
   .header-actions {
     width: 100%;
   }
   .record-card {
-    grid-template-columns: 130px 1fr;
+    grid-template-columns: 130px minmax(0, 1fr);
   }
-  .lesson-column,
-  .classroom-column,
-  .status-column {
+  .lesson,
+  .classroom,
+  .record-actions {
     grid-column: 1 / -1;
   }
-  .status-column {
+  .record-actions {
+    grid-row: auto;
     flex-direction: row;
     align-items: center;
-    justify-content: flex-end;
+    justify-content: space-between;
+  }
+  .pagination-footer {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .pagination-footer :deep(.el-pagination__sizes) {
+    display: none;
+  }
+}
+@media (max-width: 560px) {
+  .overview-hero {
+    min-height: 0;
+    padding: 26px 20px;
+  }
+  .data-panel {
+    padding: 16px 12px;
+    border-radius: var(--radius-md);
+  }
+  .header-actions {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .header-actions > :last-child {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+  .record-card {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .schedule {
+    padding: 0 0 12px;
+    border-right: 0;
+    border-bottom: 1px solid var(--color-line);
+  }
+  .lesson,
+  .classroom,
+  .record-actions {
+    grid-column: 1;
+  }
+  .detail-people,
+  .detail-sheet dl {
+    grid-template-columns: 1fr;
+  }
+  .detail-people > svg {
+    display: none;
+  }
+  .detail-sheet .wide {
+    grid-column: 1;
+  }
+  .pagination-footer {
+    overflow: hidden;
+  }
+  .pagination-footer :deep(.el-pagination) {
+    max-width: 100%;
+    flex-wrap: wrap;
   }
 }
 </style>

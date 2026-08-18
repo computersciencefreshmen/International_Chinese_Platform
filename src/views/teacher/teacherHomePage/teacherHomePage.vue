@@ -1,16 +1,17 @@
-<script setup>
+﻿<script setup>
 import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import {
   Calendar,
   CircleCheck,
   Clock,
   Collection,
+  Connection,
   EditPen,
   Refresh,
   Right,
   TrendCharts,
-  User,
   VideoCamera
 } from '@element-plus/icons-vue'
 
@@ -19,119 +20,133 @@ import { useUserStore } from '@/stores'
 
 const router = useRouter()
 const userStore = useUserStore()
+const { locale, t } = useI18n()
+
 const appointments = ref([])
-const courses = ref([])
-const loading = ref(false)
-const loadError = ref('')
+const nextClass = ref(null)
+const appointmentTotal = ref(null)
+const pendingTotal = ref(null)
+const acceptedTotal = ref(null)
+const courseTotal = ref(null)
+const publishedTotal = ref(null)
+const appointmentLoading = ref(false)
+const courseLoading = ref(false)
+const appointmentError = ref('')
+const courseError = ref('')
 
 const profile = computed(() => userStore.profile || {})
-const teacherName = computed(() => profile.value.displayName || '中文老师')
+const teacherName = computed(
+  () =>
+    profile.value.displayName || t('teacherOperations.common.teacherFallback')
+)
 const teacherInitial = computed(() => teacherName.value.trim().slice(0, 1))
 
-const statusMeta = {
-  pending: { label: '待处理', type: 'warning' },
-  accepted: { label: '已确认', type: 'success' },
-  completed: { label: '已完成', type: '' },
-  rejected: { label: '已婉拒', type: 'danger' },
-  cancelled: { label: '已取消', type: 'info' }
+const statusInfo = (status) => {
+  const typeMap = {
+    pending: 'warning',
+    accepted: 'success',
+    completed: '',
+    rejected: 'danger',
+    cancelled: 'info'
+  }
+
+  return {
+    label: [
+      'pending',
+      'accepted',
+      'completed',
+      'rejected',
+      'cancelled'
+    ].includes(status)
+      ? t(`teacherOperations.common.status.${status}`)
+      : t('teacherOperations.common.unknown'),
+    type: typeMap[status] || 'info'
+  }
 }
 
-const stats = computed(() => {
-  const activeClasses = appointments.value.filter((item) =>
-    ['accepted', 'completed'].includes(item.status)
-  )
-  const uniqueStudents = new Set(activeClasses.map((item) => item.student?.id))
-  const publishedCourses = courses.value.filter(
-    (course) => course.status === 'published'
-  )
+const displayMetric = (value, isLoading, hasError) => {
+  if (isLoading) return '…'
+  if (hasError || value === null) return '—'
+  return value
+}
 
-  return [
-    {
-      label: '待处理申请',
-      value: appointments.value.filter((item) => item.status === 'pending')
-        .length,
-      note: '需要及时回复',
-      icon: Clock,
-      tone: 'amber'
-    },
-    {
-      label: '已确认课堂',
-      value: appointments.value.filter((item) => item.status === 'accepted')
-        .length,
-      note: '专属教室已就绪',
-      icon: Calendar,
-      tone: 'teal'
-    },
-    {
-      label: '服务学生',
-      value: uniqueStudents.size,
-      note: '来自真实预约记录',
-      icon: User,
-      tone: 'blue'
-    },
-    {
-      label: '已发布课程',
-      value: publishedCourses.length,
-      note: `${courses.value.length} 门课程作品`,
-      icon: Collection,
-      tone: 'green'
-    }
-  ]
-})
-
-const recentAppointments = computed(() => {
-  const priority = {
-    pending: 0,
-    accepted: 1,
-    completed: 2,
-    rejected: 3,
-    cancelled: 4
+const stats = computed(() => [
+  {
+    label: t('teacherOperations.dashboard.stats.pending'),
+    value: displayMetric(
+      pendingTotal.value,
+      appointmentLoading.value,
+      Boolean(appointmentError.value) && pendingTotal.value === null
+    ),
+    note: t('teacherOperations.dashboard.stats.pendingNote'),
+    icon: Clock,
+    tone: 'gold'
+  },
+  {
+    label: t('teacherOperations.dashboard.stats.accepted'),
+    value: displayMetric(
+      acceptedTotal.value,
+      appointmentLoading.value,
+      Boolean(appointmentError.value) && acceptedTotal.value === null
+    ),
+    note: t('teacherOperations.dashboard.stats.acceptedNote'),
+    icon: Calendar,
+    tone: 'jade'
+  },
+  {
+    label: t('teacherOperations.dashboard.stats.requests'),
+    value: displayMetric(
+      appointmentTotal.value,
+      appointmentLoading.value,
+      Boolean(appointmentError.value) && appointmentTotal.value === null
+    ),
+    note: t('teacherOperations.dashboard.stats.requestsNote'),
+    icon: Connection,
+    tone: 'ink'
+  },
+  {
+    label: t('teacherOperations.dashboard.stats.published'),
+    value: displayMetric(
+      publishedTotal.value,
+      courseLoading.value,
+      Boolean(courseError.value) && publishedTotal.value === null
+    ),
+    note: t('teacherOperations.dashboard.stats.publishedNote', {
+      total:
+        courseTotal.value === null
+          ? t('teacherOperations.common.unknown')
+          : courseTotal.value
+    }),
+    icon: Collection,
+    tone: 'cinnabar'
   }
-  return [...appointments.value]
-    .sort((left, right) => {
-      const statusOrder =
-        (priority[left.status] ?? 9) - (priority[right.status] ?? 9)
-      if (statusOrder !== 0) return statusOrder
-      return Date.parse(left.scheduledStart) - Date.parse(right.scheduledStart)
-    })
-    .slice(0, 5)
-})
+])
 
 const courseProgress = computed(() => {
-  const statusOrder = ['published', 'pending', 'draft', 'rejected', 'archived']
-  const labels = {
-    published: '已发布',
-    pending: '审核中',
-    draft: '草稿',
-    rejected: '待修改',
-    archived: '已归档'
-  }
-  return statusOrder
-    .map((status) => ({
-      status,
-      label: labels[status],
-      value: courses.value.filter((course) => course.status === status).length
-    }))
-    .filter((item) => item.value > 0)
+  const items = [
+    {
+      status: 'all',
+      label: t('teacherOperations.dashboard.studio.all'),
+      value: courseTotal.value
+    },
+    {
+      status: 'published',
+      label: t('teacherOperations.dashboard.studio.published'),
+      value: publishedTotal.value
+    }
+  ]
+  return items.filter((item) => item.value !== null)
 })
 
-const nextClass = computed(
-  () =>
-    appointments.value
-      .filter((item) => item.status === 'accepted')
-      .sort(
-        (left, right) =>
-          Date.parse(left.scheduledStart) - Date.parse(right.scheduledStart)
-      )[0]
-)
-
-const statusInfo = (status) =>
-  statusMeta[status] || { label: status || '未知', type: 'info' }
+const dateFormatter = (options) =>
+  new Intl.DateTimeFormat(locale.value === 'zh' ? 'zh-CN' : 'en', options)
 
 const formatTime = (value) => {
   const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return '时间待确认'
-  return new Intl.DateTimeFormat('zh-CN', {
+  if (Number.isNaN(date.getTime())) {
+    return t('teacherOperations.appointments.dateUnavailable')
+  }
+  return dateFormatter({
     month: 'long',
     day: 'numeric',
     weekday: 'short',
@@ -141,31 +156,98 @@ const formatTime = (value) => {
   }).format(date)
 }
 
-const errorText = (error, fallback) =>
-  error?.response?.data?.msg || error?.message || fallback
-
-const loadDashboard = async () => {
-  loading.value = true
-  loadError.value = ''
-  try {
-    const [appointmentData, courseData] = await Promise.all([
-      getAppointments({ page: 1, pageSize: 100 }),
-      getCourses({ page: 1, pageSize: 100 })
-    ])
-    appointments.value = Array.isArray(appointmentData?.items)
-      ? appointmentData.items
-      : []
-    courses.value = Array.isArray(courseData?.items) ? courseData.items : []
-  } catch (error) {
-    appointments.value = []
-    courses.value = []
-    loadError.value = errorText(error, '教师工作台加载失败，请稍后重试')
-  } finally {
-    loading.value = false
-  }
+const formatDay = (value) => {
+  const date = new Date(value)
+  return Number.isNaN(date.getTime())
+    ? '—'
+    : dateFormatter({ day: '2-digit' }).format(date)
 }
 
-const goToAppointments = () => router.push({ name: 'teachingDocking' })
+const formatMonth = (value) => {
+  const date = new Date(value)
+  return Number.isNaN(date.getTime())
+    ? ''
+    : dateFormatter({ month: 'short' }).format(date)
+}
+
+const paginationTotal = (result) =>
+  Number(result?.value?.pagination?.total || 0)
+
+const loadAppointmentResource = async () => {
+  appointmentLoading.value = true
+  appointmentError.value = ''
+
+  const results = await Promise.allSettled([
+    getAppointments({ page: 1, pageSize: 5 }),
+    getAppointments({ page: 1, pageSize: 1, status: 'pending' }),
+    getAppointments({
+      page: 1,
+      pageSize: 1,
+      status: 'accepted',
+      from: new Date().toISOString()
+    })
+  ])
+  const [recentResult, pendingResult, upcomingResult] = results
+
+  if (recentResult.status === 'fulfilled') {
+    appointments.value = Array.isArray(recentResult.value?.items)
+      ? recentResult.value.items
+      : []
+    appointmentTotal.value = paginationTotal(recentResult)
+  } else {
+    appointments.value = []
+    appointmentTotal.value = null
+  }
+
+  pendingTotal.value =
+    pendingResult.status === 'fulfilled' ? paginationTotal(pendingResult) : null
+
+  if (upcomingResult.status === 'fulfilled') {
+    acceptedTotal.value = paginationTotal(upcomingResult)
+    nextClass.value = upcomingResult.value?.items?.[0] || null
+  } else {
+    acceptedTotal.value = null
+    nextClass.value = null
+  }
+
+  if (results.some((result) => result.status === 'rejected')) {
+    appointmentError.value = t('teacherOperations.dashboard.schedule.errorBody')
+  }
+  appointmentLoading.value = false
+}
+
+const loadCourseResource = async () => {
+  courseLoading.value = true
+  courseError.value = ''
+
+  const results = await Promise.allSettled([
+    getCourses({ page: 1, pageSize: 1 }),
+    getCourses({ page: 1, pageSize: 1, status: 'published' })
+  ])
+  const [allResult, publishedResult] = results
+
+  courseTotal.value =
+    allResult.status === 'fulfilled' ? paginationTotal(allResult) : null
+  publishedTotal.value =
+    publishedResult.status === 'fulfilled'
+      ? paginationTotal(publishedResult)
+      : null
+
+  if (results.some((result) => result.status === 'rejected')) {
+    courseError.value = t('teacherOperations.dashboard.studio.errorBody')
+  }
+  courseLoading.value = false
+}
+
+const loadDashboard = async () => {
+  await Promise.allSettled([loadAppointmentResource(), loadCourseResource()])
+}
+
+const goToAppointments = (status = '') =>
+  router.push({
+    name: 'teachingDocking',
+    query: status ? { status } : undefined
+  })
 const goToCourses = () => router.push({ name: 'onlineCourses' })
 const goToCreateCourse = () => router.push({ name: 'uploadCourses' })
 
@@ -173,24 +255,36 @@ onMounted(loadDashboard)
 </script>
 
 <template>
-  <main class="teacher-dashboard mt-36 mx-auto">
+  <main class="teacher-dashboard">
     <section class="welcome-panel">
       <div class="welcome-copy">
-        <p class="eyebrow">TEACHER DESK · 教师工作台</p>
-        <h1>{{ teacherName }}，把今天的中文课教得更有温度。</h1>
-        <p>
-          预约、课堂与课程作品均由平台实时汇总。你只需要专注于学生与教学本身。
-        </p>
+        <p class="eyebrow">{{ t('teacherOperations.dashboard.eyebrow') }}</p>
+        <h1>
+          {{
+            t('teacherOperations.dashboard.title', {
+              name: teacherName
+            })
+          }}
+        </h1>
+        <p>{{ t('teacherOperations.dashboard.lead') }}</p>
         <div class="welcome-actions">
-          <el-button type="primary" size="large" @click="goToAppointments">
-            处理预约
+          <el-button
+            type="primary"
+            size="large"
+            @click="goToAppointments('pending')"
+          >
+            {{ t('teacherOperations.dashboard.actions.appointments') }}
           </el-button>
-          <el-button size="large" @click="goToCreateCourse">创建课程</el-button>
+          <el-button size="large" @click="goToCreateCourse">
+            {{ t('teacherOperations.dashboard.actions.createCourse') }}
+          </el-button>
         </div>
       </div>
 
       <div class="teacher-portrait">
-        <span class="portrait-label">YOUR TEACHING DAY</span>
+        <span class="portrait-label">{{
+          t('teacherOperations.dashboard.eyebrow')
+        }}</span>
         <el-avatar
           :size="94"
           :src="profile.avatarUrl || undefined"
@@ -199,37 +293,32 @@ onMounted(loadDashboard)
           {{ teacherInitial }}
         </el-avatar>
         <strong>{{ teacherName }}</strong>
-        <small>{{ profile.title || '国际中文教育教师' }}</small>
+        <small>{{
+          profile.teacherProfile?.title ||
+          t('teacherOperations.dashboard.profileTitle')
+        }}</small>
         <div v-if="nextClass" class="next-class-chip">
           <VideoCamera />
           <span>
-            下一堂 · {{ nextClass.topic }}
+            {{
+              t('teacherOperations.dashboard.nextClass', {
+                topic: nextClass.topic
+              })
+            }}
             <b>{{ formatTime(nextClass.scheduledStart) }}</b>
           </span>
         </div>
-        <div v-else class="next-class-chip quiet">
+        <div v-else-if="acceptedTotal !== null" class="next-class-chip quiet">
           <CircleCheck />
-          <span>暂无已确认课堂<b>可以安排课程创作</b></span>
+          <span>
+            {{ t('teacherOperations.dashboard.noNextClass') }}
+            <b>{{ t('teacherOperations.dashboard.noNextClassHint') }}</b>
+          </span>
         </div>
       </div>
     </section>
 
-    <el-alert
-      v-if="loadError"
-      class="load-alert"
-      type="error"
-      show-icon
-      :closable="false"
-      :title="loadError"
-    >
-      <template #default>
-        <el-button link type="primary" :icon="Refresh" @click="loadDashboard">
-          重新加载
-        </el-button>
-      </template>
-    </el-alert>
-
-    <section class="stat-grid" v-loading="loading">
+    <section class="stat-grid" aria-live="polite">
       <article
         v-for="stat in stats"
         :key="stat.label"
@@ -248,35 +337,50 @@ onMounted(loadDashboard)
       <section class="panel schedule-panel">
         <header class="panel-header">
           <div>
-            <p>RECENT REQUESTS</p>
-            <h2>近期授课安排</h2>
+            <p>{{ t('teacherOperations.dashboard.schedule.eyebrow') }}</p>
+            <h2>{{ t('teacherOperations.dashboard.schedule.title') }}</h2>
           </div>
-          <el-button text type="primary" @click="goToAppointments">
-            查看全部 <el-icon><Right /></el-icon>
+          <el-button text type="primary" @click="goToAppointments()">
+            {{ t('teacherOperations.dashboard.schedule.viewAll') }}
+            <el-icon><Right /></el-icon>
           </el-button>
         </header>
 
-        <div v-if="loading" class="schedule-list">
+        <el-alert
+          v-if="appointmentError"
+          class="resource-alert"
+          type="error"
+          show-icon
+          :closable="false"
+          :title="t('teacherOperations.dashboard.schedule.errorTitle')"
+          :description="appointmentError"
+        >
+          <template #default>
+            <el-button
+              link
+              type="primary"
+              :icon="Refresh"
+              @click="loadAppointmentResource"
+            >
+              {{ t('teacherOperations.common.retry') }}
+            </el-button>
+          </template>
+        </el-alert>
+
+        <div v-if="appointmentLoading" class="schedule-list">
           <el-skeleton v-for="item in 3" :key="item" :rows="2" animated />
         </div>
-        <div v-else-if="recentAppointments.length" class="schedule-list">
+        <div v-else-if="appointments.length" class="schedule-list">
           <button
-            v-for="appointment in recentAppointments"
+            v-for="appointment in appointments"
             :key="appointment.id"
             type="button"
             class="schedule-row"
-            @click="goToAppointments"
+            @click="goToAppointments(appointment.status)"
           >
             <span class="date-tile">
-              <strong>{{
-                new Date(appointment.scheduledStart).getDate()
-              }}</strong>
-              <small
-                >{{
-                  new Date(appointment.scheduledStart).getMonth() + 1
-                }}
-                月</small
-              >
+              <strong>{{ formatDay(appointment.scheduledStart) }}</strong>
+              <small>{{ formatMonth(appointment.scheduledStart) }}</small>
             </span>
             <span class="schedule-copy">
               <span class="schedule-title">
@@ -289,46 +393,76 @@ onMounted(loadDashboard)
                 </el-tag>
               </span>
               <small>
-                {{ appointment.student?.displayName || '匿名学生' }} ·
-                {{ formatTime(appointment.scheduledStart) }} ·
-                {{ appointment.durationMinutes }} 分钟
+                {{
+                  appointment.student?.displayName ||
+                  t('teacherOperations.dashboard.schedule.anonymousStudent')
+                }}
+                · {{ formatTime(appointment.scheduledStart) }} ·
+                {{
+                  t('teacherOperations.common.minutes', {
+                    count: appointment.durationMinutes
+                  })
+                }}
               </small>
             </span>
             <Right />
           </button>
         </div>
-        <el-empty v-else description="还没有学生预约">
-          <el-button type="primary" @click="goToCourses"
-            >完善公开课程</el-button
-          >
+        <el-empty
+          v-else-if="!appointmentError"
+          :description="t('teacherOperations.dashboard.schedule.emptyTitle')"
+        >
+          <el-button type="primary" @click="goToCourses">
+            {{ t('teacherOperations.dashboard.schedule.emptyAction') }}
+          </el-button>
         </el-empty>
       </section>
 
       <aside class="panel studio-panel">
         <header class="panel-header">
           <div>
-            <p>COURSE STUDIO</p>
-            <h2>课程作品进度</h2>
+            <p>{{ t('teacherOperations.dashboard.studio.eyebrow') }}</p>
+            <h2>{{ t('teacherOperations.dashboard.studio.title') }}</h2>
           </div>
           <el-icon class="studio-mark"><TrendCharts /></el-icon>
         </header>
 
-        <div v-if="courseProgress.length" class="course-progress">
+        <el-skeleton v-if="courseLoading" :rows="2" animated />
+        <el-alert
+          v-else-if="courseError"
+          class="resource-alert studio-alert"
+          type="error"
+          show-icon
+          :closable="false"
+          :title="t('teacherOperations.dashboard.studio.errorTitle')"
+          :description="courseError"
+        >
+          <template #default>
+            <el-button link :icon="Refresh" @click="loadCourseResource">
+              {{ t('teacherOperations.common.retry') }}
+            </el-button>
+          </template>
+        </el-alert>
+        <div v-else-if="courseProgress.length" class="course-progress">
           <div v-for="item in courseProgress" :key="item.status">
             <span><i :class="item.status"></i>{{ item.label }}</span>
             <strong>{{ item.value }}</strong>
           </div>
         </div>
         <p v-else class="no-course-copy">
-          还没有课程作品，从一份教学灵感开始吧。
+          {{ t('teacherOperations.dashboard.studio.empty') }}
         </p>
 
         <button type="button" class="studio-action" @click="goToCourses">
           <Collection />
-          <span
-            ><strong>管理课程作品</strong
-            ><small>查看草稿、审核与发布状态</small></span
-          >
+          <span>
+            <strong>{{
+              t('teacherOperations.dashboard.studio.manageTitle')
+            }}</strong>
+            <small>{{
+              t('teacherOperations.dashboard.studio.manageBody')
+            }}</small>
+          </span>
           <Right />
         </button>
         <button
@@ -337,10 +471,14 @@ onMounted(loadDashboard)
           @click="goToCreateCourse"
         >
           <EditPen />
-          <span
-            ><strong>创建一门新课程</strong
-            ><small>将教学方案沉淀为平台内容</small></span
-          >
+          <span>
+            <strong>{{
+              t('teacherOperations.dashboard.studio.createTitle')
+            }}</strong>
+            <small>{{
+              t('teacherOperations.dashboard.studio.createBody')
+            }}</small>
+          </span>
           <Right />
         </button>
       </aside>
@@ -350,38 +488,41 @@ onMounted(loadDashboard)
 
 <style scoped>
 .teacher-dashboard {
-  --ink: #17364d;
-  --muted: #708391;
-  --line: rgba(26, 72, 96, 0.12);
-  max-width: 1900px;
+  --ink: var(--color-ink, #102a2f);
+  --muted: var(--color-text-muted, #62757a);
+  --line: var(--color-line, rgba(16, 42, 47, 0.14));
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
   padding-bottom: 44px;
   color: var(--ink);
 }
 
 .welcome-panel {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 350px;
-  gap: 54px;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  gap: 48px;
   align-items: center;
   overflow: hidden;
   min-height: 300px;
-  padding: 48px 56px;
-  border-radius: 28px;
-  color: #f7fcfd;
+  border-radius: var(--radius-hero, 24px);
+  padding: 46px 52px;
+  color: #fffdf7;
   background:
     radial-gradient(
       circle at 82% 16%,
-      rgba(154, 224, 220, 0.3),
-      transparent 22%
+      rgba(184, 138, 59, 0.2),
+      transparent 24%
     ),
     repeating-linear-gradient(
       145deg,
       transparent 0 25px,
       rgba(255, 255, 255, 0.025) 25px 26px
     ),
-    #173f53;
-  box-shadow: 0 26px 65px rgba(22, 70, 91, 0.2);
+    var(--color-ink, #102a2f);
+  box-shadow: var(--shadow-raised, 0 20px 54px rgba(16, 42, 47, 0.16));
 }
+
 .eyebrow,
 .panel-header p,
 .portrait-label {
@@ -389,82 +530,102 @@ onMounted(loadDashboard)
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.17em;
+  text-transform: uppercase;
 }
+
 .eyebrow {
-  color: #8ee0e3;
+  color: #d6b56f;
 }
+
 .welcome-copy h1 {
   max-width: 800px;
   margin: 15px 0 0;
-  font-family: 'STKaiti', 'KaiTi', serif;
-  font-size: clamp(34px, 3vw, 52px);
+  font-family: var(--font-display);
+  font-size: clamp(34px, 4vw, 52px);
   line-height: 1.18;
 }
+
 .welcome-copy > p:last-of-type {
   max-width: 720px;
   margin: 18px 0 0;
-  color: rgba(239, 250, 252, 0.7);
+  color: rgba(255, 253, 247, 0.72);
   font-size: 15px;
   line-height: 1.75;
 }
+
 .welcome-actions {
   display: flex;
   gap: 10px;
   margin-top: 28px;
 }
+
+.welcome-actions :deep(.el-button) {
+  min-height: 44px;
+}
+
 .welcome-actions :deep(.el-button + .el-button) {
   margin-left: 0;
 }
 
 .teacher-portrait {
-  position: relative;
   display: flex;
+  min-width: 0;
   flex-direction: column;
   align-items: center;
+  border: 1px solid rgba(255, 253, 247, 0.15);
+  border-radius: var(--radius-card, 16px);
   padding: 23px 22px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 24px;
-  background: rgba(255, 255, 255, 0.07);
-  backdrop-filter: blur(12px);
+  background: rgba(255, 253, 247, 0.07);
 }
+
 .portrait-label {
-  color: rgba(207, 244, 245, 0.72);
+  color: rgba(214, 181, 111, 0.82);
 }
+
 .portrait-avatar {
   margin: 18px 0 12px;
-  border: 3px solid rgba(255, 255, 255, 0.2);
+  border: 3px solid rgba(255, 253, 247, 0.2);
 }
+
 .teacher-portrait > strong {
+  font-family: var(--font-display);
   font-size: 21px;
 }
+
 .teacher-portrait > small {
   margin-top: 3px;
-  color: rgba(255, 255, 255, 0.62);
+  color: rgba(255, 253, 247, 0.65);
 }
+
 .next-class-chip {
   display: flex;
   width: 100%;
   gap: 10px;
   align-items: center;
   margin-top: 20px;
+  border-radius: var(--radius-control, 10px);
   padding: 12px 14px;
-  border-radius: 14px;
-  color: #17465b;
-  background: #a9e4e4;
+  color: var(--ink);
+  background: #d9c99e;
 }
+
 .next-class-chip.quiet {
-  background: rgba(255, 255, 255, 0.13);
-  color: #f1fafb;
+  color: #fffdf7;
+  background: rgba(255, 253, 247, 0.12);
 }
+
 .next-class-chip svg {
   width: 22px;
+  flex: 0 0 auto;
 }
+
 .next-class-chip span {
   display: flex;
   min-width: 0;
   flex-direction: column;
   font-size: 11px;
 }
+
 .next-class-chip b {
   overflow: hidden;
   margin-top: 2px;
@@ -472,63 +633,75 @@ onMounted(loadDashboard)
   white-space: nowrap;
 }
 
-.load-alert {
-  margin-top: 20px;
-}
 .stat-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 18px;
-  margin-top: 22px;
+  gap: 16px;
+  margin-top: 20px;
 }
+
 .stat-card {
   display: flex;
-  gap: 17px;
+  min-width: 0;
+  gap: 16px;
   align-items: center;
-  padding: 22px 23px;
   border: 1px solid var(--line);
-  border-radius: 20px;
-  background: #fff;
-  box-shadow: 0 12px 28px rgba(30, 77, 96, 0.07);
+  border-radius: var(--radius-card, 16px);
+  padding: 20px;
+  background: #fffdf7;
+  box-shadow: 0 10px 26px rgba(16, 42, 47, 0.06);
 }
+
 .stat-icon {
   display: grid;
   width: 48px;
   height: 48px;
   flex: 0 0 auto;
   place-items: center;
-  border-radius: 15px;
-  color: #176b87;
-  background: #dff2f4;
+  border-radius: var(--radius-control, 10px);
+  color: var(--color-jade, #2f746b);
+  background: #dce9e2;
 }
+
 .stat-icon svg {
   width: 23px;
 }
-.stat-card.amber .stat-icon {
-  color: #9b6506;
-  background: #fff0c9;
+
+.stat-card.gold .stat-icon {
+  color: #7a5915;
+  background: #f0e4c3;
 }
-.stat-card.teal .stat-icon {
-  color: #08755a;
-  background: #d7f3e8;
+
+.stat-card.cinnabar .stat-icon {
+  color: var(--color-cinnabar, #b64738);
+  background: #f3ded8;
 }
-.stat-card.green .stat-icon {
-  color: #547112;
-  background: #eaf2d2;
+
+.stat-card.ink .stat-icon {
+  color: #fffdf7;
+  background: var(--ink);
 }
+
 .stat-card > div {
   display: grid;
-  grid-template-columns: auto 1fr;
+  min-width: 0;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: baseline;
-  column-gap: 10px;
+  column-gap: 9px;
 }
+
 .stat-card strong {
-  font-family: Georgia, serif;
-  font-size: 31px;
+  font-family: var(--font-display);
+  font-size: 30px;
 }
+
 .stat-card span {
+  overflow: hidden;
   font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
+
 .stat-card small {
   grid-column: 1 / -1;
   margin-top: 3px;
@@ -538,18 +711,21 @@ onMounted(loadDashboard)
 
 .dashboard-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.65fr) minmax(320px, 0.7fr);
+  grid-template-columns: minmax(0, 1.55fr) minmax(300px, 0.72fr);
   gap: 20px;
   margin-top: 20px;
 }
+
 .panel {
+  min-width: 0;
   overflow: hidden;
-  padding: 26px;
   border: 1px solid var(--line);
-  border-radius: 22px;
-  background: #fff;
-  box-shadow: 0 14px 32px rgba(30, 77, 96, 0.07);
+  border-radius: var(--radius-card, 16px);
+  padding: 26px;
+  background: #fffdf7;
+  box-shadow: 0 12px 30px rgba(16, 42, 47, 0.07);
 }
+
 .panel-header {
   display: flex;
   gap: 18px;
@@ -557,194 +733,309 @@ onMounted(loadDashboard)
   justify-content: space-between;
   margin-bottom: 20px;
 }
+
 .panel-header p {
-  color: #5792a5;
+  color: var(--color-cinnabar, #b64738);
 }
+
 .panel-header h2 {
   margin: 4px 0 0;
+  font-family: var(--font-display);
   font-size: 24px;
+}
+
+.resource-alert {
+  margin-bottom: 18px;
 }
 
 .schedule-list {
   display: grid;
   gap: 9px;
 }
+
 .schedule-row {
   display: grid;
   grid-template-columns: 54px minmax(0, 1fr) 18px;
   gap: 14px;
   align-items: center;
   width: 100%;
-  padding: 12px 14px;
+  min-height: 72px;
   border: 1px solid transparent;
-  border-radius: 15px;
+  border-radius: var(--radius-control, 10px);
+  padding: 10px 14px;
   text-align: left;
   color: inherit;
-  background: #f6f9f9;
+  background: #f2f1e9;
+  cursor: pointer;
   transition: 170ms ease;
 }
+
 .schedule-row:hover {
-  border-color: rgba(26, 107, 134, 0.19);
-  background: #eff7f8;
+  border-color: rgba(47, 116, 107, 0.22);
+  background: #e9efe8;
   transform: translateX(3px);
 }
+
+.schedule-row:focus-visible,
+.studio-action:focus-visible {
+  outline: 3px solid var(--color-focus, #1769d2);
+  outline-offset: 2px;
+}
+
 .schedule-row > svg {
   width: 17px;
-  color: #84a0ab;
+  color: var(--muted);
 }
+
 .date-tile {
   display: flex;
   height: 54px;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  border-radius: 13px;
-  color: #185a73;
-  background: #dceff2;
+  border-radius: var(--radius-control, 10px);
+  color: var(--color-jade, #2f746b);
+  background: #dce9e2;
 }
+
 .date-tile strong {
-  font-family: Georgia, serif;
+  font-family: var(--font-display);
   font-size: 22px;
   line-height: 1;
 }
+
 .date-tile small {
   margin-top: 2px;
   font-size: 10px;
 }
+
 .schedule-copy {
   display: flex;
   min-width: 0;
   flex-direction: column;
 }
+
 .schedule-title {
   display: flex;
   gap: 10px;
   align-items: center;
   justify-content: space-between;
 }
+
 .schedule-title strong {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
 .schedule-copy > small {
+  overflow: hidden;
   margin-top: 6px;
   color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .studio-panel {
-  color: #f4fbfc;
+  color: #fffdf7;
   background:
     radial-gradient(
       circle at 100% 0,
-      rgba(133, 212, 216, 0.2),
-      transparent 32%
+      rgba(184, 138, 59, 0.18),
+      transparent 34%
     ),
-    #183f52;
+    var(--color-ink, #102a2f);
 }
-.studio-panel .panel-header p {
-  color: #84d5da;
-}
+
+.studio-panel .panel-header p,
 .studio-mark {
-  color: #96dfe2;
+  color: #d6b56f;
+}
+
+.studio-mark {
   font-size: 27px;
 }
+
+.studio-alert :deep(.el-alert__content) {
+  min-width: 0;
+}
+
 .course-progress {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 9px;
   margin-bottom: 18px;
 }
+
 .course-progress > div {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  border: 1px solid rgba(255, 253, 247, 0.1);
+  border-radius: var(--radius-control, 10px);
   padding: 10px 12px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(255, 253, 247, 0.06);
 }
+
 .course-progress span {
   display: flex;
   gap: 7px;
   align-items: center;
-  color: rgba(255, 255, 255, 0.72);
+  color: rgba(255, 253, 247, 0.72);
   font-size: 11px;
 }
+
 .course-progress i {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #abc0c8;
+  background: #b6aaa0;
 }
+
 .course-progress i.published {
-  background: #4bd49e;
+  background: #77c4a3;
 }
-.course-progress i.pending {
-  background: #f1bb50;
-}
-.course-progress i.rejected {
-  background: #ec7d85;
-}
+
 .no-course-copy {
-  color: rgba(255, 255, 255, 0.64);
+  color: rgba(255, 253, 247, 0.65);
 }
+
 .studio-action {
   display: grid;
-  grid-template-columns: 38px 1fr 17px;
+  grid-template-columns: 38px minmax(0, 1fr) 17px;
   gap: 12px;
   align-items: center;
   width: 100%;
+  min-height: 68px;
   margin-top: 9px;
+  border: 1px solid rgba(255, 253, 247, 0.12);
+  border-radius: var(--radius-control, 10px);
   padding: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 15px;
   text-align: left;
-  color: #eaf8fa;
-  background: rgba(255, 255, 255, 0.07);
+  color: #fffdf7;
+  background: rgba(255, 253, 247, 0.07);
+  cursor: pointer;
   transition: 180ms ease;
 }
+
 .studio-action:hover {
-  background: rgba(255, 255, 255, 0.13);
+  background: rgba(255, 253, 247, 0.13);
   transform: translateY(-2px);
 }
+
 .studio-action.accent {
-  color: #153f52;
-  background: #a9e2e3;
+  color: var(--ink);
+  background: #d9c99e;
 }
+
 .studio-action > svg:first-child {
   width: 25px;
 }
+
 .studio-action > svg:last-child {
   width: 16px;
 }
+
 .studio-action span {
   display: flex;
+  min-width: 0;
   flex-direction: column;
 }
+
 .studio-action small {
   margin-top: 3px;
   color: inherit;
-  opacity: 0.66;
+  opacity: 0.68;
   font-size: 10px;
 }
 
-@media (max-width: 1280px) {
+@media (max-width: 1080px) {
   .stat-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
   .dashboard-grid {
     grid-template-columns: 1fr;
   }
 }
 
-@media (max-width: 900px) {
+@media (max-width: 820px) {
   .welcome-panel {
     grid-template-columns: 1fr;
     padding: 38px 30px;
   }
+
   .teacher-portrait {
     display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .teacher-dashboard {
+    padding-bottom: 28px;
+  }
+
+  .welcome-panel {
+    border-radius: 0;
+    padding: 34px 20px;
+  }
+
+  .welcome-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .welcome-actions :deep(.el-button) {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .stat-grid {
+    grid-template-columns: 1fr;
+    padding-inline: 16px;
+  }
+
+  .dashboard-grid {
+    padding-inline: 16px;
+  }
+
+  .panel {
+    padding: 20px 16px;
+  }
+
+  .panel-header {
+    align-items: flex-start;
+  }
+
+  .schedule-row {
+    grid-template-columns: 48px minmax(0, 1fr);
+    gap: 10px;
+    padding-inline: 10px;
+  }
+
+  .schedule-row > svg {
+    display: none;
+  }
+
+  .date-tile {
+    height: 48px;
+  }
+
+  .schedule-title {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .course-progress {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .schedule-row,
+  .studio-action {
+    transition: none;
   }
 }
 </style>

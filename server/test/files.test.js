@@ -164,6 +164,50 @@ test('validated image upload is public while metadata and deletion remain owned'
   assert.equal(storage.objects.has(storage.promotions[0].destinationKey), false)
 })
 
+test('a course cover file cannot be deleted while a course references it', async (t) => {
+  const { app, db, storage } = await createTestApp(t)
+  const teacher = await addUser(db, 'teacher')
+  const intent = await createIntent(app, teacher, {
+    category: 'course_cover',
+    originalName: 'course-cover.png'
+  })
+  assert.equal(intent.response.statusCode, 201)
+  storage.putFromUrl(intent.body.data.uploadUrl, PNG)
+  const completed = await app.inject({
+    method: 'POST',
+    url: `/api/v1/files/upload-intents/${intent.body.data.id}/complete`,
+    headers: teacher.headers
+  })
+  assert.equal(completed.statusCode, 201)
+  const file = completed.json().data
+  const fileRow = await db
+    .prepare('SELECT * FROM files WHERE id = ?')
+    .get(file.id)
+
+  await db
+    .prepare(
+      `INSERT INTO courses (id, teacher_id, title, cover_file_id)
+       VALUES (?, ?, ?, ?)`
+    )
+    .run(randomUUID(), teacher.id, '引用封面的课程', file.id)
+
+  const blocked = await app.inject({
+    method: 'DELETE',
+    url: `/api/v1/files/${file.id}`,
+    headers: teacher.headers
+  })
+  assert.equal(blocked.statusCode, 409)
+  assert.equal(
+    (
+      await db
+        .prepare('SELECT COUNT(*) AS count FROM files WHERE id = ?')
+        .get(file.id)
+    ).count,
+    1
+  )
+  assert.equal(storage.objects.has(fileRow.storage_key), true)
+})
+
 test('magic-byte validation rejects disguised files and protects private material', async (t) => {
   const { app, storage } = await createTestApp(t)
   const teacher = await addUser(app.db, 'teacher')

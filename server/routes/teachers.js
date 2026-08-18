@@ -77,7 +77,10 @@ function courseData(row) {
     description: row.description,
     level: row.level,
     category: row.category,
-    coverUrl: row.cover_url ?? null,
+    coverFileId: row.cover_file_id ?? null,
+    coverUrl: row.cover_file_id
+      ? `/api/v1/files/${row.cover_file_id}/content`
+      : (row.cover_url ?? null),
     durationMinutes: row.duration_minutes,
     priceCents: row.price_cents,
     capacity: row.capacity,
@@ -212,7 +215,7 @@ export async function teacherRoutes(app) {
     const courses = await db
       .prepare(
         `SELECT
-          id, title, summary, description, level, category, cover_url,
+          id, title, summary, description, level, category, cover_url, cover_file_id,
           duration_minutes, price_cents, capacity, published_at,
           created_at, updated_at
         FROM courses

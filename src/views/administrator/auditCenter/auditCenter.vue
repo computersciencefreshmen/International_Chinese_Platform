@@ -1,5 +1,6 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import {
   Check,
@@ -8,9 +9,12 @@ import {
   Search
 } from '@element-plus/icons-vue'
 
+import { useRoute } from 'vue-router'
 import { getCourseReviewQueue, reviewCourse } from '@/api/platform'
 import TeacherVerificationPanel from './teacherVerificationPanel.vue'
 
+const { locale, t } = useI18n()
+const route = useRoute()
 const reviewMode = ref('courses')
 const queue = ref([])
 const loading = ref(false)
@@ -26,56 +30,84 @@ const reviewDialogVisible = ref(false)
 const reviewAction = ref('approve')
 const reviewNote = ref('')
 const reviewing = ref(false)
+let requestSequence = 0
+const queryValue = (value) =>
+  Array.isArray(value) ? String(value[0] || '') : String(value || '')
+const notificationCourseId = computed(() => queryValue(route.query.courseId))
 
-const statusTabs = [
-  { label: '待审核', value: 'pending' },
-  { label: '已通过', value: 'published' },
-  { label: '已驳回', value: 'rejected' }
-]
-
+const dateLocale = computed(() => (locale.value === 'zh' ? 'zh-CN' : 'en-US'))
+const statusTabs = computed(() =>
+  ['pending', 'published', 'rejected'].map((value) => ({
+    value,
+    label: t('administratorOperations.audit.statuses.' + value)
+  }))
+)
 const totalPages = computed(() =>
   Math.max(1, Math.ceil(total.value / pageSize))
 )
-
-const statusMeta = {
-  pending: { label: '待审核', type: 'warning' },
-  published: { label: '已发布', type: 'success' },
-  rejected: { label: '已驳回', type: 'danger' },
-  draft: { label: '草稿', type: 'info' },
-  archived: { label: '已归档', type: 'info' }
+const statusType = {
+  pending: 'warning',
+  published: 'success',
+  rejected: 'danger',
+  draft: 'info',
+  archived: 'info'
 }
+const statusLabel = (value) =>
+  t('administratorOperations.audit.statuses.' + value, value)
 
-const formatTime = (value) =>
-  value
-    ? new Intl.DateTimeFormat('zh-CN', {
+const formatTime = (value) => {
+  const date = new Date(value)
+  return !value || Number.isNaN(date.getTime())
+    ? '—'
+    : new Intl.DateTimeFormat(dateLocale.value, {
         dateStyle: 'medium',
         timeStyle: 'short'
-      }).format(new Date(value))
-    : '—'
-
-const errorMessage = (error, fallback) =>
-  error?.response?.data?.msg || error?.message || fallback
+      }).format(date)
+}
+const formatPrice = (priceCents) =>
+  new Intl.NumberFormat(dateLocale.value, {
+    style: 'currency',
+    currency: 'CNY',
+    maximumFractionDigits: 0
+  }).format(Number(priceCents || 0) / 100)
+const localizedError = (error, key) =>
+  locale.value === 'zh' && error?.response?.data?.msg
+    ? error.response.data.msg
+    : t(key)
 
 const loadQueue = async ({ resetPage = false } = {}) => {
   if (resetPage) currentPage.value = 1
+  const sequence = ++requestSequence
+  const targetCourseId = notificationCourseId.value
   loading.value = true
   loadError.value = ''
-
   try {
     const result = await getCourseReviewQueue({
       page: currentPage.value,
       pageSize,
       status: status.value,
-      search: search.value.trim() || undefined
+      search: search.value.trim() || undefined,
+      courseId: targetCourseId || undefined
     })
-    queue.value = result?.items ?? []
-    total.value = result?.pagination?.total ?? 0
+    if (sequence !== requestSequence) return
+    queue.value = Array.isArray(result?.items) ? result.items : []
+    total.value = Number(result?.pagination?.total || 0)
+    if (targetCourseId) {
+      const targetItem = queue.value.find(
+        (item) => item.course?.id === targetCourseId
+      )
+      if (targetItem) openDetail(targetItem)
+    }
   } catch (error) {
+    if (sequence !== requestSequence) return
     queue.value = []
     total.value = 0
-    loadError.value = errorMessage(error, '审核列表加载失败')
+    loadError.value = localizedError(
+      error,
+      'administratorOperations.audit.loadError'
+    )
   } finally {
-    loading.value = false
+    if (sequence === requestSequence) loading.value = false
   }
 }
 
@@ -83,25 +115,21 @@ const selectStatus = (value) => {
   status.value = value
   loadQueue({ resetPage: true })
 }
-
 const openDetail = (item) => {
   selectedItem.value = item
   detailVisible.value = true
 }
-
 const openReview = (item, action) => {
   selectedItem.value = item
   reviewAction.value = action
   reviewNote.value = ''
   reviewDialogVisible.value = true
 }
-
 const submitReview = async () => {
   if (reviewAction.value === 'reject' && !reviewNote.value.trim()) {
-    ElMessage.warning('驳回课程时必须填写具体修改意见')
+    ElMessage.warning(t('administratorOperations.audit.rejectNoteRequired'))
     return
   }
-
   reviewing.value = true
   try {
     await reviewCourse(selectedItem.value.course.id, {
@@ -109,77 +137,104 @@ const submitReview = async () => {
       note: reviewNote.value.trim()
     })
     ElMessage.success(
-      reviewAction.value === 'approve' ? '课程已审核通过' : '课程已驳回'
+      t(
+        reviewAction.value === 'approve'
+          ? 'administratorOperations.audit.approveSuccess'
+          : 'administratorOperations.audit.rejectSuccess'
+      )
     )
     reviewDialogVisible.value = false
     detailVisible.value = false
     await loadQueue()
   } catch (error) {
-    ElMessage.error(errorMessage(error, '审核提交失败'))
+    ElMessage.error(
+      localizedError(error, 'administratorOperations.audit.submitError')
+    )
   } finally {
     reviewing.value = false
   }
 }
 
-onMounted(() => loadQueue())
+watch(
+  () => notificationCourseId.value,
+  (courseId) => {
+    if (courseId) {
+      reviewMode.value = 'courses'
+      status.value = 'pending'
+      currentPage.value = 1
+    }
+    void loadQueue()
+  },
+  { immediate: true }
+)
 </script>
 
 <template>
   <section class="audit-page">
     <header class="audit-header">
       <div>
-        <p>QUALITY CONTROL</p>
-        <h1>平台审核中心</h1>
-        <span>课程发布与教师身份决定都会留存审核人、时间和审计记录。</span>
+        <p>{{ t('administratorOperations.audit.eyebrow') }}</p>
+        <h1>{{ t('administratorOperations.audit.title') }}</h1>
+        <span>{{ t('administratorOperations.audit.description') }}</span>
       </div>
-      <div class="pending-badge">
-        <el-icon><DocumentChecked /></el-icon>
-        <strong>{{
-          reviewMode === 'courses' && status === 'pending' ? total : '双轨'
-        }}</strong>
-        <span>课程 · 教师</span>
+      <div class="audit-mark" aria-hidden="true">
+        <DocumentChecked />
       </div>
     </header>
 
-    <nav class="audit-domain-tabs" aria-label="审核类型">
+    <nav
+      class="domain-tabs"
+      :aria-label="t('administratorOperations.audit.domainLabel')"
+    >
       <button
         type="button"
         :class="{ active: reviewMode === 'courses' }"
         @click="reviewMode = 'courses'"
       >
-        课程内容审核
+        {{ t('administratorOperations.audit.courseTab') }}
       </button>
       <button
         type="button"
         :class="{ active: reviewMode === 'teachers' }"
         @click="reviewMode = 'teachers'"
       >
-        教师身份认证
+        {{ t('administratorOperations.audit.teacherTab') }}
       </button>
     </nav>
 
     <template v-if="reviewMode === 'courses'">
       <div class="audit-toolbar">
-        <div class="status-tabs">
+        <div class="status-tabs" role="tablist">
           <button
             v-for="tab in statusTabs"
             :key="tab.value"
             type="button"
+            role="tab"
+            :aria-selected="status === tab.value"
             :class="{ active: status === tab.value }"
             @click="selectStatus(tab.value)"
           >
             {{ tab.label }}
           </button>
         </div>
-        <el-input
-          v-model="search"
-          clearable
-          class="audit-search"
-          placeholder="搜索课程或教师"
-          :prefix-icon="Search"
-          @keyup.enter="loadQueue({ resetPage: true })"
-          @clear="loadQueue({ resetPage: true })"
-        />
+        <form
+          role="search"
+          class="search-form"
+          @submit.prevent="loadQueue({ resetPage: true })"
+        >
+          <el-input
+            v-model="search"
+            clearable
+            maxlength="160"
+            :placeholder="t('administratorOperations.audit.searchPlaceholder')"
+            :aria-label="t('administratorOperations.common.search')"
+            :prefix-icon="Search"
+            @clear="loadQueue({ resetPage: true })"
+          />
+          <el-button native-type="submit" type="primary">
+            {{ t('administratorOperations.common.search') }}
+          </el-button>
+        </form>
       </div>
 
       <el-alert
@@ -192,23 +247,24 @@ onMounted(() => loadQueue())
       >
         <template #default>
           <el-button link type="primary" :icon="Refresh" @click="loadQueue()">
-            重新加载
+            {{ t('administratorOperations.common.retry') }}
           </el-button>
         </template>
       </el-alert>
 
-      <div class="table-shell">
+      <div class="desktop-table">
         <el-table v-loading="loading" :data="queue" row-key="course.id">
-          <el-table-column label="课程" min-width="280">
+          <el-table-column
+            :label="t('administratorOperations.audit.course')"
+            min-width="280"
+          >
             <template #default="{ row }">
               <button
                 type="button"
                 class="course-cell"
                 @click="openDetail(row)"
               >
-                <span class="course-monogram">{{
-                  row.course.title.slice(0, 1)
-                }}</span>
+                <span class="course-rule" aria-hidden="true"></span>
                 <span>
                   <strong>{{ row.course.title }}</strong>
                   <small
@@ -218,53 +274,120 @@ onMounted(() => loadQueue())
               </button>
             </template>
           </el-table-column>
-          <el-table-column label="授课教师" min-width="180">
+          <el-table-column
+            :label="t('administratorOperations.audit.teacher')"
+            min-width="180"
+          >
             <template #default="{ row }">
               <strong>{{ row.course.teacher.displayName }}</strong>
-              <small class="muted">{{
-                row.course.teacher.school || '未填写机构'
-              }}</small>
+              <small class="muted">
+                {{
+                  row.course.teacher.school ||
+                  t('administratorOperations.audit.institutionMissing')
+                }}
+              </small>
             </template>
           </el-table-column>
-          <el-table-column label="提交/更新时间" min-width="180">
+          <el-table-column
+            :label="t('administratorOperations.audit.submittedAt')"
+            min-width="180"
+          >
             <template #default="{ row }">{{
               formatTime(row.submittedAt)
             }}</template>
           </el-table-column>
-          <el-table-column label="状态" width="110">
+          <el-table-column
+            :label="t('administratorOperations.audit.status')"
+            width="130"
+          >
             <template #default="{ row }">
-              <el-tag :type="statusMeta[row.course.status]?.type">
-                {{ statusMeta[row.course.status]?.label || row.course.status }}
+              <el-tag :type="statusType[row.course.status] || 'info'">
+                {{ statusLabel(row.course.status) }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="260" fixed="right">
+          <el-table-column
+            :label="t('administratorOperations.audit.actions')"
+            width="270"
+            fixed="right"
+          >
             <template #default="{ row }">
-              <el-button @click="openDetail(row)">查看详情</el-button>
+              <el-button @click="openDetail(row)">
+                {{ t('administratorOperations.common.viewDetails') }}
+              </el-button>
               <template v-if="row.course.status === 'pending'">
                 <el-button
                   type="success"
                   plain
                   @click="openReview(row, 'approve')"
                 >
-                  通过
+                  {{ t('administratorOperations.audit.approve') }}
                 </el-button>
                 <el-button
                   type="danger"
                   plain
                   @click="openReview(row, 'reject')"
                 >
-                  驳回
+                  {{ t('administratorOperations.audit.reject') }}
                 </el-button>
               </template>
             </template>
           </el-table-column>
           <template #empty>
-            <el-empty
-              :description="`暂无${statusMeta[status]?.label || ''}课程`"
-            />
+            <el-empty :description="t('administratorOperations.audit.empty')" />
           </template>
         </el-table>
+      </div>
+
+      <div v-loading="loading" class="mobile-cards">
+        <article v-for="item in queue" :key="item.course.id">
+          <header>
+            <div>
+              <small
+                >{{ item.course.category }} · {{ item.course.level }}</small
+              >
+              <h2>{{ item.course.title }}</h2>
+            </div>
+            <el-tag :type="statusType[item.course.status] || 'info'">
+              {{ statusLabel(item.course.status) }}
+            </el-tag>
+          </header>
+          <dl>
+            <div>
+              <dt>{{ t('administratorOperations.audit.teacher') }}</dt>
+              <dd>{{ item.course.teacher.displayName }}</dd>
+            </div>
+            <div>
+              <dt>{{ t('administratorOperations.audit.submittedAt') }}</dt>
+              <dd>{{ formatTime(item.submittedAt) }}</dd>
+            </div>
+          </dl>
+          <div class="card-actions">
+            <el-button @click="openDetail(item)">
+              {{ t('administratorOperations.common.viewDetails') }}
+            </el-button>
+            <template v-if="item.course.status === 'pending'">
+              <el-button
+                type="success"
+                plain
+                @click="openReview(item, 'approve')"
+              >
+                {{ t('administratorOperations.audit.approve') }}
+              </el-button>
+              <el-button
+                type="danger"
+                plain
+                @click="openReview(item, 'reject')"
+              >
+                {{ t('administratorOperations.audit.reject') }}
+              </el-button>
+            </template>
+          </div>
+        </article>
+        <el-empty
+          v-if="!loading && !queue.length"
+          :description="t('administratorOperations.audit.empty')"
+        />
       </div>
 
       <el-pagination
@@ -290,36 +413,51 @@ onMounted(() => loadQueue())
             <h2>{{ selectedItem?.course.title }}</h2>
           </div>
         </template>
-
         <article v-if="selectedItem" class="review-detail">
           <div class="detail-hero">
             <span>{{ selectedItem.course.category }}</span>
             <el-tag
-              :type="statusMeta[selectedItem.course.status]?.type"
+              :type="statusType[selectedItem.course.status] || 'info'"
               effect="dark"
             >
-              {{ statusMeta[selectedItem.course.status]?.label }}
+              {{ statusLabel(selectedItem.course.status) }}
             </el-tag>
           </div>
           <section>
-            <h3>课程摘要</h3>
-            <p>{{ selectedItem.course.summary || '暂无摘要' }}</p>
+            <h3>{{ t('administratorOperations.audit.summary') }}</h3>
+            <p>
+              {{
+                selectedItem.course.summary ||
+                t('administratorOperations.audit.noSummary')
+              }}
+            </p>
           </section>
           <section>
-            <h3>详细介绍</h3>
+            <h3>{{ t('administratorOperations.audit.descriptionLabel') }}</h3>
             <p class="pre-line">
-              {{ selectedItem.course.description || '暂无详细介绍' }}
+              {{
+                selectedItem.course.description ||
+                t('administratorOperations.audit.noDescription')
+              }}
             </p>
           </section>
           <div class="facts">
-            <span>教师：{{ selectedItem.course.teacher.displayName }}</span>
-            <span>时长：{{ selectedItem.course.durationMinutes }} 分钟</span>
-            <span>容量：{{ selectedItem.course.capacity }} 人</span>
-            <span
-              >价格：¥{{
-                (selectedItem.course.priceCents / 100).toFixed(0)
-              }}</span
-            >
+            <span>{{ selectedItem.course.teacher.displayName }}</span>
+            <span>{{
+              t('administratorOperations.audit.duration', {
+                count: selectedItem.course.durationMinutes
+              })
+            }}</span>
+            <span>{{
+              t('administratorOperations.audit.capacity', {
+                count: selectedItem.course.capacity
+              })
+            }}</span>
+            <span>{{
+              t('administratorOperations.audit.referencePrice', {
+                price: formatPrice(selectedItem.course.priceCents)
+              })
+            }}</span>
           </div>
           <el-alert
             v-if="selectedItem.latestReview"
@@ -328,7 +466,13 @@ onMounted(() => loadQueue())
                 ? 'success'
                 : 'warning'
             "
-            :title="`最近审核：${selectedItem.latestReview.note || '无备注'}`"
+            :title="
+              t('administratorOperations.audit.latestReview', {
+                note:
+                  selectedItem.latestReview.note ||
+                  t('administratorOperations.audit.noReviewNote')
+              })
+            "
             :closable="false"
             show-icon
           />
@@ -341,14 +485,14 @@ onMounted(() => loadQueue())
               plain
               @click="openReview(selectedItem, 'reject')"
             >
-              驳回并给出意见
+              {{ t('administratorOperations.audit.reject') }}
             </el-button>
             <el-button
               type="success"
               :icon="Check"
               @click="openReview(selectedItem, 'approve')"
             >
-              审核通过
+              {{ t('administratorOperations.audit.approve') }}
             </el-button>
           </div>
         </article>
@@ -356,30 +500,47 @@ onMounted(() => loadQueue())
 
       <el-dialog
         v-model="reviewDialogVisible"
-        :title="reviewAction === 'approve' ? '确认通过课程' : '驳回课程并反馈'"
-        width="min(500px, 92vw)"
+        :title="
+          t(
+            reviewAction === 'approve'
+              ? 'administratorOperations.audit.approveTitle'
+              : 'administratorOperations.audit.rejectTitle'
+          )
+        "
+        width="min(500px, calc(100vw - 24px))"
       >
         <p class="dialog-course">{{ selectedItem?.course.title }}</p>
         <el-input
           v-model="reviewNote"
           type="textarea"
           :rows="4"
+          :aria-label="
+            t(
+              reviewAction === 'approve'
+                ? 'administratorOperations.audit.approveTitle'
+                : 'administratorOperations.audit.rejectTitle'
+            )
+          "
           maxlength="2000"
           show-word-limit
           :placeholder="
-            reviewAction === 'approve'
-              ? '可选：记录审核依据或发布建议'
-              : '必填：请写明需要教师修改的具体内容'
+            t(
+              reviewAction === 'approve'
+                ? 'administratorOperations.audit.approvePlaceholder'
+                : 'administratorOperations.audit.rejectPlaceholder'
+            )
           "
         />
         <template #footer>
-          <el-button @click="reviewDialogVisible = false">取消</el-button>
+          <el-button @click="reviewDialogVisible = false">{{
+            t('administratorOperations.common.cancel')
+          }}</el-button>
           <el-button
             :type="reviewAction === 'approve' ? 'success' : 'danger'"
             :loading="reviewing"
             @click="submitReview"
           >
-            确认{{ reviewAction === 'approve' ? '通过' : '驳回' }}
+            {{ t('administratorOperations.common.confirm') }}
           </el-button>
         </template>
       </el-dialog>
@@ -391,149 +552,120 @@ onMounted(() => loadQueue())
 
 <style scoped>
 .audit-page {
-  min-height: calc(100vh - 110px);
-  padding: 26px;
-  color: #183153;
-  background: #f6faff;
+  min-width: 0;
+  color: var(--color-ink);
 }
-
 .audit-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 24px;
-  padding: 26px 30px;
-  border-radius: 22px;
-  color: white;
-  background: linear-gradient(125deg, #163b65, #1e87b8);
-  box-shadow: 0 18px 40px rgba(19, 69, 103, 0.18);
+  padding: clamp(26px, 4vw, 44px);
+  border-radius: var(--radius-lg);
+  color: var(--color-surface);
+  background: linear-gradient(120deg, var(--color-ink), var(--color-ink-soft));
+  box-shadow: var(--shadow-md);
 }
-
 .audit-header p,
 .drawer-eyebrow {
   margin: 0 0 6px;
-  font-size: 11px;
+  color: var(--color-gold);
+  font-size: 0.72rem;
   font-weight: 800;
-  letter-spacing: 0.2em;
-  opacity: 0.75;
+  letter-spacing: 0.18em;
 }
-
 .audit-header h1,
 .drawer-eyebrow + h2 {
   margin: 0;
+  font-family: var(--font-display);
 }
-
 .audit-header > div > span {
   display: block;
+  max-width: 760px;
   margin-top: 10px;
-  opacity: 0.82;
+  color: rgb(255 253 247 / 74%);
 }
-
-.pending-badge {
+.audit-mark {
   display: grid;
-  grid-template-columns: auto auto;
-  align-items: center;
-  gap: 0 10px;
-  min-width: 130px;
-  padding: 14px 18px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.1);
+  width: 76px;
+  height: 76px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid rgb(255 253 247 / 24%);
+  color: var(--color-gold);
 }
-
-.pending-badge .el-icon {
-  grid-row: span 2;
-  font-size: 30px;
+.audit-mark svg {
+  width: 34px;
 }
-
-.pending-badge strong {
-  font-size: 26px;
-  line-height: 1;
+.domain-tabs {
+  display: inline-flex;
+  max-width: 100%;
+  gap: 6px;
+  overflow-x: auto;
+  margin-top: 20px;
+  padding: 5px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
 }
-
-.pending-badge span {
-  font-size: 12px;
-  opacity: 0.72;
+.domain-tabs button,
+.status-tabs button {
+  min-height: 44px;
+  padding: 9px 18px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--color-muted);
+  background: transparent;
+  font-weight: 700;
 }
-
+.domain-tabs button.active {
+  color: var(--color-surface);
+  background: var(--color-ink);
+}
 .audit-toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 18px;
-  margin: 22px 0;
+  margin: 20px 0;
 }
-
-.audit-domain-tabs {
-  display: inline-flex;
-  gap: 8px;
-  margin-top: 22px;
-  padding: 5px;
-  border: 1px solid #dce8ef;
-  border-radius: 14px;
-  background: white;
-  box-shadow: 0 8px 22px rgba(40, 82, 111, 0.06);
-}
-
-.audit-domain-tabs button {
-  padding: 10px 20px;
-  border: 0;
-  border-radius: 10px;
-  color: #627b8f;
-  font-weight: 700;
-  background: transparent;
-  cursor: pointer;
-}
-
-.audit-domain-tabs button.active {
-  color: white;
-  background: linear-gradient(135deg, #1c6f9d, #3ea2b5);
-  box-shadow: 0 6px 14px rgba(30, 126, 163, 0.22);
-}
-
 .status-tabs {
   display: flex;
-  gap: 8px;
-  padding: 5px;
-  border-radius: 13px;
-  background: #e8f2f9;
+  gap: 6px;
+  padding: 4px;
+  border-radius: var(--radius-md);
+  background: #ebe7dc;
 }
-
-.status-tabs button {
-  padding: 9px 18px;
-  border: 0;
-  border-radius: 9px;
-  color: #587187;
-  background: transparent;
-  cursor: pointer;
-}
-
 .status-tabs button.active {
-  color: #176b9c;
-  font-weight: 700;
-  background: white;
-  box-shadow: 0 4px 13px rgba(32, 91, 126, 0.12);
+  color: var(--color-jade);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
 }
-
-.audit-search {
-  width: min(360px, 100%);
+.search-form {
+  display: grid;
+  width: min(470px, 100%);
+  grid-template-columns: 1fr auto;
+  gap: 8px;
 }
-
+.search-form :deep(.el-input__wrapper),
+.search-form :deep(.el-button) {
+  min-height: 44px;
+}
 .error-alert {
   margin-bottom: 16px;
 }
-
-.table-shell {
-  overflow: hidden;
+.desktop-table {
+  max-width: 100%;
+  overflow-x: auto;
   padding: 8px 16px 16px;
-  border: 1px solid #e4edf3;
-  border-radius: 20px;
-  background: white;
-  box-shadow: 0 14px 35px rgba(40, 82, 111, 0.07);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
 }
-
 .course-cell {
   display: flex;
+  min-height: 44px;
   align-items: center;
   gap: 12px;
   padding: 0;
@@ -541,130 +673,155 @@ onMounted(() => loadQueue())
   color: inherit;
   text-align: left;
   background: transparent;
-  cursor: pointer;
 }
-
-.course-monogram {
-  display: grid;
-  width: 42px;
+.course-rule {
+  width: 4px;
   height: 42px;
-  flex: none;
-  border-radius: 12px;
-  color: white;
-  font-weight: 800;
-  place-items: center;
-  background: linear-gradient(140deg, #2487bd, #6bc2ca);
+  flex: 0 0 auto;
+  background: var(--color-cinnabar);
 }
-
 .course-cell strong,
 .course-cell small,
 .muted {
   display: block;
 }
-
 .course-cell small,
 .muted {
   margin-top: 4px;
-  color: #8193a3;
-  font-size: 12px;
+  color: var(--color-muted);
+  font-size: 0.75rem;
 }
-
+.mobile-cards {
+  display: none;
+}
 .pagination {
   justify-content: center;
   margin-top: 24px;
 }
-
-.drawer-eyebrow {
-  color: #247dac;
-}
-
 .review-detail section {
   margin: 22px 0;
 }
-
 .review-detail h3 {
   margin: 0 0 8px;
-  font-size: 15px;
+  font-family: var(--font-display);
 }
-
 .review-detail p {
-  color: #60778a;
+  color: var(--color-muted);
   line-height: 1.75;
 }
-
 .detail-hero {
   display: flex;
+  min-height: 120px;
   align-items: flex-end;
   justify-content: space-between;
-  min-height: 130px;
   padding: 22px;
-  border-radius: 18px;
-  color: white;
-  background: linear-gradient(140deg, #235c82, #4babc3);
+  border-radius: var(--radius-md);
+  color: var(--color-surface);
+  background: var(--color-ink);
 }
-
 .pre-line {
   white-space: pre-line;
 }
-
 .facts {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
   margin-bottom: 20px;
 }
-
 .facts span {
   padding: 12px;
-  border-radius: 10px;
-  color: #526f83;
-  background: #edf6fa;
+  border-radius: var(--radius-sm);
+  color: var(--color-ink-soft);
+  background: var(--color-success-soft);
 }
-
 .drawer-actions {
   display: flex;
   justify-content: flex-end;
   gap: 10px;
   margin-top: 24px;
 }
-
 .dialog-course {
   margin-top: 0;
-  color: #23445f;
   font-weight: 700;
 }
-
-@media (max-width: 720px) {
-  .audit-page {
-    padding: 14px;
-  }
-
+@media (max-width: 760px) {
   .audit-header,
   .audit-toolbar {
     align-items: stretch;
     flex-direction: column;
   }
-
-  .audit-domain-tabs {
+  .audit-mark {
+    display: none;
+  }
+  .domain-tabs {
     display: flex;
   }
-
-  .audit-domain-tabs button {
-    flex: 1;
+  .domain-tabs button {
+    flex: 1 0 auto;
   }
-
-  .pending-badge {
-    align-self: flex-start;
-  }
-
   .status-tabs {
+    max-width: 100%;
     overflow-x: auto;
   }
-
-  .audit-search {
+  .search-form {
     width: 100%;
   }
-
+  .desktop-table {
+    display: none;
+  }
+  .mobile-cards {
+    display: grid;
+    gap: 12px;
+  }
+  .mobile-cards article {
+    min-width: 0;
+    padding: 18px;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-sm);
+  }
+  .mobile-cards header {
+    display: flex;
+    min-width: 0;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .mobile-cards h2 {
+    margin: 4px 0 0;
+    overflow-wrap: anywhere;
+    font-family: var(--font-display);
+    font-size: 1.2rem;
+  }
+  .mobile-cards small,
+  .mobile-cards dt {
+    color: var(--color-muted);
+    font-size: 0.75rem;
+  }
+  .mobile-cards dl {
+    display: grid;
+    gap: 8px;
+    margin: 16px 0;
+  }
+  .mobile-cards dl > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .mobile-cards dd {
+    margin: 0;
+    text-align: right;
+  }
+  .card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .card-actions :deep(.el-button) {
+    min-height: 44px;
+    margin: 0;
+  }
   .facts {
     grid-template-columns: 1fr;
   }
