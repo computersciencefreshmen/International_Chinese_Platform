@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -14,7 +14,7 @@ const localeStore = useLocaleStore()
 const { locale, t } = useI18n()
 
 const mobileOpen = ref(false)
-const supportedLocales = new Set(['zh', 'en'])
+const menuButton = ref(null)
 
 const roleHome = {
   student: '/student/home',
@@ -26,20 +26,24 @@ const dashboardPath = computed(() => roleHome[userStore.role] || '/login')
 
 const navItems = computed(() => [
   { to: '/', label: t('public.nav.home') },
+  { to: '/practice', label: t('public.nav.practice') },
   { to: '/teachers', label: t('public.nav.teachers') },
   { to: '/courses', label: t('public.nav.courses') }
 ])
 
 const setLocale = (value) => {
-  if (supportedLocales.has(value)) localeStore.setLocale(value)
+  localeStore.setLocale(value)
 }
 
 const openLogin = (mode = 'login') => {
   router.push({ path: '/login', query: { mode } })
 }
 
-const handleEscape = () => {
+const handleEscape = async () => {
+  if (!mobileOpen.value) return
   mobileOpen.value = false
+  await nextTick()
+  menuButton.value?.focus()
 }
 
 watch(
@@ -48,30 +52,6 @@ watch(
     mobileOpen.value = false
   }
 )
-
-watch(locale, (value) => {
-  if (typeof document !== 'undefined') {
-    document.documentElement.lang = value === 'zh' ? 'zh-CN' : 'en'
-  }
-})
-
-onMounted(() => {
-  let savedLocale = ''
-  try {
-    savedLocale = window.localStorage.getItem('lang') || ''
-  } catch {
-    // Browser privacy settings may block storage; navigator remains available.
-  }
-
-  const browserLocale = window.navigator.language?.toLowerCase() || ''
-  const preferred = supportedLocales.has(savedLocale)
-    ? savedLocale
-    : browserLocale.startsWith('zh')
-      ? 'zh'
-      : 'en'
-
-  setLocale(preferred)
-})
 </script>
 
 <template>
@@ -157,6 +137,7 @@ onMounted(() => {
 
           <button
             type="button"
+            ref="menuButton"
             class="public-shell__menu"
             :aria-label="t('public.nav.toggleMenu')"
             :aria-expanded="mobileOpen"
@@ -204,6 +185,7 @@ onMounted(() => {
         </div>
         <div class="public-shell__footer-links">
           <strong>{{ t('public.footer.explore') }}</strong>
+          <RouterLink to="/practice">{{ t('public.nav.practice') }}</RouterLink>
           <RouterLink to="/teachers">{{ t('public.nav.teachers') }}</RouterLink>
           <RouterLink to="/courses">{{ t('public.nav.courses') }}</RouterLink>
           <RouterLink to="/account-recovery">{{
@@ -232,24 +214,6 @@ onMounted(() => {
 
 <style>
 .public-shell {
-  --public-paper: #f5f1e8;
-  --public-surface: #fffdf7;
-  --public-ink: #102a2f;
-  --public-ink-soft: #173a40;
-  --public-jade: #2f746b;
-  --public-vermilion: #b64738;
-  --public-gold: #b88a3b;
-  --public-muted: #62757a;
-  --public-line: #d8d3c7;
-  --public-focus: #1769d2;
-  --public-display-font:
-    'Iowan Old Style', 'Palatino Linotype', 'Noto Serif SC', 'Songti SC',
-    'STSong', serif;
-  --public-body-font:
-    'Avenir Next', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
-  --public-radius-sm: 0.625rem;
-  --public-radius-md: 1rem;
-  --public-radius-lg: 1.5rem;
   --public-shadow-sm: 0 8px 24px rgba(16, 42, 47, 0.06);
   --public-shadow-md: 0 18px 45px rgba(16, 42, 47, 0.11);
   min-width: 0;
@@ -308,7 +272,7 @@ onMounted(() => {
   z-index: 30;
   border-bottom: 1px solid
     color-mix(in srgb, var(--public-line) 82%, transparent);
-  background: rgba(245, 241, 232, 0.9);
+  background: rgba(255, 253, 247, 0.96);
   backdrop-filter: blur(16px);
 }
 
@@ -353,7 +317,9 @@ onMounted(() => {
 .public-shell__desktop-nav a:hover,
 .public-shell__desktop-nav a.active {
   color: var(--public-ink);
-  background: rgba(255, 253, 247, 0.82);
+  text-decoration: underline;
+  text-decoration-color: var(--public-vermilion);
+  text-underline-offset: 0.5rem;
 }
 
 .public-shell__actions {
@@ -564,7 +530,10 @@ onMounted(() => {
 }
 
 @media (max-width: 25rem) {
-  .public-shell__brand .brand-mark__word {
+  .public-shell__brand .brand-mark__word strong {
+    font-size: 0.9rem;
+  }
+  .public-shell__brand .brand-mark__word small {
     display: none;
   }
 

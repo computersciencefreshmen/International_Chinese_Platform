@@ -1,4 +1,18 @@
 {
+  "practice": {
+    "title": "中文情景练习",
+    "intro": "选一个生活场景，练习在对话中如何回应。每段练习都配有拼音和用法解析。",
+    "tally": "本机已完成 {count} / {total} 个场景",
+    "scenarios": "选择场景",
+    "completed": "已完成",
+    "step": "第 {count} 题，共 {total} 题",
+    "right": "答对了。",
+    "retry": "再试一次，哪句话更符合这个场景？",
+    "finish": "回顾所学表达",
+    "next": "下一题",
+    "review": "本次学到的表达",
+    "replay": "再练一次"
+  },
   "welcome": "欢迎",
   "message": {
     "hello": "你好，{name}！"
@@ -75,6 +89,11 @@
     }
   },
   "auth": {
+    "guestPractice": "先试一段中文对话",
+    "show": "显示",
+    "hide": "隐藏",
+    "showPassword": "显示密码",
+    "hidePassword": "隐藏密码",
     "brandShort": "国际中文教育",
     "brandEnglish": "International Chinese",
     "brandHomeLabel": "返回公开首页",
@@ -235,6 +254,7 @@
       "label": "选择语言"
     },
     "nav": {
+      "practice": "情景练习",
       "home": "首页",
       "teachers": "找教师",
       "courses": "选课程",

@@ -86,7 +86,7 @@ async function mockPublicApi(
   page,
   {
     authenticated = false,
-    sessionDelayMs = 0,
+    sessionGate,
     conflictOnce = false,
     includeStudentWorkspace = false,
     cataloguePages = 1
@@ -104,9 +104,7 @@ async function mockPublicApi(
     const method = request.method()
 
     if (pathname === '/api/v1/auth/session') {
-      if (sessionDelayMs > 0) {
-        await new Promise((resolve) => setTimeout(resolve, sessionDelayMs))
-      }
+      if (sessionGate) await sessionGate
       if (state.authenticated) {
         await route.fulfill(json({ code: 0, data: studentProfile }))
       } else {
@@ -495,7 +493,9 @@ test('an anonymous lesson request preserves a validated booking intent', async (
 test('slow session recovery never blocks the public value proposition', async ({
   page
 }) => {
-  await resetPublicApi(page, { sessionDelayMs: 3000 })
+  const { promise: sessionGate, resolve: finishRecovery } =
+    Promise.withResolvers()
+  await resetPublicApi(page, { sessionGate })
   const sessionResponse = page.waitForResponse(
     (response) => new URL(response.url()).pathname === '/api/v1/auth/session'
   )
@@ -506,8 +506,9 @@ test('slow session recovery never blocks the public value proposition', async ({
       level: 1,
       name: 'Learn Chinese for real life, with teachers you can trust.'
     })
-  ).toBeVisible({ timeout: 1500 })
+  ).toBeVisible()
 
+  finishRecovery()
   await sessionResponse
 })
 
@@ -663,8 +664,10 @@ test('core public navigation and filtering work from the keyboard', async ({
 test('public pages have no serious or critical automated accessibility violations', async ({
   page
 }) => {
+  test.setTimeout(90_000)
   const routes = [
     '/',
+    '/practice',
     '/teachers',
     `/teachers/${teacher.id}`,
     '/courses',
@@ -710,6 +713,7 @@ test('key public and Auth routes never overflow the supported viewport matrix', 
   const widths = [360, 768, 1024, 1280]
   const publicRoutes = [
     '/',
+    '/practice',
     '/teachers',
     '/teachers/' + teacher.id,
     '/courses',
@@ -1069,4 +1073,52 @@ test('conversion journey visual baselines @visual', async ({
     await expect(page.locator('article.lesson-card')).toBeVisible()
     await expectVisualBaseline(page, 'student-home', width)
   }
+})
+
+test('catalogue topics can be shared, toggled and restored with browser history', async ({
+  page
+}) => {
+  await page.goto('/courses')
+  const topic = page.getByRole('button', { name: course.category, exact: true })
+  await topic.click()
+  await expect(page).toHaveURL('/courses?category=Conversation')
+  await expect(topic).toHaveAttribute('aria-pressed', 'true')
+  await page.reload()
+  await expect(topic).toHaveAttribute('aria-pressed', 'true')
+  await topic.click()
+  await expect(page).toHaveURL('/courses')
+  await page.goBack()
+  await expect(topic).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('combobox', { name: 'Category' })).toHaveValue(
+    course.category
+  )
+})
+
+test('a course booking keeps the chosen lesson through sign-in', async ({
+  page
+}) => {
+  const state = await resetPublicApi(page)
+  await page.goto(`/courses/${course.id}`)
+  await page.getByRole('link', { name: 'Sign in to request a lesson' }).click()
+  await page.getByLabel('Email address').fill(studentProfile.email)
+  await page.locator('#login-password').fill('Correct-horse-123')
+  await page
+    .getByRole('main')
+    .getByRole('button', { name: 'Sign in', exact: true })
+    .click()
+  const dialog = page.getByRole('dialog', { name: 'Request a lesson' })
+  await expect(
+    dialog.getByRole('combobox', { name: 'Course', exact: true })
+  ).toHaveValue(course.id)
+  await expect(dialog.getByLabel('Learning topic')).toHaveValue(course.title)
+  await dialog.getByRole('button', { name: 'Send request' }).click()
+  await expect(
+    page.getByRole('dialog', { name: 'Lesson request sent' })
+  ).toBeVisible()
+  expect(state.appointmentRequests).toHaveLength(1)
+  expect(state.appointmentRequests[0]).toMatchObject({
+    courseId: course.id,
+    teacherId: teacher.id,
+    topic: course.title
+  })
 })

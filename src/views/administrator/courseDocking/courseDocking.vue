@@ -11,6 +11,11 @@ import {
 } from '@element-plus/icons-vue'
 
 import { getAppointments } from '@/api/platform'
+import ScheduleWindow from '@/views/workspace/ScheduleWindow.vue'
+import {
+  normalizeScheduleWindow,
+  scheduleBounds
+} from '@/views/workspace/scheduleWindow'
 
 const VALID_STATUSES = [
   'pending',
@@ -26,6 +31,7 @@ const { locale, t } = useI18n()
 
 const appointments = ref([])
 const activeStatus = ref('')
+const period = computed(() => normalizeScheduleWindow(route.query.period))
 const searchKeyword = ref('')
 const loading = ref(false)
 const loadError = ref('')
@@ -114,7 +120,11 @@ const loadAppointments = async () => {
       page: currentPage.value,
       pageSize: pageSize.value,
       status: activeStatus.value || undefined,
-      search: searchKeyword.value.trim() || undefined
+      search:
+        String(route.query.q || '')
+          .trim()
+          .slice(0, 160) || undefined,
+      ...scheduleBounds(period.value)
     })
     if (sequence !== requestSequence) return
     appointments.value = Array.isArray(data?.items) ? data.items : []
@@ -140,13 +150,15 @@ const serializedQuery = (state) => {
   const query = {}
   if (state.q) query.q = state.q
   if (state.status) query.status = state.status
+  if (state.period !== 'all') query.period = state.period
   if (state.page > 1) query.page = String(state.page)
   if (state.pageSize !== 10) query.pageSize = String(state.pageSize)
   return query
 }
 const updateQuery = async (changes = {}, { replace = false } = {}) => {
   const query = serializedQuery({
-    q: searchKeyword.value.trim(),
+    q: String(route.query.q || '').trim(),
+    period: period.value,
     status: activeStatus.value,
     page: currentPage.value,
     pageSize: pageSize.value,
@@ -162,7 +174,7 @@ const clearSearch = () => {
 }
 const clearFilters = () => {
   searchKeyword.value = ''
-  return updateQuery({ q: '', status: '', page: 1 })
+  return updateQuery({ q: '', status: '', period: 'all', page: 1 })
 }
 const showDetail = (appointment) => {
   selectedAppointment.value = appointment
@@ -180,7 +192,7 @@ watch(
 </script>
 
 <template>
-  <main class="admin-docking">
+  <div class="admin-docking">
     <section class="overview-hero" aria-labelledby="docking-title">
       <div>
         <p class="eyebrow">
@@ -270,6 +282,10 @@ watch(
         </button>
       </div>
 
+      <ScheduleWindow
+        :model-value="period"
+        @update:model-value="(value) => updateQuery({ period: value, page: 1 })"
+      />
       <el-alert
         v-if="loadError"
         class="load-alert"
@@ -532,7 +548,7 @@ watch(
         }}</el-button>
       </template>
     </el-dialog>
-  </main>
+  </div>
 </template>
 
 <style scoped>

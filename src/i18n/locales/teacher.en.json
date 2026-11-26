@@ -35,7 +35,7 @@
         "courses": "Manage courses"
       },
       "profileTitle": "International Chinese teacher",
-      "nextClass": "Next lesson ? {topic}",
+      "nextClass": "Next lesson · {topic}",
       "noNextClass": "No confirmed lesson yet",
       "noNextClassHint": "A good moment to shape your next course",
       "stats": {

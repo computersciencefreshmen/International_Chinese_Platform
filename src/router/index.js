@@ -36,6 +36,11 @@ const router = createRouter({
           component: () => import('@/views/public/PublicHome.vue')
         },
         {
+          path: 'practice',
+          name: 'publicPractice',
+          component: () => import('@/views/public/PracticeStudio.vue')
+        },
+        {
           path: 'teachers',
           name: 'publicTeachers',
           component: () => import('@/views/public/TeacherDirectory.vue')
@@ -277,7 +282,12 @@ const router = createRouter({
         query: { from: to.fullPath }
       })
     }
-  ]
+  ],
+  scrollBehavior(to, from, savedPosition) {
+    if (savedPosition) return savedPosition
+    if (to.hash) return { el: to.hash }
+    if (to.path !== from.path) return { top: 0 }
+  }
 })
 
 router.beforeEach(async (to) => {

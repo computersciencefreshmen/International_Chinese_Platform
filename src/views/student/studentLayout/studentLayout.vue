@@ -20,8 +20,8 @@ const unread = ref(0)
 const isEnglish = computed(() => locale.value === 'en')
 const navigation = computed(() => {
   const labels = isEnglish.value
-    ? ['Overview', 'Find teachers', 'Courses', 'Conversation']
-    : ['学习首页', '预约老师', '网络课程', '对话练习']
+    ? ['Overview', 'Find teachers', 'Courses', 'Conversation', 'Assignments']
+    : ['学习首页', '预约老师', '网络课程', '对话练习', '我的作业']
 
   return [
     {
@@ -43,6 +43,11 @@ const navigation = computed(() => {
       label: labels[3],
       path: '/student/chatTurn',
       matches: '/student/chatTurn'
+    },
+    {
+      label: labels[4],
+      path: '/student/homeWork',
+      matches: '/student/homeWork'
     }
   ]
 })

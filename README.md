@@ -11,6 +11,8 @@
   <p>将教师认证、课程审核、预约课堂和作业反馈连接为同一条可部署、可验证、可审计的教学闭环。</p>
 
   <p>
+    <a href="https://international-chinese-platform.vercel.app/practice"><strong>在线练习中文</strong></a>
+    ·
     <a href="#overview"><strong>项目概览</strong></a>
     ·
     <a href="#learning-journeys"><strong>教学闭环</strong></a>

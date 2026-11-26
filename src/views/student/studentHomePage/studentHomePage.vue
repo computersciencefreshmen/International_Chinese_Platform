@@ -21,6 +21,7 @@ import {
   getTeachers
 } from '@/api/platform'
 import { useUserStore } from '@/stores'
+import BookingLedger from './BookingLedger.vue'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -39,6 +40,8 @@ const assignmentsError = ref('')
 const teachersError = ref('')
 const coursesError = ref('')
 const cancellingId = ref(null)
+const bookingsOpen = ref(false)
+const bookingRevision = ref(0)
 
 const profile = computed(() => userStore.profile || {})
 const firstName = computed(
@@ -223,8 +226,15 @@ const loadSchedule = async () => {
   scheduleLoading.value = true
   scheduleError.value = ''
   try {
-    const result = await getAppointments({ page: 1, pageSize: 50 })
-    appointments.value = result?.items ?? []
+    const from = new Date().toISOString()
+    const [confirmed, pending] = await Promise.all([
+      getAppointments({ page: 1, pageSize: 1, status: 'accepted', from }),
+      getAppointments({ page: 1, pageSize: 2, status: 'pending', from })
+    ])
+    appointments.value = [
+      ...(confirmed?.items ?? []).filter((item) => item.status === 'accepted'),
+      ...(pending?.items ?? []).filter((item) => item.status === 'pending')
+    ]
   } catch {
     appointments.value = []
     scheduleError.value = t('studentHome.errors.schedule')
@@ -360,6 +370,7 @@ const cancelBooking = async (appointment) => {
   cancellingId.value = appointment.id
   try {
     await cancelAppointment(appointment.id)
+    bookingRevision.value++
     ElMessage.success(t('studentHome.messages.cancelled'))
     await loadSchedule()
   } catch {
@@ -421,7 +432,14 @@ onMounted(loadDashboard)
               {{ t('studentHome.appointments.title') }}
             </h2>
           </div>
-          <Calendar aria-hidden="true" />
+          <button
+            type="button"
+            class="text-action"
+            @click="bookingsOpen = true"
+          >
+            <Calendar aria-hidden="true" />
+            {{ locale === 'zh' ? '全部预约' : 'All bookings' }}
+          </button>
         </header>
 
         <div v-if="scheduleLoading" class="resource-loading" aria-live="polite">
@@ -650,6 +668,13 @@ onMounted(loadDashboard)
       </section>
     </div>
 
+    <BookingLedger
+      v-model="bookingsOpen"
+      :revision="bookingRevision"
+      :cancelling-id="cancellingId"
+      @enter="enterClassroom"
+      @cancel="cancelBooking"
+    />
     <section class="discovery-section" aria-labelledby="teachers-title">
       <header class="section-header">
         <div>

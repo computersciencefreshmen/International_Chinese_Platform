@@ -5,10 +5,10 @@
   --color-surface: #fffdf7;
   --color-ink: #102a2f;
   --color-ink-soft: #173a40;
-  --color-jade: #2f746b;
+  --color-jade: #2b665a;
   --color-cinnabar: #b64738;
   --color-gold: #b88a3b;
-  --color-muted: #62757a;
+  --color-muted: #53696b;
   --color-focus: #1769d2;
   --color-line: rgba(16, 42, 47, 0.14);
   --color-line-strong: rgba(16, 42, 47, 0.24);
@@ -34,6 +34,11 @@
   --font-body:
     'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Segoe UI', sans-serif;
   --font-mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+  --public-display-font:
+    'Iowan Old Style', 'Palatino Linotype', 'Noto Serif SC', 'Songti SC',
+    Georgia, serif;
+  --public-body-font:
+    'Avenir Next', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
 
   --space-1: 0.25rem;
   --space-2: 0.5rem;

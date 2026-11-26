@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, watch, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
 import { getCourse } from '@/api/platform'
 import EditorialCover from '@/components/public/EditorialCover.vue'
@@ -10,6 +10,7 @@ import { usePublicMeta } from '@/components/public/usePublicMeta'
 import { useUserStore } from '@/stores'
 
 const route = useRoute()
+const router = useRouter()
 const userStore = useUserStore()
 const { t, locale } = useI18n()
 
@@ -41,38 +42,53 @@ const referencePrice = computed(() => {
   }).format(cents / 100)
 })
 
-const learningDestination = computed(() => {
-  if (!userStore.isAuthenticated) {
-    return {
-      path: '/login',
-      query: { mode: 'login', redirect: route.fullPath }
-    }
-  }
-  if (userStore.role === 'student') return '/student/course'
-  return roleHome[userStore.role] || '/'
-})
-
-const learningLabel = computed(() => {
-  if (!userStore.isAuthenticated)
-    return t('public.courseDetail.signInToContinue')
-  if (userStore.role === 'student')
-    return t('public.courseDetail.openLearningSpace')
-  return t('public.courseDetail.returnToWorkspace')
-})
-
 const teacherDestination = computed(() => {
   if (!course.value?.teacher?.id) return '/teachers'
-  return `/teachers/${course.value.teacher.id}`
+  return {
+    name: 'publicTeacherDetail',
+    params: { teacherId: course.value.teacher.id },
+    query: { courseId: course.value.id }
+  }
 })
 
+const bookingDestination = computed(() => {
+  if (!course.value?.teacher?.id) return '/teachers'
+  if (roleHome[userStore.role]) return roleHome[userStore.role]
+  const destination = {
+    ...teacherDestination.value,
+    query: { courseId: course.value.id, intent: 'book' }
+  }
+  return userStore.isAuthenticated
+    ? destination
+    : {
+        path: '/login',
+        query: { mode: 'login', redirect: router.resolve(destination).fullPath }
+      }
+})
+
+const bookingLabel = computed(() => {
+  if (!course.value?.teacher?.id) return t('public.home.findTeacher')
+  if (roleHome[userStore.role])
+    return t('public.teacherDetail.returnToWorkspace')
+  return userStore.isAuthenticated
+    ? t('public.teacherDetail.requestBooking')
+    : t('public.teacherDetail.signInToBook')
+})
+
+let latestRequest = 0
+
 const loadCourse = async () => {
+  const requestId = ++latestRequest
   status.value = 'loading'
   failure.value = 'load'
   course.value = null
   try {
-    course.value = await getCourse(route.params.courseId)
+    const result = await getCourse(route.params.courseId)
+    if (requestId !== latestRequest) return
+    course.value = result
     status.value = 'ready'
   } catch (error) {
+    if (requestId !== latestRequest) return
     failure.value =
       Number(error?.response?.status) === 404 ? 'notFound' : 'load'
     status.value = 'error'
@@ -176,15 +192,23 @@ watchEffect(() => {
           </dl>
 
           <div class="course-hero__actions">
-            <RouterLink :to="teacherDestination" class="course-hero__primary">
-              {{ t('public.courseDetail.meetTeacher') }}
+            <RouterLink :to="bookingDestination" class="course-hero__primary">
+              {{ bookingLabel }}
               <span aria-hidden="true">→</span>
             </RouterLink>
             <RouterLink
-              :to="learningDestination"
+              v-if="userStore.isAuthenticated && userStore.role === 'student'"
+              to="/student/course"
               class="course-hero__secondary"
             >
-              {{ learningLabel }}
+              {{ t('public.courseDetail.openLearningSpace') }}
+            </RouterLink>
+            <RouterLink
+              v-else
+              :to="teacherDestination"
+              class="course-hero__secondary"
+            >
+              {{ t('public.courseDetail.meetTeacher') }}
             </RouterLink>
           </div>
           <p class="course-hero__notice">
@@ -302,7 +326,7 @@ watchEffect(() => {
 .course-hero__cover {
   min-height: 26rem;
   overflow: hidden;
-  border-radius: 6rem 1rem 1rem;
+  border-radius: 0.45rem;
 }
 
 .course-hero__cover :deep(.editorial-cover) {

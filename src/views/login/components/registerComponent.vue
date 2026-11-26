@@ -830,7 +830,7 @@ const handleRegister = async () => {
   display: grid;
   justify-items: center;
   gap: 6px;
-  color: #839194;
+  color: #56696b;
   font-size: 0.7rem;
   text-align: center;
 }
@@ -891,7 +891,7 @@ const handleRegister = async () => {
 
 .step-heading > span {
   padding-top: 4px;
-  color: #b88a3b;
+  color: #80591c;
   font-family: ui-monospace, monospace;
   font-size: 0.75rem;
   letter-spacing: 0.08em;

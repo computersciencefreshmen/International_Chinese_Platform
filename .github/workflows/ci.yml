@@ -101,7 +101,6 @@ jobs:
       - name: Run public conversion acceptance tests
         run: >-
           pnpm exec playwright test
-          e2e/playwright/public-conversion.spec.js
           --grep-invert @visual
 
       - name: Upload Playwright failure artifacts

@@ -228,79 +228,81 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <Transition name="drawer-fade">
-      <div
-        v-if="drawerOpen"
-        id="app-mobile-navigation"
-        class="app-header__drawer-layer"
-        @keydown="handleDrawerKeydown"
-      >
-        <button
-          class="app-header__drawer-scrim"
-          type="button"
-          tabindex="-1"
-          :aria-label="copy.close"
-          @click="closeDrawer()"
-        />
-        <aside
-          ref="drawer"
-          class="app-header__drawer"
-          role="dialog"
-          aria-modal="true"
-          :aria-label="copy.drawer"
+    <Teleport to="body">
+      <Transition name="drawer-fade">
+        <div
+          v-if="drawerOpen"
+          id="app-mobile-navigation"
+          class="app-header__drawer-layer"
+          @keydown="handleDrawerKeydown"
         >
-          <div class="app-header__drawer-heading">
-            <div>
-              <span>{{ roleLabel }}</span>
-              <strong>{{ copy.drawer }}</strong>
-            </div>
-            <button
-              ref="drawerCloseButton"
-              type="button"
-              class="app-header__icon-button"
-              :aria-label="copy.close"
-              @click="closeDrawer()"
-            >
-              <svg aria-hidden="true" viewBox="0 0 24 24">
-                <path d="m6 6 12 12M18 6 6 18" />
-              </svg>
-            </button>
-          </div>
-
-          <RoleNavigation
-            :items="navigation"
-            :label="navigationLabel"
-            orientation="vertical"
-            @navigate="closeDrawer({ restoreFocus: false })"
+          <button
+            class="app-header__drawer-scrim"
+            type="button"
+            tabindex="-1"
+            :aria-label="copy.close"
+            @click="closeDrawer()"
           />
+          <aside
+            ref="drawer"
+            class="app-header__drawer"
+            role="dialog"
+            aria-modal="true"
+            :aria-label="copy.drawer"
+          >
+            <div class="app-header__drawer-heading">
+              <div>
+                <span>{{ roleLabel }}</span>
+                <strong>{{ copy.drawer }}</strong>
+              </div>
+              <button
+                ref="drawerCloseButton"
+                type="button"
+                class="app-header__icon-button"
+                :aria-label="copy.close"
+                @click="closeDrawer()"
+              >
+                <svg aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="m6 6 12 12M18 6 6 18" />
+                </svg>
+              </button>
+            </div>
 
-          <div class="app-header__drawer-account">
-            <small>{{ copy.account }}</small>
-            <button type="button" @click="runDrawerAction('profile')">
-              <img v-if="avatarUrl" :src="avatarUrl" alt="" />
-              <span>{{ profileName }}</span>
-            </button>
-            <button
-              v-if="showNotifications"
-              type="button"
-              @click="runDrawerAction('notifications')"
-            >
-              <span>{{ copy.notifications }}</span>
-              <b v-if="unreadCount > 0">{{ visibleUnread }}</b>
-            </button>
-            <button
-              v-if="showLogout"
-              type="button"
-              class="is-danger"
-              :disabled="isLoggingOut"
-              @click="runDrawerAction('logout')"
-            >
-              {{ isLoggingOut ? copy.loggingOut : copy.logout }}
-            </button>
-          </div>
-        </aside>
-      </div>
-    </Transition>
+            <RoleNavigation
+              :items="navigation"
+              :label="navigationLabel"
+              orientation="vertical"
+              @navigate="closeDrawer({ restoreFocus: false })"
+            />
+
+            <div class="app-header__drawer-account">
+              <small>{{ copy.account }}</small>
+              <button type="button" @click="runDrawerAction('profile')">
+                <img v-if="avatarUrl" :src="avatarUrl" alt="" />
+                <span>{{ profileName }}</span>
+              </button>
+              <button
+                v-if="showNotifications"
+                type="button"
+                @click="runDrawerAction('notifications')"
+              >
+                <span>{{ copy.notifications }}</span>
+                <b v-if="unreadCount > 0">{{ visibleUnread }}</b>
+              </button>
+              <button
+                v-if="showLogout"
+                type="button"
+                class="is-danger"
+                :disabled="isLoggingOut"
+                @click="runDrawerAction('logout')"
+              >
+                {{ isLoggingOut ? copy.loggingOut : copy.logout }}
+              </button>
+            </div>
+          </aside>
+        </div>
+      </Transition>
+    </Teleport>
   </header>
 </template>
 
@@ -486,7 +488,7 @@ onBeforeUnmount(() => {
 
 .app-header__drawer-layer {
   position: fixed;
-  z-index: 500;
+  z-index: 2000;
   inset: 0;
 }
 
@@ -635,7 +637,7 @@ onBeforeUnmount(() => {
   }
 }
 
-@media (max-width: 980px) {
+@media (max-width: 1100px) {
   .app-header__desktop-navigation {
     display: none;
   }

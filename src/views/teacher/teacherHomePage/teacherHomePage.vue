@@ -80,6 +80,7 @@ const stats = computed(() => [
     ),
     note: t('teacherOperations.dashboard.stats.pendingNote'),
     icon: Clock,
+    to: { name: 'teachingDocking', query: { status: 'pending' } },
     tone: 'gold'
   },
   {
@@ -91,6 +92,10 @@ const stats = computed(() => [
     ),
     note: t('teacherOperations.dashboard.stats.acceptedNote'),
     icon: Calendar,
+    to: {
+      name: 'teachingDocking',
+      query: { status: 'accepted', period: 'upcoming' }
+    },
     tone: 'jade'
   },
   {
@@ -102,6 +107,7 @@ const stats = computed(() => [
     ),
     note: t('teacherOperations.dashboard.stats.requestsNote'),
     icon: Connection,
+    to: { name: 'teachingDocking' },
     tone: 'ink'
   },
   {
@@ -118,6 +124,7 @@ const stats = computed(() => [
           : courseTotal.value
     }),
     icon: Collection,
+    to: { name: 'onlineCourses', query: { status: 'published' } },
     tone: 'cinnabar'
   }
 ])
@@ -255,7 +262,7 @@ onMounted(loadDashboard)
 </script>
 
 <template>
-  <main class="teacher-dashboard">
+  <div class="teacher-dashboard">
     <section class="welcome-panel">
       <div class="welcome-copy">
         <p class="eyebrow">{{ t('teacherOperations.dashboard.eyebrow') }}</p>
@@ -281,7 +288,7 @@ onMounted(loadDashboard)
         </div>
       </div>
 
-      <div class="teacher-portrait">
+      <div class="teacher-portrait" :class="{ 'has-lesson': nextClass }">
         <span class="portrait-label">{{
           t('teacherOperations.dashboard.eyebrow')
         }}</span>
@@ -297,7 +304,21 @@ onMounted(loadDashboard)
           profile.teacherProfile?.title ||
           t('teacherOperations.dashboard.profileTitle')
         }}</small>
-        <div v-if="nextClass" class="next-class-chip">
+        <RouterLink
+          v-if="nextClass"
+          class="next-class-chip"
+          :to="
+            nextClass.classroom?.id
+              ? {
+                  name: 'teacherLiveClass',
+                  query: { classroomId: nextClass.classroom.id }
+                }
+              : {
+                  name: 'teachingDocking',
+                  query: { status: 'accepted', period: 'upcoming' }
+                }
+          "
+        >
           <VideoCamera />
           <span>
             {{
@@ -306,8 +327,16 @@ onMounted(loadDashboard)
               })
             }}
             <b>{{ formatTime(nextClass.scheduledStart) }}</b>
+            <small
+              >{{
+                nextClass.classroom?.id
+                  ? t('teacherOperations.appointments.classroom.enter')
+                  : t('teacherOperations.dashboard.schedule.viewAll')
+              }}
+              →</small
+            >
           </span>
-        </div>
+        </RouterLink>
         <div v-else-if="acceptedTotal !== null" class="next-class-chip quiet">
           <CircleCheck />
           <span>
@@ -319,9 +348,10 @@ onMounted(loadDashboard)
     </section>
 
     <section class="stat-grid" aria-live="polite">
-      <article
+      <RouterLink
         v-for="stat in stats"
         :key="stat.label"
+        :to="stat.to"
         :class="['stat-card', stat.tone]"
       >
         <span class="stat-icon"><component :is="stat.icon" /></span>
@@ -330,7 +360,7 @@ onMounted(loadDashboard)
           <span>{{ stat.label }}</span>
           <small>{{ stat.note }}</small>
         </div>
-      </article>
+      </RouterLink>
     </section>
 
     <section class="dashboard-grid">
@@ -483,7 +513,7 @@ onMounted(loadDashboard)
         </button>
       </aside>
     </section>
-  </main>
+  </div>
 </template>
 
 <style scoped>
@@ -598,6 +628,7 @@ onMounted(loadDashboard)
 }
 
 .next-class-chip {
+  text-decoration: none;
   display: flex;
   width: 100%;
   gap: 10px;
@@ -641,6 +672,8 @@ onMounted(loadDashboard)
 }
 
 .stat-card {
+  color: var(--ink);
+  text-decoration: none;
   display: flex;
   min-width: 0;
   gap: 16px;
@@ -670,6 +703,17 @@ onMounted(loadDashboard)
 .stat-card.gold .stat-icon {
   color: #7a5915;
   background: #f0e4c3;
+}
+
+.stat-card:hover,
+.stat-card:focus-visible {
+  border-color: var(--color-jade);
+  box-shadow: 0 5px 18px rgb(29 68 55 / 12%);
+}
+
+.next-class-chip[href]:hover,
+.next-class-chip[href]:focus-visible {
+  background: #f1e5c4;
 }
 
 .stat-card.cinnabar .stat-icon {
@@ -962,11 +1006,21 @@ onMounted(loadDashboard)
 @media (max-width: 820px) {
   .welcome-panel {
     grid-template-columns: 1fr;
+    gap: 18px;
     padding: 38px 30px;
   }
 
-  .teacher-portrait {
+  .teacher-portrait:not(.has-lesson),
+  .teacher-portrait > :not(.next-class-chip) {
     display: none;
+  }
+  .teacher-portrait.has-lesson {
+    border: none;
+    padding: 0;
+    background: transparent;
+  }
+  .next-class-chip {
+    margin-top: 0;
   }
 }
 

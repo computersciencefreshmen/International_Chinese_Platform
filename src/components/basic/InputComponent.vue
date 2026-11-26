@@ -120,6 +120,7 @@ const emit = defineEmits([
 ])
 
 const emailType = ref('')
+const passwordVisible = ref(false)
 const countdown = ref(props.countdownTime)
 const isCounting = ref(false)
 const codeBusy = ref(false)
@@ -191,7 +192,7 @@ onBeforeUnmount(clearCountdown)
       <input
         :id="id"
         :name="name || id"
-        :type="type"
+        :type="type === 'password' && passwordVisible ? 'text' : type"
         :placeholder="placeholder"
         :value="modelValue"
         :autocomplete="autocomplete || undefined"
@@ -205,12 +206,26 @@ onBeforeUnmount(clearCountdown)
         :aria-describedby="error ? errorId : undefined"
         :class="{
           'field__input--with-selector': showEmailTypeSelector,
-          'field__input--with-action': showCountdown
+          'field__input--with-action': showCountdown,
+          'field__input--password': type === 'password'
         }"
         class="field__input"
         @input="emit('update:modelValue', $event.target.value)"
       />
 
+      <div v-if="type === 'password'" class="field__action">
+        <button
+          type="button"
+          :aria-controls="id"
+          :disabled="disabled"
+          :aria-label="
+            $t(passwordVisible ? 'auth.hidePassword' : 'auth.showPassword')
+          "
+          @click="passwordVisible = !passwordVisible"
+        >
+          {{ $t(passwordVisible ? 'auth.hide' : 'auth.show') }}
+        </button>
+      </div>
       <label v-if="showEmailTypeSelector" class="field__selector">
         <span class="sr-only">{{ emailTypeLabel }}</span>
         <select
@@ -313,6 +328,13 @@ onBeforeUnmount(clearCountdown)
 
 .field__input--with-action {
   padding-right: 132px;
+}
+
+.field__input--password {
+  padding-right: 5.5rem;
+}
+.field__input--password + .field__action button {
+  min-width: 3.3rem;
 }
 
 .field__selector,

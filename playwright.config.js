@@ -1,6 +1,9 @@
 import { defineConfig, devices } from '@playwright/test'
 import process from 'node:process'
 
+const port = Number(process.env.E2E_PORT || 5173)
+const baseURL = `http://127.0.0.1:${port}`
+
 export default defineConfig({
   testDir: './e2e/playwright',
   timeout: 30_000,
@@ -12,7 +15,7 @@ export default defineConfig({
   retries: process.env.CI ? 2 : 0,
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
-    baseURL: 'http://127.0.0.1:5173',
+    baseURL,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
@@ -30,13 +33,14 @@ export default defineConfig({
       name: 'mobile-chromium',
       use: {
         ...devices['iPhone 13'],
+        browserName: 'chromium',
         viewport: { width: 390, height: 844 }
       }
     }
   ],
   webServer: {
-    command: 'pnpm dev:web --host 127.0.0.1',
-    url: 'http://127.0.0.1:5173',
+    command: `pnpm build && pnpm preview --host 127.0.0.1 --port ${port} --strictPort`,
+    url: baseURL,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000
   }

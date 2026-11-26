@@ -3,6 +3,11 @@ import { ElMessage } from 'element-plus'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
+import ScheduleWindow from '@/views/workspace/ScheduleWindow.vue'
+import {
+  normalizeScheduleWindow,
+  scheduleBounds
+} from '@/views/workspace/scheduleWindow'
 import {
   Check,
   Clock,
@@ -33,6 +38,7 @@ const allowedStatuses = [
 ]
 const appointments = ref([])
 const activeStatus = ref('')
+const period = computed(() => normalizeScheduleWindow(route.query.period))
 const searchInput = ref('')
 const appliedSearch = ref('')
 const page = ref(1)
@@ -144,7 +150,8 @@ const loadAppointments = async () => {
       page: page.value,
       pageSize: pageSize.value,
       search: appliedSearch.value || undefined,
-      status: activeStatus.value || undefined
+      status: activeStatus.value || undefined,
+      ...scheduleBounds(period.value)
     })
     if (sequence !== requestSequence) return
 
@@ -182,12 +189,13 @@ const syncFromRoute = () => {
 const updateRoute = (changes) => {
   const query = { ...route.query, ...changes }
 
-  for (const key of ['status', 'q', 'page']) {
+  for (const key of ['status', 'q', 'page', 'period']) {
     if (
       query[key] === '' ||
       query[key] === null ||
       query[key] === undefined ||
-      (key === 'page' && Number(query[key]) === 1)
+      (key === 'page' && Number(query[key]) === 1) ||
+      (key === 'period' && query[key] === 'all')
     ) {
       delete query[key]
     } else {
@@ -197,6 +205,7 @@ const updateRoute = (changes) => {
 
   const unchanged =
     queryValue(query.status) === queryValue(route.query.status) &&
+    queryValue(query.period) === queryValue(route.query.period) &&
     queryValue(query.q) === queryValue(route.query.q) &&
     normalizePage(query.page) === normalizePage(route.query.page)
 
@@ -311,14 +320,19 @@ const goToClassroom = () => {
 }
 
 watch(
-  () => [route.query.status, route.query.q, route.query.page],
+  () => [
+    route.query.status,
+    route.query.q,
+    route.query.page,
+    route.query.period
+  ],
   syncFromRoute,
   { immediate: true }
 )
 </script>
 
 <template>
-  <main class="docking-page">
+  <div class="docking-page">
     <section class="docking-hero">
       <div class="hero-copy">
         <p class="eyebrow">{{ t('teacherOperations.appointments.eyebrow') }}</p>
@@ -375,6 +389,10 @@ watch(
         </el-button>
       </form>
 
+      <ScheduleWindow
+        :model-value="period"
+        @update:model-value="(value) => updateRoute({ period: value, page: 1 })"
+      />
       <p v-if="appliedSearch" class="search-caption">
         {{
           t('teacherOperations.appointments.searchCaption', {
@@ -684,7 +702,7 @@ watch(
         </el-button>
       </template>
     </el-dialog>
-  </main>
+  </div>
 </template>
 
 <style scoped>

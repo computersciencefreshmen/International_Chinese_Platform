@@ -3,6 +3,7 @@ import { computed, ref, watch, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import BrandMark from '@/components/public/BrandMark.vue'
 import MyButton from '@/components/basic/MyButton.vue'
 import InputComponent from '@/components/basic/InputComponent.vue'
 import LanguageToggle from '@/components/service/LanguageToggle.vue'
@@ -44,9 +45,9 @@ const resetRoutes = {
 }
 
 const roles = [
-  { value: 'student', labelKey: 'auth.roles.student', mark: '01' },
-  { value: 'teacher', labelKey: 'auth.roles.teacher', mark: '02' },
-  { value: 'administrator', labelKey: 'auth.roles.administrator', mark: '03' }
+  { value: 'student', labelKey: 'auth.roles.student' },
+  { value: 'teacher', labelKey: 'auth.roles.teacher' },
+  { value: 'administrator', labelKey: 'auth.roles.administrator' }
 ]
 
 const safeRedirect = (value) => {
@@ -171,11 +172,7 @@ const handleLogin = async () => {
         class="brand-link"
         :aria-label="t('auth.brandHomeLabel')"
       >
-        <span class="brand-seal" aria-hidden="true">华</span>
-        <span>
-          <strong>{{ t('auth.brandShort') }}</strong>
-          <small>{{ t('auth.brandEnglish') }}</small>
-        </span>
+        <BrandMark />
       </RouterLink>
 
       <div class="header-actions">
@@ -203,24 +200,15 @@ const handleLogin = async () => {
 
     <main class="auth-main">
       <section class="auth-story" aria-labelledby="auth-story-title">
-        <p class="eyebrow">{{ t('auth.eyebrow') }}</p>
+        <p class="salutation" lang="zh-CN">
+          <ruby>你好<rt>nǐ hǎo</rt></ruby>
+        </p>
         <h1 id="auth-story-title">{{ t('auth.heroTitle') }}</h1>
         <p class="story-lead">{{ t('auth.heroDescription') }}</p>
-        <ul class="trust-list">
-          <li>
-            <span aria-hidden="true">01</span>{{ t('auth.trust.verified') }}
-          </li>
-          <li>
-            <span aria-hidden="true">02</span>{{ t('auth.trust.firstParty') }}
-          </li>
-          <li>
-            <span aria-hidden="true">03</span>{{ t('auth.trust.realLearning') }}
-          </li>
-        </ul>
-        <blockquote>
-          <p>{{ t('auth.quote') }}</p>
-          <cite>{{ t('auth.quoteCaption') }}</cite>
-        </blockquote>
+        <RouterLink to="/practice" class="guest-link"
+          >{{ t('auth.guestPractice') }}
+          <span aria-hidden="true">↗</span></RouterLink
+        >
       </section>
 
       <Transition name="auth-panel" mode="out-in">
@@ -251,7 +239,6 @@ const handleLogin = async () => {
                     :value="role.value"
                   />
                   <span class="role-surface">
-                    <b aria-hidden="true">{{ role.mark }}</b>
                     <span>{{ t(role.labelKey) }}</span>
                   </span>
                 </label>
@@ -329,44 +316,12 @@ const handleLogin = async () => {
 
 <style scoped>
 .auth-shell {
-  position: relative;
   display: grid;
-  min-height: 100vh;
+  min-height: 100dvh;
   grid-template-rows: auto 1fr auto;
-  overflow: hidden;
-  color: #102a2f;
-  background:
-    radial-gradient(
-      circle at 8% 14%,
-      rgba(184, 138, 59, 0.13),
-      transparent 27%
-    ),
-    linear-gradient(
-      125deg,
-      rgba(255, 253, 247, 0.8),
-      rgba(245, 241, 232, 0.96)
-    ),
-    repeating-linear-gradient(
-      90deg,
-      transparent 0 47px,
-      rgba(23, 58, 64, 0.025) 47px 48px
-    ),
-    #f5f1e8;
+  color: var(--color-ink);
+  background: var(--color-paper);
 }
-
-.auth-shell::after {
-  position: fixed;
-  z-index: 0;
-  top: 82px;
-  right: clamp(-150px, -7vw, -20px);
-  width: clamp(260px, 35vw, 520px);
-  border: 1px solid rgba(47, 116, 107, 0.13);
-  content: '';
-  aspect-ratio: 1;
-  transform: rotate(45deg);
-  pointer-events: none;
-}
-
 .auth-header,
 .auth-main,
 .auth-footer {
@@ -402,35 +357,6 @@ const handleLogin = async () => {
   outline: 3px solid #1769d2;
   outline-offset: 3px;
   border-radius: 6px;
-}
-
-.brand-seal {
-  display: grid;
-  width: 42px;
-  height: 42px;
-  place-items: center;
-  border-radius: 10px 10px 10px 2px;
-  color: #fffdf7;
-  background: #b64738;
-  font-family: Georgia, 'Noto Serif SC', serif;
-  font-size: 1.15rem;
-  box-shadow: 0 8px 18px rgba(182, 71, 56, 0.2);
-}
-
-.brand-link > span:last-child {
-  display: grid;
-}
-
-.brand-link strong {
-  font-family: Georgia, 'Noto Serif SC', 'Songti SC', serif;
-  letter-spacing: 0.08em;
-}
-
-.brand-link small {
-  color: #62757a;
-  font-size: 0.58rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
 }
 
 .header-actions,
@@ -470,94 +396,64 @@ const handleLogin = async () => {
   align-items: center;
   justify-self: center;
   grid-template-columns: minmax(0, 0.92fr) minmax(420px, 0.78fr);
-  gap: clamp(40px, 8vw, 112px);
+  gap: clamp(24px, 4vw, 60px);
   padding: clamp(42px, 7vh, 88px) clamp(20px, 5vw, 76px);
 }
 
 .auth-story {
-  max-width: 610px;
-}
-
-.eyebrow,
-.card-heading > p {
-  margin: 0 0 12px;
-  color: #b64738;
-  font-size: 0.72rem;
-  font-weight: 750;
-  letter-spacing: 0.17em;
-  text-transform: uppercase;
-}
-
-.auth-story h1 {
-  max-width: 620px;
-  margin: 0;
-  font-family: Georgia, 'Noto Serif SC', 'Songti SC', serif;
-  font-size: clamp(2.55rem, 5.4vw, 5rem);
-  font-weight: 540;
-  letter-spacing: -0.035em;
-  line-height: 1.05;
-}
-
-.story-lead {
-  max-width: 540px;
-  margin: 26px 0 0;
-  color: #52696d;
-  font-size: clamp(1rem, 1.4vw, 1.16rem);
-  line-height: 1.8;
-}
-
-.trust-list {
-  display: grid;
-  gap: 10px;
-  margin: 28px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.trust-list li {
+  align-self: stretch;
   display: flex;
-  align-items: center;
-  gap: 12px;
-  color: #294b50;
+  flex-direction: column;
+  justify-content: center;
+  padding: clamp(1.6rem, 4vw, 4rem);
+  background: #173d39;
+  color: #fffaf0;
+  border-radius: 4px;
 }
-
-.trust-list span {
-  color: #b88a3b;
-  font-family: ui-monospace, monospace;
-  font-size: 0.68rem;
-  letter-spacing: 0.08em;
+.salutation {
+  align-self: start;
+  padding: 0.75rem 1rem;
+  border: 1px solid #b1c4b6;
+  font: 2.65rem/1.2 var(--font-display);
+  margin: 0 0 2rem;
 }
-
-blockquote {
-  margin: 34px 0 0;
-  border-left: 2px solid #b64738;
-  padding-left: 18px;
-  color: #173a40;
-  font-family: Georgia, 'Noto Serif SC', serif;
+.salutation rt {
+  font: 0.72rem var(--font-body);
+  letter-spacing: 0.12em;
 }
-
-blockquote p {
+.auth-story h1 {
   margin: 0;
-  font-size: 1.08rem;
+  font: 500 clamp(2.2rem, 4.8vw, 4.6rem)/1.05 var(--font-display);
+  letter-spacing: -0.035em;
 }
-
-blockquote cite {
-  display: block;
-  margin-top: 6px;
-  color: #62757a;
-  font-family: inherit;
-  font-size: 0.76rem;
-  font-style: normal;
+.story-lead {
+  margin-top: 1.4rem;
+  color: #dae5dc;
+  line-height: 1.7;
 }
-
+.guest-link {
+  display: inline-flex;
+  align-items: center;
+  align-self: start;
+  gap: 0.8rem;
+  min-height: 44px;
+  margin-top: 1.5rem;
+  text-decoration: underline;
+  text-underline-offset: 0.3rem;
+}
+.card-heading > p {
+  margin: 0 0 0.55rem;
+  color: #913b30;
+  font-weight: 700;
+}
 .auth-card,
 .register-panel {
   width: 100%;
   border: 1px solid rgba(23, 58, 64, 0.14);
-  border-radius: 24px;
+  border-radius: 4px;
   padding: clamp(26px, 4vw, 42px);
   background: rgba(255, 253, 247, 0.93);
-  box-shadow: 0 28px 78px rgba(16, 42, 47, 0.13);
+  box-shadow: 0 7px 28px rgba(16, 42, 47, 0.06);
 }
 
 .card-heading h2 {
@@ -570,7 +466,7 @@ blockquote cite {
 .card-heading > span {
   display: block;
   margin-top: 8px;
-  color: #62757a;
+  color: var(--color-muted);
   line-height: 1.6;
 }
 
@@ -637,17 +533,6 @@ blockquote cite {
     background-color 160ms ease;
 }
 
-.role-surface b {
-  display: grid;
-  width: 28px;
-  height: 28px;
-  place-items: center;
-  border-radius: 8px;
-  color: #2f746b;
-  background: #e7efeb;
-  font-family: Georgia, 'Noto Serif SC', serif;
-}
-
 .role-option input:checked + .role-surface {
   border-color: #2f746b;
   color: #173a40;
@@ -689,7 +574,7 @@ blockquote cite {
 
 .mode-switch {
   margin: 25px 0 0;
-  color: #62757a;
+  color: var(--color-muted);
   text-align: center;
   font-size: 0.9rem;
 }
@@ -711,7 +596,7 @@ blockquote cite {
   gap: 20px;
   border-top: 1px solid rgba(23, 58, 64, 0.1);
   padding: 18px clamp(20px, 5vw, 76px);
-  color: #62757a;
+  color: var(--color-muted);
   font-size: 0.78rem;
 }
 
@@ -734,75 +619,53 @@ blockquote cite {
 }
 
 @media (max-width: 960px) {
-  .auth-main {
-    grid-template-columns: 1fr;
-    gap: 42px;
-  }
-
   .auth-story {
-    max-width: 720px;
+    padding: 1rem 1.25rem;
   }
-
   .auth-story h1 {
-    font-size: clamp(2.55rem, 9vw, 4.8rem);
+    font-size: 1.55rem;
   }
-}
-
-@media (max-width: 640px) {
-  .auth-header {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .header-actions {
-    width: 100%;
-    justify-content: space-between;
-  }
-
-  .mode-nav {
-    flex: 1;
-    justify-content: stretch;
-  }
-
-  .mode-nav button {
-    flex: 1;
-  }
-
-  .auth-main {
-    padding-block: 34px;
-  }
-
-  .auth-story h1 {
-    font-size: clamp(2.35rem, 13vw, 3.65rem);
-  }
-
-  .trust-list,
-  blockquote {
+  .salutation,
+  .story-lead,
+  .guest-link {
     display: none;
   }
-
-  .auth-card,
-  .register-panel {
-    border-radius: 16px;
-    padding: 24px 18px;
-  }
-
-  .role-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .role-surface {
-    min-height: 52px;
-    justify-content: flex-start;
-    padding-inline: 14px;
-  }
-
-  .auth-footer {
-    align-items: flex-start;
-    flex-direction: column;
+  .auth-main {
+    grid-template-columns: minmax(0, 1fr);
+    width: min(44rem, 100%);
+    align-content: start;
+    gap: 0.75rem;
   }
 }
-
+@media (max-width: 640px) {
+  .auth-header {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0.8rem 1rem;
+  }
+  .header-actions {
+    flex-wrap: wrap;
+  }
+  .auth-main {
+    padding: 1rem;
+  }
+  .auth-card,
+  .register-panel {
+    padding: 1.4rem 1rem;
+  }
+  .role-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .role-surface {
+    min-height: 48px;
+    padding: 4px;
+    font-size: 0.78rem;
+  }
+  .auth-footer {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .auth-panel-enter-active,
   .auth-panel-leave-active {
