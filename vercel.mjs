@@ -49,62 +49,6 @@ const apiDestination = backendOrigin
   ? `${backendOrigin}/api/v1/:path*`
   : PREVIEW_DISABLED_DESTINATION
 
-const contentSecurityPolicy = [
-  "default-src 'self'",
-  "script-src 'self'",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https:",
-  "font-src 'self' data:",
-  "connect-src 'self' https://*.r2.cloudflarestorage.com wss://*.up.railway.app",
-  "media-src 'self' blob: https:",
-  "worker-src 'self' blob:",
-  "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  "frame-ancestors 'none'",
-  "manifest-src 'self'"
-].join('; ')
-
-const securityHeaders = [
-  {
-    key: 'Content-Security-Policy',
-    value: contentSecurityPolicy
-  },
-  {
-    key: 'Permissions-Policy',
-    value:
-      'camera=(self), microphone=(self), geolocation=(), payment=(), usb=()'
-  },
-  {
-    key: 'Referrer-Policy',
-    value: 'strict-origin-when-cross-origin'
-  },
-  {
-    key: 'Strict-Transport-Security',
-    value: 'max-age=63072000; includeSubDomains; preload'
-  },
-  {
-    key: 'X-Content-Type-Options',
-    value: 'nosniff'
-  },
-  {
-    key: 'X-DNS-Prefetch-Control',
-    value: 'off'
-  },
-  {
-    key: 'X-Frame-Options',
-    value: 'DENY'
-  },
-  {
-    key: 'X-Permitted-Cross-Domain-Policies',
-    value: 'none'
-  },
-  {
-    key: 'X-XSS-Protection',
-    value: '0'
-  }
-]
-
 export const config = {
   framework: 'vite',
   installCommand: 'pnpm install --frozen-lockfile',
@@ -150,7 +94,46 @@ export const config = {
     },
     {
       source: '/(.*)',
-      headers: securityHeaders
+      headers: [
+        {
+          key: 'Content-Security-Policy',
+          value:
+            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.r2.cloudflarestorage.com wss://*.up.railway.app; media-src 'self' blob: https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; manifest-src 'self'"
+        },
+        {
+          key: 'Permissions-Policy',
+          value:
+            'camera=(self), microphone=(self), geolocation=(), payment=(), usb=()'
+        },
+        {
+          key: 'Referrer-Policy',
+          value: 'strict-origin-when-cross-origin'
+        },
+        {
+          key: 'Strict-Transport-Security',
+          value: 'max-age=63072000; includeSubDomains; preload'
+        },
+        {
+          key: 'X-Content-Type-Options',
+          value: 'nosniff'
+        },
+        {
+          key: 'X-DNS-Prefetch-Control',
+          value: 'off'
+        },
+        {
+          key: 'X-Frame-Options',
+          value: 'DENY'
+        },
+        {
+          key: 'X-Permitted-Cross-Domain-Policies',
+          value: 'none'
+        },
+        {
+          key: 'X-XSS-Protection',
+          value: '0'
+        }
+      ]
     }
   ]
 }
