@@ -49,21 +49,25 @@ const apiDestination = backendOrigin
   ? `${backendOrigin}/api/v1/:path*`
   : PREVIEW_DISABLED_DESTINATION
 
+// Keep the environment-dependent rules together so Git's initial config
+// validation does not interpret them as partially defined literal rules.
+const rewrites = [
+  {
+    source: API_SOURCE,
+    destination: apiDestination
+  },
+  {
+    source: '/(.*)',
+    destination: '/index.html'
+  }
+]
+
 export const config = {
   framework: 'vite',
   installCommand: 'pnpm install --frozen-lockfile',
   buildCommand: 'pnpm build',
   outputDirectory: 'dist',
-  rewrites: [
-    {
-      source: API_SOURCE,
-      destination: apiDestination
-    },
-    {
-      source: '/(.*)',
-      destination: '/index.html'
-    }
-  ],
+  rewrites,
   headers: [
     {
       source: '/assets/(.*)',
