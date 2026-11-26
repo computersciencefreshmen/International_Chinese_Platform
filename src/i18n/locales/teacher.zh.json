@@ -1,0 +1,305 @@
+{
+  "teacherOperations": {
+    "common": {
+      "teacherFallback": "中文教师",
+      "unknown": "暂不可用",
+      "retry": "重试",
+      "refresh": "刷新",
+      "minutes": "{count} 分钟",
+      "updatedAt": "更新于 {date}",
+      "status": {
+        "pending": "待处理",
+        "accepted": "已确认",
+        "completed": "已完成",
+        "rejected": "已拒绝",
+        "cancelled": "已取消",
+        "draft": "草稿",
+        "published": "已发布",
+        "archived": "已归档"
+      },
+      "levels": {
+        "beginner": "入门",
+        "elementary": "初级",
+        "intermediate": "中级",
+        "advanced": "高级",
+        "all": "所有级别"
+      }
+    },
+    "dashboard": {
+      "eyebrow": "教师工作台",
+      "title": "{name}，让今天的中文课更生动。",
+      "lead": "预约、课堂和课程都集中在这里，让你把注意力留给学习者和教学本身。",
+      "actions": {
+        "appointments": "查看预约请求",
+        "createCourse": "创建课程",
+        "courses": "管理课程"
+      },
+      "profileTitle": "国际中文教师",
+      "nextClass": "下一堂课 · {topic}",
+      "noNextClass": "暂时没有已确认的课程",
+      "noNextClassHint": "现在正适合准备下一门课程",
+      "stats": {
+        "pending": "待处理请求",
+        "pendingNote": "等待你的回复",
+        "accepted": "即将开始的课程",
+        "acceptedNote": "从今天起已确认的课程",
+        "requests": "全部请求",
+        "requestsNote": "覆盖完整教学记录",
+        "published": "已发布课程",
+        "publishedNote": "工作室中有 {total} 门课程"
+      },
+      "schedule": {
+        "eyebrow": "近期请求",
+        "title": "教学安排",
+        "viewAll": "查看全部",
+        "anonymousStudent": "学习者",
+        "emptyTitle": "还没有学生请求",
+        "emptyAction": "完善公开课程",
+        "errorTitle": "无法加载教学安排",
+        "errorBody": "课程工具仍可使用。请检查网络后重试此区域。"
+      },
+      "studio": {
+        "eyebrow": "课程工作室",
+        "title": "课程作品集",
+        "all": "全部课程",
+        "published": "已发布",
+        "empty": "尚未创建课程。先从一个清晰的教学想法开始。",
+        "manageTitle": "管理课程",
+        "manageBody": "查看草稿、审核状态和已发布课程",
+        "createTitle": "创建新课程",
+        "createBody": "把教学计划变成公开的学习路径",
+        "errorTitle": "无法加载课程统计",
+        "errorBody": "预约安排不受影响。准备好后可重试课程区域。"
+      }
+    },
+    "appointments": {
+      "eyebrow": "教学请求",
+      "title": "每一次认真回复，都是一堂好课的开始。",
+      "lead": "查看学习者请求、了解其目标，并在确认后进入专属线上课堂。",
+      "summary": "匹配的请求",
+      "summaryHint": "由服务端筛选的记录",
+      "filterLabel": "筛选请求",
+      "statuses": {
+        "all": "全部",
+        "pending": "待处理",
+        "accepted": "已确认",
+        "completed": "已完成",
+        "rejected": "已拒绝",
+        "cancelled": "已取消"
+      },
+      "searchLabel": "搜索请求",
+      "searchPlaceholder": "学习者、主题、课程或课堂编号",
+      "search": "搜索",
+      "clearSearch": "清除搜索",
+      "searchCaption": "“{query}”的搜索结果",
+      "loading": "正在加载教学请求",
+      "errorTitle": "无法加载教学请求",
+      "emptyTitle": "当前条件下没有请求",
+      "emptyBody": "尝试其他状态或清除搜索。学习者发送新请求后会显示在这里。",
+      "checkAgain": "再次检查",
+      "learner": "学习者",
+      "anonymousStudent": "学习者",
+      "onlineLesson": "线上课程",
+      "lessonBrief": "课程简介",
+      "noMessage": "学习者没有添加额外说明。",
+      "classroomCode": "课堂编号 {code}",
+      "responseNote": "回复：{note}",
+      "actions": {
+        "accept": "接受请求",
+        "reject": "拒绝",
+        "enterClassroom": "进入课堂"
+      },
+      "response": {
+        "acceptTitle": "接受此请求",
+        "rejectTitle": "说明此时间不可用的原因",
+        "acceptPlaceholder": "可填写计划准备的材料（可选）",
+        "rejectPlaceholder": "留下一句说明，帮助学习者选择其他时间",
+        "cancel": "取消",
+        "confirmAccept": "确认并创建课堂",
+        "confirmReject": "确认拒绝",
+        "rejectNoteRequired": "请为学习者添加简短说明。",
+        "accepted": "请求已确认，专属课堂已创建。",
+        "rejected": "已通知学习者。",
+        "failed": "无法更新该请求，请重试。",
+        "conflict": "该时间现已与另一堂已确认课程冲突。请刷新后重试。"
+      },
+      "classroom": {
+        "notReady": "课堂尚未创建。",
+        "loadFailed": "无法加载课堂访问权限。",
+        "copySuccess": "课堂编号已复制。",
+        "copyFailed": "复制失败，请手动选择课堂编号。",
+        "dialogTitle": "已授予课堂访问权限",
+        "ready": "课堂已就绪",
+        "access": "课堂访问",
+        "codeTitle": "私密课堂编号",
+        "teacherRole": "教师",
+        "studentRole": "学习者",
+        "securityNote": "服务已校验访问权限。实时音视频将使用此私密课堂标识。",
+        "enter": "进入实时课堂"
+      },
+      "dateUnavailable": "时间待确认",
+      "paginationLabel": "教学请求分页"
+    },
+    "courses": {
+      "eyebrow": "课程工作室",
+      "title": "让每一门中文课都成为值得探索的作品。",
+      "lead": "管理草稿、跟进审核并查看公开状态。每条记录都来自平台服务。",
+      "create": "创建课程",
+      "open": "打开课程",
+      "filterLabel": "筛选课程",
+      "statuses": {
+        "all": "全部课程",
+        "draft": "草稿",
+        "pending": "审核中",
+        "published": "已发布",
+        "rejected": "需修改",
+        "archived": "已归档"
+      },
+      "searchLabel": "搜索课程",
+      "searchPlaceholder": "标题、简介或分类",
+      "search": "搜索",
+      "clearSearch": "清除搜索",
+      "archiveEyebrow": "我的课程档案",
+      "results": "{count} 门课程",
+      "searchCaption": "“{query}”的搜索结果",
+      "loading": "正在加载课程",
+      "errorTitle": "无法加载课程",
+      "errorFallback": "请检查网络后重试。",
+      "emptySearchTitle": "没有匹配的课程",
+      "emptyStatusTitle": "此状态下没有课程",
+      "emptySearchBody": "尝试其他关键词或清除搜索。",
+      "emptyStatusBody": "从一个清晰的学习成果开始，创建你的第一门课程。",
+      "categoryFallback": "综合汉语",
+      "summaryFallback": "这门课程暂时没有简介。",
+      "coverAlt": "{title} 的封面",
+      "coverFallback": "中文课程",
+      "coverMark": "国际中文",
+      "rejectedHint": "课程已退回修改 · 打开查看审核反馈",
+      "copyId": "复制课程 ID",
+      "copySuccess": "课程 ID 已复制。",
+      "copyFailed": "此浏览器无法自动复制。",
+      "dateUnavailable": "暂未更新",
+      "paginationLabel": "课程分页"
+    }
+  },
+  "accountOperations": {
+    "tabs": {
+      "navigationLabel": "账户设置",
+      "profile": "个人资料",
+      "security": "安全",
+      "notifications": "通知"
+    },
+    "profile": {
+      "eyebrow": "身份资料",
+      "title": "完善你的学习资料",
+      "lead": "这些信息将支持课程、预约和课堂协作。",
+      "teacherSeal": "师",
+      "studentSeal": "学",
+      "avatarAlt": "个人头像",
+      "changeAvatar": "更换头像",
+      "avatarHint": "JPG、PNG 或 WebP，最大 5 MiB",
+      "avatarTypeError": "请选择 JPG、PNG 或 WebP 头像。",
+      "avatarSizeError": "头像不得超过 5 MiB。",
+      "fields": {
+        "displayName": "显示名称",
+        "chineseLevel": "中文水平",
+        "country": "国家或地区",
+        "region": "城市或地区",
+        "age": "年龄",
+        "bio": "关于你",
+        "school": "学校或机构",
+        "title": "职业头衔",
+        "experience": "教学年限",
+        "rate": "参考价格（人民币/课时）",
+        "specialties": "教学专长",
+        "certificates": "资质声明",
+        "teachingStyle": "教学方式",
+        "languages": "授课语言"
+      },
+      "selectLevel": "选择级别",
+      "beginner": "入门",
+      "tagHint": "多个条目请用逗号分隔",
+      "teacherSectionEyebrow": "教学资料",
+      "teacherSectionTitle": "专业教学信息",
+      "verifiedWarning": "你的教师身份已认证。保存个人或专业资料修改后，资料会重新进入管理员审核。",
+      "pendingReview": "你的教师身份正在审核中。请完善资料并等待管理员验证。",
+      "saveNote": "修改将保存至平台数据库。",
+      "save": "保存资料",
+      "saved": "资料已保存。",
+      "displayNameRequired": "请输入显示名称。",
+      "loadFailed": "无法加载你的资料。",
+      "saveFailed": "无法保存资料，请重试。",
+      "retry": "重试"
+    },
+    "notifications": {
+      "eyebrow": "收件箱",
+      "title": "通知",
+      "unreadCount": "未读",
+      "filterLabel": "筛选通知",
+      "statuses": {
+        "all": "全部消息",
+        "unread": "未读",
+        "read": "已归档"
+      },
+      "markAllRead": "全部标为已读",
+      "emptyUnread": "你已处理完所有消息。",
+      "emptyAll": "暂时没有通知。",
+      "loading": "正在加载通知",
+      "loadFailed": "无法加载通知。",
+      "retry": "重试",
+      "markReadFailed": "无法将此通知标为已读。",
+      "allReadSuccess": "所有通知已标为已读。",
+      "allReadFailed": "无法更新通知。",
+      "categories": {
+        "course": "课程",
+        "appointment": "预约",
+        "assignment": "作业",
+        "system": "系统"
+      },
+      "templates": {
+        "appointmentRequested": {
+          "title": "收到新的预约请求",
+          "body": "打开请求即可查看学习者和课程详情。"
+        },
+        "appointmentAccepted": {
+          "title": "预约已确认",
+          "body": "本次课程的专属课堂已准备就绪。"
+        },
+        "appointmentRejected": {
+          "title": "预约暂不可用",
+          "body": "打开预约查看下一步安排。"
+        },
+        "appointmentCancelled": {
+          "title": "预约已取消",
+          "body": "此预约已不再生效。"
+        },
+        "appointmentCompleted": {
+          "title": "课程已完成",
+          "body": "本次课程已记录为完成。"
+        },
+        "courseSubmitted": {
+          "title": "收到课程审核请求",
+          "body": "打开课程查看发布审核请求。"
+        },
+        "courseApproved": {
+          "title": "课程审核已通过",
+          "body": "你的课程现在已向学习者开放。"
+        },
+        "courseRejected": {
+          "title": "课程需要修改",
+          "body": "打开课程查看下一步修改内容。"
+        },
+        "teacherVerified": {
+          "title": "教师认证已通过",
+          "body": "平台已验证你的教师资料。"
+        },
+        "teacherRevoked": {
+          "title": "教师认证状态已更新",
+          "body": "打开个人资料查看当前认证状态。"
+        },
+        "fallback": { "title": "平台更新", "body": "打开此通知查看关联内容。" }
+      },
+      "paginationLabel": "通知分页"
+    }
+  }
+}

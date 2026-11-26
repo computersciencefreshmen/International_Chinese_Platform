@@ -11,6 +11,8 @@
   <p>It connects teacher verification, course review, scheduled classrooms, and assignment feedback into one deployable, testable, auditable learning workflow.</p>
 
   <p>
+    <a href="https://international-chinese-platform.vercel.app/practice"><strong>Try a conversation</strong></a>
+    ·
     <a href="#overview"><strong>Overview</strong></a>
     ·
     <a href="#learning-journeys"><strong>Learning journeys</strong></a>

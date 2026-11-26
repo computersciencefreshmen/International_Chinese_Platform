@@ -1,7 +1,9 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
+
 import {
   getNotifications,
   readAllNotifications,
@@ -9,6 +11,7 @@ import {
 } from '@/api/platform'
 
 const router = useRouter()
+const { locale, t } = useI18n()
 const loading = ref(true)
 const actionLoading = ref(false)
 const errorMessage = ref('')
@@ -18,32 +21,72 @@ const status = ref('all')
 const page = ref(1)
 const pagination = ref({ page: 1, pageSize: 12, total: 0, totalPages: 0 })
 
-const statusLabel = {
-  all: '全部来信',
-  unread: '尚未阅读',
-  read: '已归档'
-}
+const statusOptions = computed(() =>
+  ['all', 'unread', 'read'].map((value) => ({
+    value,
+    label: t(`accountOperations.notifications.statuses.${value}`)
+  }))
+)
 
 const emptyText = computed(() =>
-  status.value === 'unread' ? '所有通知都已读' : '这里还没有通知'
+  status.value === 'unread'
+    ? t('accountOperations.notifications.emptyUnread')
+    : t('accountOperations.notifications.emptyAll')
 )
 
 function formatTime(value) {
-  if (!value) return ''
-  return new Intl.DateTimeFormat('zh-CN', {
+  const date = new Date(value)
+  if (!value || Number.isNaN(date.getTime())) return ''
+
+  return new Intl.DateTimeFormat(locale.value === 'zh' ? 'zh-CN' : 'en', {
     month: '2-digit',
     day: '2-digit',
     hour: '2-digit',
     minute: '2-digit'
-  }).format(new Date(value))
+  }).format(date)
 }
 
 function category(type) {
-  if (type.startsWith('course.')) return '课程'
-  if (type.startsWith('appointment.')) return '预约'
-  if (type.startsWith('submission.') || type.startsWith('assignment.'))
-    return '作业'
-  return '系统'
+  const value = String(type || '')
+  if (value.startsWith('course.')) {
+    return t('accountOperations.notifications.categories.course')
+  }
+  if (value.startsWith('appointment.')) {
+    return t('accountOperations.notifications.categories.appointment')
+  }
+  if (value.startsWith('submission.') || value.startsWith('assignment.')) {
+    return t('accountOperations.notifications.categories.assignment')
+  }
+  return t('accountOperations.notifications.categories.system')
+}
+
+const systemNotificationTemplates = Object.freeze({
+  'appointment.requested': 'appointmentRequested',
+  'appointment.accepted': 'appointmentAccepted',
+  'appointment.rejected': 'appointmentRejected',
+  'appointment.cancelled': 'appointmentCancelled',
+  'appointment.completed': 'appointmentCompleted',
+  'course.submitted': 'courseSubmitted',
+  'course.approved': 'courseApproved',
+  'course.rejected': 'courseRejected',
+  'teacher.verification.approved': 'teacherVerified',
+  'teacher.verification.revoked': 'teacherRevoked'
+})
+
+function notificationText(item, field) {
+  const key = systemNotificationTemplates[String(item.type || '')]
+  const value = String(item[field] || '').trim()
+  if (
+    locale.value !== 'en' ||
+    !key ||
+    (value && !/[\u3400-\u9fff]/u.test(value))
+  ) {
+    return (
+      value || t(`accountOperations.notifications.templates.fallback.${field}`)
+    )
+  }
+
+  return t(`accountOperations.notifications.templates.${key}.${field}`)
 }
 
 async function loadNotifications() {
@@ -55,17 +98,24 @@ async function loadNotifications() {
       page: page.value,
       pageSize: 12
     })
-    items.value = data.items
-    unread.value = data.unread
-    pagination.value = data.pagination
-  } catch (error) {
-    errorMessage.value = error?.response?.data?.msg || '通知加载失败'
+    items.value = Array.isArray(data?.items) ? data.items : []
+    unread.value = Number(data?.unread || 0)
+    pagination.value = data?.pagination || {
+      page: page.value,
+      pageSize: 12,
+      total: 0,
+      totalPages: 0
+    }
+  } catch {
+    items.value = []
+    errorMessage.value = t('accountOperations.notifications.loadFailed')
   } finally {
     loading.value = false
   }
 }
 
 function changeStatus(nextStatus) {
+  if (status.value === nextStatus) return
   status.value = nextStatus
   page.value = 1
   loadNotifications()
@@ -77,11 +127,12 @@ async function openNotification(item) {
       const updated = await readNotification(item.id)
       Object.assign(item, updated)
       unread.value = Math.max(0, unread.value - 1)
-    } catch (error) {
-      ElMessage.error(error?.response?.data?.msg || '标记已读失败')
+    } catch {
+      ElMessage.error(t('accountOperations.notifications.markReadFailed'))
       return
     }
   }
+
   if (item.link?.startsWith('/')) await router.push(item.link)
 }
 
@@ -89,10 +140,10 @@ async function markAllRead() {
   actionLoading.value = true
   try {
     await readAllNotifications()
-    ElMessage.success('所有通知已标记为已读')
+    ElMessage.success(t('accountOperations.notifications.allReadSuccess'))
     await loadNotifications()
-  } catch (error) {
-    ElMessage.error(error?.response?.data?.msg || '操作失败')
+  } catch {
+    ElMessage.error(t('accountOperations.notifications.allReadFailed'))
   } finally {
     actionLoading.value = false
   }
@@ -110,24 +161,31 @@ onMounted(loadNotifications)
   <section class="notice-room" aria-labelledby="notice-title">
     <header class="notice-header">
       <div>
-        <p>INBOX · 站内来信</p>
-        <h1 id="notice-title">消息通知</h1>
+        <p>{{ t('accountOperations.notifications.eyebrow') }}</p>
+        <h1 id="notice-title">
+          {{ t('accountOperations.notifications.title') }}
+        </h1>
       </div>
-      <div class="unread-counter">
+      <div class="unread-counter" aria-live="polite">
         <strong>{{ unread }}</strong>
-        <span>未读</span>
+        <span>{{ t('accountOperations.notifications.unreadCount') }}</span>
       </div>
     </header>
 
-    <nav class="notice-nav" aria-label="通知筛选">
+    <nav
+      class="notice-nav"
+      :aria-label="t('accountOperations.notifications.filterLabel')"
+    >
       <button
-        v-for="key in ['all', 'unread', 'read']"
-        :key="key"
+        v-for="option in statusOptions"
+        :key="option.value"
         type="button"
-        :class="{ active: status === key }"
-        @click="changeStatus(key)"
+        :class="{ active: status === option.value }"
+        :aria-pressed="status === option.value"
+        :data-testid="`notification-filter-${option.value}`"
+        @click="changeStatus(option.value)"
       >
-        {{ statusLabel[key] }}
+        {{ option.label }}
       </button>
       <el-button
         link
@@ -135,16 +193,23 @@ onMounted(loadNotifications)
         :loading="actionLoading"
         @click="markAllRead"
       >
-        全部已读
+        {{ t('accountOperations.notifications.markAllRead') }}
       </el-button>
     </nav>
 
-    <el-skeleton v-if="loading" :rows="6" animated />
+    <div
+      v-if="loading"
+      class="notice-loading"
+      role="status"
+      :aria-label="t('accountOperations.notifications.loading')"
+    >
+      <el-skeleton :rows="6" animated />
+    </div>
     <el-result v-else-if="errorMessage" icon="error" :title="errorMessage">
       <template #extra>
-        <el-button type="primary" @click="loadNotifications"
-          >重新加载</el-button
-        >
+        <el-button type="primary" @click="loadNotifications">
+          {{ t('accountOperations.notifications.retry') }}
+        </el-button>
       </template>
     </el-result>
     <el-empty v-else-if="items.length === 0" :description="emptyText" />
@@ -153,10 +218,12 @@ onMounted(loadNotifications)
         v-for="item in items"
         :key="item.id"
         class="notice-item"
-        :class="{ unread: !item.isRead, actionable: item.link }"
+        :class="{ unread: !item.isRead, actionable: item.link || !item.isRead }"
+        :role="item.link || !item.isRead ? 'button' : undefined"
         :tabindex="item.link || !item.isRead ? 0 : undefined"
         @click="openNotification(item)"
         @keyup.enter="openNotification(item)"
+        @keyup.space.prevent="openNotification(item)"
       >
         <span class="notice-dot" aria-hidden="true"></span>
         <div class="notice-content">
@@ -166,33 +233,39 @@ onMounted(loadNotifications)
               formatTime(item.createdAt)
             }}</time>
           </div>
-          <h2>{{ item.title }}</h2>
-          <p>{{ item.body }}</p>
+          <h2>{{ notificationText(item, 'title') }}</h2>
+          <p>{{ notificationText(item, 'body') }}</p>
         </div>
         <span v-if="item.link" class="notice-arrow" aria-hidden="true">↗</span>
       </article>
     </div>
 
-    <el-pagination
+    <div
       v-if="pagination.totalPages > 1"
       class="notice-pagination"
-      layout="prev, pager, next"
-      :current-page="pagination.page"
-      :page-count="pagination.totalPages"
-      @current-change="changePage"
-    />
+      :aria-label="t('accountOperations.notifications.paginationLabel')"
+    >
+      <el-pagination
+        layout="prev, pager, next"
+        :current-page="pagination.page"
+        :page-count="pagination.totalPages"
+        @current-change="changePage"
+      />
+    </div>
   </section>
 </template>
 
 <style scoped>
 .notice-room {
+  --ink: var(--color-ink, #102a2f);
+  --muted: var(--color-text-muted, #62757a);
+  --cinnabar: var(--color-cinnabar, #b64738);
   min-height: 100%;
   padding: clamp(26px, 5vw, 64px);
-  color: #172c35;
+  color: var(--ink);
   background:
-    radial-gradient(circle at 90% 8%, rgba(191, 61, 47, 0.08), transparent 25%),
-    #fffdf7;
-  font-family: 'Noto Serif SC', 'Source Han Serif SC', serif;
+    radial-gradient(circle at 90% 8%, rgba(182, 71, 56, 0.08), transparent 25%),
+    var(--color-surface, #fffdf7);
 }
 
 .notice-header,
@@ -212,23 +285,25 @@ onMounted(loadNotifications)
 
 .notice-header p {
   margin: 0;
-  color: #bf3d2f;
+  color: var(--cinnabar);
   font:
     700 11px ui-monospace,
     monospace;
   letter-spacing: 0.17em;
+  text-transform: uppercase;
 }
 
 .notice-header h1 {
   margin: 6px 0 0;
+  font-family: var(--font-display);
   font-size: clamp(34px, 6vw, 58px);
-  letter-spacing: -0.05em;
+  letter-spacing: -0.045em;
 }
 
 .unread-counter {
   align-items: baseline;
   gap: 8px;
-  color: #bf3d2f;
+  color: var(--cinnabar);
 }
 
 .unread-counter strong {
@@ -241,37 +316,49 @@ onMounted(loadNotifications)
   align-items: center;
   gap: 6px;
   margin-bottom: 22px;
-  border-block: 1px solid rgba(23, 44, 53, 0.18);
+  border-block: 1px solid var(--color-line, rgba(16, 42, 47, 0.18));
   padding: 10px 0;
 }
 
 .notice-nav button {
+  min-width: 44px;
+  min-height: 44px;
   border: 0;
+  border-radius: var(--radius-control, 10px);
   padding: 8px 14px;
-  color: #68777d;
+  color: var(--muted);
   background: transparent;
   cursor: pointer;
 }
 
+.notice-nav button:hover,
 .notice-nav button.active {
-  color: #fffdf7;
-  background: #172c35;
+  color: var(--color-surface, #fffdf7);
+  background: var(--ink);
+}
+
+.notice-nav button:focus-visible,
+.notice-item:focus-visible {
+  outline: 3px solid var(--color-focus, #1769d2);
+  outline-offset: 2px;
 }
 
 .notice-nav :deep(.el-button) {
+  min-height: 44px;
   margin-left: auto;
-  color: #bf3d2f;
+  color: var(--cinnabar);
 }
 
 .notice-list {
-  border-top: 1px solid #172c35;
+  border-top: 1px solid var(--ink);
 }
 
 .notice-item {
   position: relative;
   align-items: flex-start;
   gap: 18px;
-  border-bottom: 1px solid rgba(23, 44, 53, 0.18);
+  min-height: 72px;
+  border-bottom: 1px solid var(--color-line, rgba(16, 42, 47, 0.18));
   padding: 22px 10px;
   transition:
     padding 0.2s ease,
@@ -285,8 +372,7 @@ onMounted(loadNotifications)
 .notice-item.actionable:hover,
 .notice-item.actionable:focus-visible {
   padding-inline: 18px;
-  outline: none;
-  background: rgba(23, 44, 53, 0.045);
+  background: rgba(16, 42, 47, 0.045);
 }
 
 .notice-dot {
@@ -299,9 +385,9 @@ onMounted(loadNotifications)
 }
 
 .unread .notice-dot {
-  border-color: #bf3d2f;
-  background: #bf3d2f;
-  box-shadow: 0 0 0 5px rgba(191, 61, 47, 0.1);
+  border-color: var(--cinnabar);
+  background: var(--cinnabar);
+  box-shadow: 0 0 0 5px rgba(182, 71, 56, 0.1);
 }
 
 .notice-content {
@@ -313,7 +399,7 @@ onMounted(loadNotifications)
   align-items: center;
   justify-content: space-between;
   gap: 18px;
-  color: #77858a;
+  color: var(--muted);
   font:
     11px ui-monospace,
     monospace;
@@ -322,26 +408,70 @@ onMounted(loadNotifications)
 
 .notice-content h2 {
   margin: 7px 0 5px;
+  overflow-wrap: anywhere;
+  font-family: var(--font-display);
   font-size: 19px;
 }
 
 .unread .notice-content h2 {
-  color: #bf3d2f;
+  color: var(--cinnabar);
 }
 
 .notice-content p {
   margin: 0;
-  color: #5b6b71;
+  overflow-wrap: anywhere;
+  color: #53686c;
   line-height: 1.7;
 }
 
 .notice-arrow {
-  color: #bf3d2f;
+  color: var(--cinnabar);
   font-size: 20px;
 }
 
 .notice-pagination {
+  display: flex;
   justify-content: center;
   margin-top: 28px;
+}
+
+@media (max-width: 640px) {
+  .notice-room {
+    padding-inline: 16px;
+  }
+
+  .notice-header {
+    align-items: flex-start;
+  }
+
+  .notice-nav {
+    flex-wrap: wrap;
+  }
+
+  .notice-nav :deep(.el-button) {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .notice-item {
+    gap: 12px;
+    padding-inline: 4px;
+  }
+
+  .notice-arrow {
+    display: none;
+  }
+
+  .notice-meta {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 4px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notice-item {
+    transition: none;
+  }
 }
 </style>

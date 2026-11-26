@@ -1,4 +1,8 @@
 <script setup>
+import { ref } from 'vue'
+
+const failedSource = ref(null)
+
 defineProps({
   src: {
     type: String,
@@ -18,8 +22,9 @@ defineProps({
 <template>
   <div class="editorial-cover">
     <img
-      v-if="src"
+      v-if="src && failedSource !== src"
       :src="src"
+      @error="failedSource = src"
       :alt="alt"
       width="640"
       height="400"

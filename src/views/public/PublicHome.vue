@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, reactive } from 'vue'
+import { computed, onMounted, reactive } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 
@@ -9,8 +9,39 @@ import PublicCourseCard from '@/components/public/PublicCourseCard.vue'
 import PublicTeacherCard from '@/components/public/PublicTeacherCard.vue'
 import { usePublicMeta } from '@/components/public/usePublicMeta'
 
+import { ChatLineRound, Collection, Reading } from '@element-plus/icons-vue'
+import HomeFieldNote from './HomeFieldNote.vue'
+
 const router = useRouter()
-const { t } = useI18n()
+const { locale, t } = useI18n()
+
+const chinese = computed(() => locale.value === 'zh')
+const paths = computed(() => [
+  {
+    to: '/practice',
+    icon: ChatLineRound,
+    title: chinese.value ? '试一节情境练习' : 'Try a practice lesson',
+    description: chinese.value
+      ? '从生活场景入手，练习一句今天就能用的中文。'
+      : 'Work through an everyday situation, one short exchange at a time.'
+  },
+  {
+    to: '/teachers',
+    icon: Reading,
+    title: chinese.value ? '认识中文教师' : 'Meet your teacher',
+    description: chinese.value
+      ? '了解老师的授课语言和专长，找到合适的学习伙伴。'
+      : 'Compare teaching styles, spoken languages and areas of expertise.'
+  },
+  {
+    to: '/courses',
+    icon: Collection,
+    title: t('public.home.exploreCourses'),
+    description: chinese.value
+      ? '浏览不同主题的中文课，了解课程水平与学习重点。'
+      : 'Browse topics and compare lesson levels before choosing a course.'
+  }
+])
 
 const teacherResource = reactive({
   status: 'loading',
@@ -43,7 +74,11 @@ const loadTeachers = async () => {
 const loadCourses = async () => {
   courseResource.status = 'loading'
   try {
-    const result = await getCourses({ page: 1, pageSize: 3 })
+    const result = await getCourses({
+      page: 1,
+      pageSize: 3,
+      status: 'published'
+    })
     courseResource.items = result?.items ?? []
     courseResource.total = Number(result?.pagination?.total) || 0
     courseResource.status = courseResource.items.length ? 'ready' : 'empty'
@@ -70,75 +105,67 @@ onMounted(() => {
   <div class="public-home">
     <section class="home-hero" aria-labelledby="home-hero-title">
       <div class="home-hero__copy">
-        <p class="home-eyebrow">{{ t('public.home.eyebrow') }}</p>
-        <h1 id="home-hero-title">{{ t('public.home.title') }}</h1>
-        <p class="home-hero__lead">{{ t('public.home.lead') }}</p>
-        <div class="home-hero__actions">
-          <RouterLink to="/teachers" class="home-button home-button--primary">
-            {{ t('public.home.findTeacher') }} <span aria-hidden="true">→</span>
-          </RouterLink>
-          <RouterLink to="/courses" class="home-button home-button--quiet">
-            {{ t('public.home.exploreCourses') }}
-          </RouterLink>
-        </div>
-        <p class="home-hero__note">
-          <svg viewBox="0 0 20 20" aria-hidden="true">
-            <path
-              d="M10 2.5 16 5v4.4c0 3.8-2.4 6.5-6 8.1-3.6-1.6-6-4.3-6-8.1V5l6-2.5Z"
-            />
-            <path d="m7.2 9.9 1.8 1.8 3.8-4" />
-          </svg>
-          {{ t('public.home.trustNote') }}
+        <p class="home-eyebrow">
+          {{ chinese ? '国际中文教育' : 'International Chinese Education' }}
         </p>
-      </div>
-
-      <div class="home-hero__art" aria-hidden="true">
-        <div class="home-hero__moon"></div>
-        <div class="home-hero__window">
-          <span></span><span></span><span></span><span></span>
+        <h1 id="home-hero-title" :aria-label="t('public.home.title')">
+          <template v-if="chinese"
+            ><span>和可信赖的老师一起，</span
+            ><strong>把中文学到<em>真实场景里。</em></strong></template
+          >
+          <template v-else
+            ><strong>Learn Chinese <em>for real life,</em></strong
+            ><span>with teachers you can trust.</span></template
+          >
+        </h1>
+        <p class="home-hero__lead">
+          {{
+            chinese
+              ? '从一句日常对话开始，遇见合适的中文老师，找到适合自己水平的课程。'
+              : 'Start with an everyday conversation. Discover the teachers and courses that fit the Chinese you want to speak.'
+          }}
+        </p>
+        <div class="home-hero__actions">
+          <RouterLink to="/practice" class="home-button home-button--primary">
+            {{ chinese ? '开始情境练习' : 'Start practising' }}
+            <span aria-hidden="true">→</span>
+          </RouterLink>
+          <RouterLink to="/teachers" class="home-button home-button--quiet">
+            {{ t('public.home.findTeacher') }}
+          </RouterLink>
         </div>
-        <div class="home-hero__ink home-hero__ink--one">A</div>
-        <div class="home-hero__ink home-hero__ink--two">B</div>
-        <div class="home-hero__seal">Beta</div>
-        <p>VOICE · FORM · MEANING</p>
       </div>
+      <HomeFieldNote />
     </section>
 
-    <section class="home-principles" aria-labelledby="home-principles-title">
-      <div class="home-section-heading home-section-heading--centered">
-        <p class="home-eyebrow">{{ t('public.home.stepsEyebrow') }}</p>
-        <h2 id="home-principles-title">{{ t('public.home.stepsTitle') }}</h2>
-        <p>{{ t('public.home.stepsLead') }}</p>
+    <section class="home-paths" aria-labelledby="home-paths-title">
+      <div class="home-paths__inner">
+        <h2 id="home-paths-title">
+          {{ chinese ? '选择你的起点' : 'Choose your starting point' }}
+        </h2>
+        <div class="home-paths__grid">
+          <RouterLink
+            v-for="path in paths"
+            :key="path.to"
+            :to="path.to"
+            class="home-path"
+          >
+            <component
+              :is="path.icon"
+              class="home-path__icon"
+              aria-hidden="true"
+            />
+            <div>
+              <h3>{{ path.title }} <span aria-hidden="true">↗</span></h3>
+              <p>{{ path.description }}</p>
+            </div>
+          </RouterLink>
+        </div>
       </div>
-      <ol class="home-principles__grid">
-        <li>
-          <span>01</span>
-          <div>
-            <h3>{{ t('public.home.stepOneTitle') }}</h3>
-            <p>{{ t('public.home.stepOneBody') }}</p>
-          </div>
-        </li>
-        <li>
-          <span>02</span>
-          <div>
-            <h3>{{ t('public.home.stepTwoTitle') }}</h3>
-            <p>{{ t('public.home.stepTwoBody') }}</p>
-          </div>
-        </li>
-        <li>
-          <span>03</span>
-          <div>
-            <h3>{{ t('public.home.stepThreeTitle') }}</h3>
-            <p>{{ t('public.home.stepThreeBody') }}</p>
-          </div>
-        </li>
-      </ol>
     </section>
-
     <section class="home-catalogue" aria-labelledby="home-teachers-title">
       <div class="home-section-heading home-section-heading--split">
         <div>
-          <p class="home-eyebrow">{{ t('public.home.teachersEyebrow') }}</p>
           <h2 id="home-teachers-title">{{ t('public.home.teachersTitle') }}</h2>
           <p>{{ t('public.home.teachersLead') }}</p>
         </div>
@@ -166,7 +193,9 @@ onMounted(() => {
           teacherResource.status === 'error'
             ? t('public.common.loadErrorBody')
             : teacherResource.status === 'empty'
-              ? t('public.home.noTeachersBody')
+              ? chinese
+                ? '教师通过资质审核后，你可以在这里查看资料并预约。'
+                : 'Teacher profiles will appear here as soon as their credentials have been reviewed.'
               : ''
         "
         :action-label="
@@ -197,7 +226,6 @@ onMounted(() => {
     >
       <div class="home-section-heading home-section-heading--split">
         <div>
-          <p class="home-eyebrow">{{ t('public.home.coursesEyebrow') }}</p>
           <h2 id="home-courses-title">{{ t('public.home.coursesTitle') }}</h2>
           <p>{{ t('public.home.coursesLead') }}</p>
         </div>
@@ -223,7 +251,9 @@ onMounted(() => {
           courseResource.status === 'error'
             ? t('public.common.loadErrorBody')
             : courseResource.status === 'empty'
-              ? t('public.home.noCoursesBody')
+              ? chinese
+                ? '老师发布课程后，你可以在这里查看课程详情。'
+                : 'Course details will appear here when teachers publish their lessons.'
               : ''
         "
         :action-label="
@@ -248,578 +278,344 @@ onMounted(() => {
       </div>
     </section>
 
-    <section class="home-values" aria-labelledby="home-values-title">
-      <div class="home-values__intro">
-        <p class="home-eyebrow">{{ t('public.home.valuesEyebrow') }}</p>
-        <h2 id="home-values-title">{{ t('public.home.valuesTitle') }}</h2>
-        <p>{{ t('public.home.valuesLead') }}</p>
+    <section class="home-join" aria-labelledby="home-join-title">
+      <div>
+        <h2 id="home-join-title">
+          {{ chinese ? '加入中文学习空间' : 'Join the learning community' }}
+        </h2>
+        <p>
+          {{
+            chinese
+              ? '学生账户可以预约与提交作业，教师账户可以申请认证并开课。'
+              : 'Book lessons and submit assignments as a learner, or apply to teach and publish your courses.'
+          }}
+        </p>
       </div>
-      <article>
-        <span class="home-values__number">01</span>
-        <h3>{{ t('public.home.studentValueTitle') }}</h3>
-        <p>{{ t('public.home.studentValueBody') }}</p>
-        <RouterLink to="/teachers"
-          >{{ t('public.home.startLearning') }} →</RouterLink
+      <div class="home-join__actions">
+        <RouterLink
+          :to="{ path: '/login', query: { mode: 'register', role: 'student' } }"
+          class="home-button home-button--primary"
+          >{{ t('public.home.startLearning') }}</RouterLink
         >
-      </article>
-      <article>
-        <span class="home-values__number">02</span>
-        <h3>{{ t('public.home.teacherValueTitle') }}</h3>
-        <p>{{ t('public.home.teacherValueBody') }}</p>
-        <button type="button" @click="openRegistration('teacher')">
-          {{ t('public.home.joinAsTeacher') }} →
-        </button>
-      </article>
-    </section>
-
-    <section class="home-final-cta">
-      <p class="home-eyebrow">{{ t('public.home.finalEyebrow') }}</p>
-      <h2>{{ t('public.home.finalTitle') }}</h2>
-      <p>{{ t('public.home.finalBody') }}</p>
-      <RouterLink to="/teachers" class="home-button home-button--light">
-        {{ t('public.home.findTeacher') }} <span aria-hidden="true">→</span>
-      </RouterLink>
+        <RouterLink
+          :to="{ path: '/login', query: { mode: 'register', role: 'teacher' } }"
+          class="home-button home-button--quiet"
+          >{{ t('public.home.joinAsTeacher') }}</RouterLink
+        >
+      </div>
     </section>
   </div>
 </template>
 
 <style scoped>
 .public-home {
-  overflow: hidden;
+  color: #263c30;
+  background: #f8f6ed;
+  --home-muted: #4e6054;
+  --home-line: #d4d6c8;
+  --home-accent: #ab4232;
 }
-
 .home-hero,
-.home-principles,
+.home-paths__inner,
 .home-catalogue,
-.home-values,
-.home-final-cta {
-  width: min(100% - 2rem, 80rem);
+.home-join {
+  width: min(calc(100% - clamp(2.5rem, 9vw, 9rem)), 80rem);
   margin-inline: auto;
 }
-
 .home-hero {
   display: grid;
-  min-height: min(47rem, calc(100vh - 4.75rem));
-  padding: clamp(3.5rem, 8vw, 7rem) 0;
   align-items: center;
-  grid-template-columns: minmax(0, 1.06fr) minmax(22rem, 0.94fr);
-  gap: clamp(2.5rem, 7vw, 6rem);
+  grid-template-columns: minmax(0, 0.93fr) minmax(0, 1.07fr);
+  gap: clamp(2rem, 5vw, 5rem);
+  padding-block: clamp(2.8rem, 5vw, 5rem) clamp(3.2rem, 5vw, 5rem);
 }
-
 .home-eyebrow {
-  margin: 0;
-  color: var(--public-vermilion);
-  font-size: 0.72rem;
-  font-weight: 820;
-  letter-spacing: 0.18em;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  color: var(--home-accent);
+  font-size: 0.7rem;
+  font-weight: 750;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
 }
-
+.home-eyebrow::before {
+  width: 1.9rem;
+  height: 2px;
+  background: currentColor;
+  content: '';
+}
 .home-hero h1,
+.home-paths h2,
+.home-path h3,
 .home-section-heading h2,
-.home-values h2,
-.home-values h3,
-.home-final-cta h2,
-.home-principles h3 {
+.home-join h2 {
   font-family: var(--public-display-font);
+  font-weight: 500;
 }
-
 .home-hero h1 {
-  max-width: 12ch;
-  margin: 1rem 0 0;
-  font-size: clamp(2.8rem, 6.2vw, 5.8rem);
-  font-weight: 650;
-  letter-spacing: -0.055em;
-  line-height: 1.02;
+  margin: 1.45rem 0;
 }
-
-.home-hero__lead {
-  max-width: 40rem;
-  margin: 1.6rem 0 0;
-  color: var(--public-muted);
-  font-size: clamp(1rem, 1.7vw, 1.18rem);
-  line-height: 1.85;
+.home-hero h1 strong {
+  display: block;
+  font-weight: inherit;
+  font-size: clamp(3.65rem, 5.8vw, 5.75rem);
+  letter-spacing: -0.06em;
+  line-height: 0.99;
 }
-
-.home-hero__actions {
+.home-hero h1 em {
+  display: block;
+  color: var(--home-accent);
+  font-weight: 500;
+  font-style: italic;
+}
+.home-hero h1 span {
+  display: block;
+  margin-block: 0.55rem;
+  font-size: clamp(1.45rem, 2.45vw, 2.4rem);
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+}
+:lang(zh) .home-hero h1 em {
+  font-style: normal;
+}
+:lang(zh) .home-hero h1 strong {
+  font-size: clamp(3rem, 5.4vw, 5.35rem);
+  line-height: 1.2;
+}
+.home-hero__lead,
+.home-join p,
+.home-section-heading p {
+  margin: 0;
+  max-width: 44ch;
+  color: var(--home-muted);
+  font-size: 1rem;
+  line-height: 1.7;
+}
+.home-hero__actions,
+.home-join__actions {
   display: flex;
-  margin-top: 2rem;
   flex-wrap: wrap;
   gap: 0.75rem;
+  margin-top: 1.65rem;
 }
-
 .home-button {
   display: inline-flex;
-  min-height: 3.25rem;
   align-items: center;
   justify-content: center;
-  gap: 0.65rem;
-  padding: 0.8rem 1.3rem;
-  border-radius: 999px;
+  gap: 1rem;
+  min-height: 3rem;
+  padding: 0.7rem 1.25rem;
+  border: 1px solid transparent;
+  border-radius: 0.35rem;
   font-size: 0.9rem;
-  font-weight: 780;
+  font-weight: 650;
   text-decoration: none;
 }
-
 .home-button--primary {
-  color: #fff;
-  background: var(--public-ink);
-  box-shadow: 0 0.8rem 1.8rem rgba(16, 42, 47, 0.17);
+  background: #284a39;
+  color: #fffdf5;
 }
-
+.home-button--primary:hover {
+  background: #163c2a;
+}
 .home-button--quiet {
-  border: 1px solid var(--public-line);
-  color: var(--public-ink);
-  background: rgba(255, 253, 247, 0.68);
+  color: #2e4435;
+  border-color: #aeb7a8;
+  background: #fcfbf5;
 }
-
-.home-hero__note {
+.home-button--quiet:hover {
+  background: #efede3;
+}
+.home-paths {
+  border-block: 1px solid #254333;
+  color: #f4f3e7;
+  background: #244635;
+}
+.home-paths__inner {
+  padding-block: 1.85rem 2rem;
+}
+.home-paths h2 {
+  margin: 0 0 1.1rem;
+  font-size: clamp(1.45rem, 2.4vw, 2rem);
+  line-height: 1.2;
+}
+.home-paths__grid,
+.home-card-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.home-path {
+  display: flex;
+  gap: 1.1rem;
+  align-items: flex-start;
+  padding: 0.4rem 1.5rem;
+  color: inherit;
+  text-decoration: none;
+}
+.home-path:first-child {
+  padding-left: 0;
+}
+.home-path:last-child {
+  padding-right: 0;
+}
+.home-path + .home-path {
+  border-left: 1px solid #64816d;
+}
+.home-path__icon {
+  width: 1.6rem;
+  height: 1.6rem;
+  flex-shrink: 0;
+  color: #e5d7a7;
+}
+.home-path h3 {
   display: flex;
   align-items: center;
-  gap: 0.55rem;
-  margin: 1.25rem 0 0;
-  color: var(--public-muted);
-  font-size: 0.78rem;
-}
-
-.home-hero__note svg {
-  width: 1.1rem;
-  height: 1.1rem;
-  fill: none;
-  stroke: var(--public-jade);
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.7;
-}
-
-.home-hero__art {
-  position: relative;
-  min-height: 33rem;
-  overflow: hidden;
-  border: 1px solid rgba(184, 138, 59, 0.34);
-  border-radius: 10rem 10rem 1.5rem 1.5rem;
-  color: rgba(255, 253, 247, 0.9);
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.05), transparent 50%),
-    var(--public-ink-soft);
-  box-shadow: 0 2.5rem 5rem rgba(16, 42, 47, 0.17);
-}
-
-.home-hero__art::after {
-  position: absolute;
-  inset: 0;
-  opacity: 0.18;
-  background-image: repeating-linear-gradient(
-    90deg,
-    transparent 0 40px,
-    rgba(255, 255, 255, 0.15) 41px
-  );
-  content: '';
-}
-
-.home-hero__moon {
-  position: absolute;
-  top: 12%;
-  right: 14%;
-  z-index: 1;
-  width: 7rem;
-  height: 7rem;
-  border-radius: 50%;
-  background: var(--public-vermilion);
-  box-shadow: 0 0 0 1.5rem rgba(182, 71, 56, 0.08);
-}
-
-.home-hero__window {
-  position: absolute;
-  bottom: -3rem;
-  left: 8%;
-  z-index: 2;
-  display: grid;
-  width: 61%;
-  height: 78%;
-  overflow: hidden;
-  grid-template-columns: 1fr 1fr;
-  border: 2px solid rgba(255, 253, 247, 0.55);
-  border-bottom: 0;
-  border-radius: 10rem 10rem 0 0;
-}
-
-.home-hero__window span {
-  border-right: 1px solid rgba(255, 253, 247, 0.24);
-  border-bottom: 1px solid rgba(255, 253, 247, 0.24);
-}
-
-.home-hero__ink {
-  position: absolute;
-  z-index: 3;
-  font-family: var(--public-display-font);
-  font-size: 6rem;
-  line-height: 1;
-}
-
-.home-hero__ink--one {
-  bottom: 24%;
-  left: 18%;
-}
-
-.home-hero__ink--two {
-  right: 10%;
-  bottom: 9%;
-  color: rgba(255, 253, 247, 0.22);
-  font-size: 8.5rem;
-}
-
-.home-hero__seal {
-  position: absolute;
-  top: 9%;
-  left: 10%;
-  z-index: 3;
-  display: grid;
-  width: 3.5rem;
-  height: 3.5rem;
-  place-items: center;
-  border: 2px solid var(--public-vermilion);
-  border-radius: 0.8rem;
-  color: var(--public-vermilion);
-  font-size: 0.7rem;
-  font-weight: 800;
-  letter-spacing: 0.05em;
-  transform: rotate(-7deg);
-}
-
-.home-hero__art > p {
-  position: absolute;
-  right: 8%;
-  bottom: 46%;
-  z-index: 3;
-  margin: 0;
-  font-family: var(--public-display-font);
-  letter-spacing: 0.3em;
-  writing-mode: vertical-rl;
-}
-
-.home-principles,
-.home-catalogue,
-.home-values {
-  padding: clamp(4.5rem, 8vw, 7rem) 0;
-}
-
-.home-section-heading h2,
-.home-values h2,
-.home-final-cta h2 {
-  margin: 0.65rem 0 0;
-  font-size: clamp(2rem, 4vw, 3.5rem);
-  font-weight: 630;
-  letter-spacing: -0.035em;
-}
-
-.home-section-heading > p,
-.home-section-heading > div > p:last-child,
-.home-values__intro > p:last-child,
-.home-final-cta > p:not(.home-eyebrow) {
-  max-width: 43rem;
-  margin: 1rem 0 0;
-  color: var(--public-muted);
-  line-height: 1.85;
-}
-
-.home-section-heading--centered {
-  text-align: center;
-}
-
-.home-section-heading--centered > p {
-  margin-inline: auto;
-}
-
-.home-principles__grid {
-  display: grid;
-  margin: 3rem 0 0;
-  padding: 0;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  border-top: 1px solid var(--public-line);
-  list-style: none;
-}
-
-.home-principles__grid li {
-  display: grid;
-  padding: 2rem 1.5rem;
-  grid-template-columns: auto 1fr;
-  gap: 1rem;
-  border-bottom: 1px solid var(--public-line);
-}
-
-.home-principles__grid li + li {
-  border-left: 1px solid var(--public-line);
-}
-
-.home-principles__grid li > span {
-  display: grid;
-  width: 2.5rem;
-  height: 2.5rem;
-  place-items: center;
-  border: 1px solid var(--public-vermilion);
-  border-radius: 0.7rem;
-  color: var(--public-vermilion);
-  font-family: var(--public-display-font);
-  transform: rotate(-3deg);
-}
-
-.home-principles h3 {
+  gap: 0.6rem;
   margin: 0;
   font-size: 1.25rem;
+  line-height: 1.25;
 }
-
-.home-principles li p {
-  margin: 0.65rem 0 0;
-  color: var(--public-muted);
-  line-height: 1.75;
+.home-path h3 span {
+  color: #dccb94;
+  font: 1rem sans-serif;
 }
-
+.home-path:hover h3 {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+.home-path p {
+  margin: 0.35rem 0 0;
+  color: #dbe3d7;
+  font-size: 0.86rem;
+  line-height: 1.55;
+}
 .home-catalogue {
-  position: relative;
+  padding-block: clamp(2.4rem, 4.5vw, 4.5rem);
 }
-
-.home-catalogue::before {
-  position: absolute;
-  top: 0;
-  right: calc(50% - 50vw);
-  bottom: 0;
-  left: calc(50% - 50vw);
-  z-index: -1;
-  background: rgba(255, 253, 247, 0.62);
-  content: '';
+.home-catalogue + .home-catalogue {
+  border-top: 1px solid var(--home-line);
 }
-
-.home-catalogue--courses::before {
-  background: transparent;
-}
-
-.home-section-heading--split {
+.home-section-heading {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
   gap: 2rem;
+  margin-bottom: 1.35rem;
 }
-
-.home-section-heading--split > a {
+.home-section-heading h2,
+.home-join h2 {
+  margin: 0 0 0.4rem;
+  font-size: clamp(2rem, 3.4vw, 3rem);
+  letter-spacing: -0.035em;
+  line-height: 1.2;
+}
+.home-section-heading p {
+  max-width: 58ch;
+}
+.home-section-heading > a {
   display: inline-flex;
-  min-height: 2.75rem;
   align-items: center;
-  gap: 0.4rem;
-  flex: 0 0 auto;
-  color: var(--public-jade);
-  font-size: 0.85rem;
-  font-weight: 780;
-  text-decoration: none;
-}
-
-.home-card-grid {
-  display: grid;
-  margin-top: 2.5rem;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1rem;
-}
-
-.home-values {
-  display: grid;
-  grid-template-columns: 1.2fr repeat(2, minmax(0, 0.9fr));
-  gap: 1rem;
-}
-
-.home-values__intro,
-.home-values article {
-  min-height: 19rem;
-  padding: clamp(1.5rem, 3vw, 2.5rem);
-  border-radius: var(--public-radius-lg);
-}
-
-.home-values__intro {
-  color: #fff;
-  background: var(--public-ink);
-}
-
-.home-values__intro .home-eyebrow {
-  color: #e9bd70;
-}
-
-.home-values__intro > p:last-child {
-  color: rgba(255, 255, 255, 0.65);
-}
-
-.home-values article {
-  display: flex;
-  flex-direction: column;
-  border: 1px solid var(--public-line);
-  background: var(--public-surface);
-}
-
-.home-values__number {
-  color: var(--public-vermilion);
-  font-family: var(--public-display-font);
-  font-size: 0.85rem;
-}
-
-.home-values h3 {
-  margin: auto 0 0;
-  font-size: 1.55rem;
-}
-
-.home-values article p {
-  margin: 0.8rem 0 0;
-  color: var(--public-muted);
-  line-height: 1.75;
-}
-
-.home-values article a,
-.home-values article button {
-  align-self: flex-start;
+  flex-shrink: 0;
+  gap: 0.35rem;
   min-height: 2.75rem;
-  margin-top: 1.2rem;
-  padding: 0.65rem 0;
-  border: 0;
-  color: var(--public-jade);
-  font-weight: 780;
-  text-decoration: none;
-  background: transparent;
-  cursor: pointer;
+  font-size: 0.9rem;
+  color: #315a44;
+  font-weight: 650;
+  text-underline-offset: 0.25em;
 }
-
-.home-final-cta {
-  position: relative;
-  margin-bottom: clamp(4rem, 8vw, 7rem);
-  padding: clamp(3rem, 7vw, 5.5rem);
-  overflow: hidden;
-  border-radius: 7rem 1.5rem 1.5rem 1.5rem;
-  color: #fff;
-  background: var(--public-vermilion);
+.home-card-grid {
+  gap: 1rem;
 }
-
-.home-final-cta::after {
-  position: absolute;
-  right: -4rem;
-  bottom: -7rem;
-  width: 19rem;
-  height: 19rem;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  border-radius: 50%;
-  content: '';
-  box-shadow:
-    0 0 0 3rem rgba(255, 255, 255, 0.04),
-    0 0 0 6rem rgba(255, 255, 255, 0.03);
+.home-join {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.8rem;
+  margin-block: 0 3.5rem;
+  padding: clamp(1.4rem, 3.2vw, 3rem);
+  border-top: 3px solid #a54932;
+  background: #eceadb;
 }
-
-.home-final-cta .home-eyebrow {
-  color: var(--public-paper);
+.public-home {
+  display: flow-root;
 }
-
-.home-final-cta h2,
-.home-final-cta > p,
-.home-final-cta .home-button {
-  position: relative;
-  z-index: 1;
+.home-join > div:first-child {
+  max-width: 42rem;
 }
-
-.home-final-cta > p:not(.home-eyebrow) {
-  color: var(--public-paper);
+.home-join p {
+  max-width: 55ch;
 }
-
-.home-button--light {
-  margin-top: 1.8rem;
-  color: var(--public-ink);
-  background: var(--public-surface);
+.home-join__actions {
+  margin: 0;
+  flex-shrink: 0;
+  flex-direction: column;
 }
-
-@media (max-width: 64rem) {
+@media (max-width: 62rem) {
   .home-hero {
-    min-height: auto;
-    grid-template-columns: 1fr 0.8fr;
-    gap: 2rem;
+    gap: 1.8rem;
   }
-
-  .home-hero__art {
-    min-height: 28rem;
-  }
-
-  .home-card-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .home-card-grid > :last-child:nth-child(odd) {
-    grid-column: 1 / -1;
-  }
-
-  .home-values {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .home-values__intro {
-    grid-column: 1 / -1;
-    min-height: auto;
+  .home-path {
+    padding-inline: 0.9rem;
+    gap: 0.65rem;
   }
 }
-
 @media (max-width: 48rem) {
   .home-hero {
-    padding-top: 3.5rem;
     grid-template-columns: 1fr;
+    padding-block: 2.8rem;
+    gap: 2rem;
   }
-
-  .home-hero__copy {
-    position: relative;
-    z-index: 2;
+  .home-hero h1 strong {
+    font-size: clamp(3.5rem, 10vw, 4.8rem);
   }
-
-  .home-hero__art {
-    min-height: 22rem;
-    border-radius: 7rem 7rem 1.5rem 1.5rem;
+  .home-hero h1 {
+    margin: 1rem 0;
   }
-
-  .home-principles__grid {
-    grid-template-columns: 1fr;
+  .home-hero h1 span {
+    font-size: 1.65rem;
   }
-
-  .home-principles__grid li + li {
-    border-left: 0;
+  .home-hero__lead {
+    max-width: 37rem;
   }
-
-  .home-section-heading--split {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 0.6rem;
-  }
-
+  .home-paths__grid,
   .home-card-grid {
     grid-template-columns: 1fr;
   }
-
-  .home-card-grid > :last-child:nth-child(odd) {
-    grid-column: auto;
+  .home-path,
+  .home-path:first-child,
+  .home-path:last-child {
+    padding: 1rem 0;
+    gap: 1rem;
+  }
+  .home-path:first-child {
+    padding-top: 0.5rem;
+  }
+  .home-path:last-child {
+    padding-bottom: 0;
+  }
+  .home-path + .home-path {
+    border-left: 0;
+    border-top: 1px solid #64816d;
+  }
+  .home-section-heading,
+  .home-join {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+  .home-join__actions {
+    flex-direction: row;
+    flex-shrink: 1;
+    margin-top: 1rem;
   }
 }
-
-@media (max-width: 38rem) {
+@media (max-width: 25rem) {
   .home-hero,
-  .home-principles,
+  .home-paths__inner,
   .home-catalogue,
-  .home-values,
-  .home-final-cta {
-    width: min(100% - 1.25rem, 80rem);
-  }
-
-  .home-hero h1 {
-    font-size: clamp(2.55rem, 13vw, 4.2rem);
-  }
-
-  .home-values {
-    grid-template-columns: 1fr;
-  }
-
-  .home-values__intro {
-    grid-column: auto;
-  }
-
-  .home-final-cta {
-    border-radius: 4rem 1rem 1rem;
+  .home-join {
+    width: calc(100% - 2rem);
   }
 }
 </style>

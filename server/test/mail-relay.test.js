@@ -7,6 +7,7 @@ import { createMailRelayHandler } from '../../api/mail-relay.js'
 const NOW = Date.parse('2030-01-01T12:00:00.000Z')
 const SECRET = 'relay-secret-that-is-at-least-32-characters'
 const ENV = {
+  VERCEL_ENV: 'production',
   MAIL_RELAY_SECRET: `${SECRET}\r`,
   SMTP_HOST: 'smtp.gmail.com\r',
   SMTP_PORT: '465\r',
@@ -35,6 +36,32 @@ function signedRequest(payload, { timestamp, signature } = {}) {
     body: rawBody
   })
 }
+
+test('mail relay stays disabled in Preview even when production SMTP secrets are present', async () => {
+  let transportCalls = 0
+  const handler = createMailRelayHandler({
+    env: { ...ENV, VERCEL_ENV: 'preview' },
+    now: () => NOW,
+    transportFactory() {
+      transportCalls += 1
+      return { sendMail: async () => ({}) }
+    }
+  })
+
+  const response = await handler(
+    signedRequest({
+      email: 'student@example.test',
+      code: '123456',
+      expiresAt: '2030-01-01T12:10:00.000Z'
+    })
+  )
+
+  assert.equal(response.status, 503)
+  assert.deepEqual(await response.json(), {
+    error: 'Mail relay is disabled for this deployment'
+  })
+  assert.equal(transportCalls, 0)
+})
 
 test('mail relay accepts a valid signed verification payload', async () => {
   let message

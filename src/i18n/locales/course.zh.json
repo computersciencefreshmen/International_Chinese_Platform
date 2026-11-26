@@ -1,0 +1,88 @@
+{
+  "courseCover": {
+    "uploader": {
+      "label": "课程封面",
+      "sealMark": "封",
+      "placeholderMark": "汉",
+      "placeholderCaption": "中文 · 真实语境",
+      "hint": "支持 JPEG、PNG 或 WebP，最大 8 MiB。图片通过验证后安全存储。",
+      "drop": "将图片拖到这里",
+      "or": "或",
+      "choose": "选择图片",
+      "replace": "更换图片",
+      "remove": "移除图片",
+      "restore": "保留当前封面",
+      "retry": "重新上传",
+      "uploading": "正在上传 {progress}%",
+      "uploaded": "上传完成，保存课程后封面才会正式绑定。",
+      "current": "当前课程封面",
+      "preview": "已选课程封面预览",
+      "errors": {
+        "type": "请选择 JPEG、PNG 或 WebP 图片。",
+        "size": "图片大小不能超过 8 MiB。",
+        "upload": "图片上传失败，请检查网络后重试。"
+      }
+    }
+  },
+  "courseCreate": {
+    "back": "返回课程列表",
+    "eyebrow": "新建课程",
+    "title": "从一个明确的学习成果开始。",
+    "lead": "保存后生成真实草稿；准备就绪时，可直接进入管理员审核队列。",
+    "draft": "草稿 01",
+    "coverTitle": "封面是可选项",
+    "coverBody": "可以现在上传真实图片，也可以不选封面创建课程。只有保存草稿后，文件才会与课程正式绑定。",
+    "sectionTitle": "课程信息",
+    "requiredHint": "带 * 的字段需要完整填写",
+    "fields": {
+      "title": "课程名称",
+      "summary": "一句话简介",
+      "category": "课程分类",
+      "level": "适用级别",
+      "duration": "单课时长（分钟）",
+      "price": "参考价格（元）",
+      "capacity": "建议人数",
+      "description": "课程详情"
+    },
+    "placeholders": {
+      "title": "例如：城市生活中文 · 问路与交通",
+      "summary": "告诉学习者：学完这门课可以做到什么",
+      "description": "建议包含：学习目标、教学内容、课堂活动、适合人群和学习材料。"
+    },
+    "categories": {
+      "general": "综合汉语",
+      "daily": "生活口语",
+      "culture": "文化口语",
+      "grammar": "语法精讲",
+      "hsk": "HSK 备考"
+    },
+    "levels": {
+      "beginner": "入门",
+      "elementary": "初级",
+      "intermediate": "中级",
+      "advanced": "高级",
+      "all": "全级别"
+    },
+    "processTitle": "发布流程",
+    "process": "草稿 → 待审核 → 已发布",
+    "saveHelp": "“保存草稿”可继续编辑；“保存并提交”后，在审核完成前不可修改。",
+    "saveDraft": "保存草稿",
+    "saveSubmit": "保存并提交审核",
+    "messages": {
+      "invalid": "请先完善课程信息。",
+      "coverUploading": "\u8bf7\u7b49\u5f85\u5c01\u9762\u4e0a\u4f20\u5b8c\u6210\u540e\u518d\u4fdd\u5b58\u3002",
+      "coverFailed": "\u8bf7\u91cd\u65b0\u4e0a\u4f20\u6216\u79fb\u9664\u5931\u8d25\u7684\u5c01\u9762\u540e\u518d\u4fdd\u5b58\u3002",
+      "saved": "课程草稿已保存。",
+      "submitted": "课程已提交审核。",
+      "submitPartial": "草稿已保存，但提交审核失败；你可以在详情页重新提交。",
+      "saveFailed": "保存失败，请稍后重试。",
+      "submitFailed": "提交失败，请稍后重试。"
+    }
+  },
+  "courseDetail": {
+    "cover": {
+      "alt": "{title}课程封面",
+      "cleanupWarning": "课程已保存，但旧封面暂时无法清理。"
+    }
+  }
+}

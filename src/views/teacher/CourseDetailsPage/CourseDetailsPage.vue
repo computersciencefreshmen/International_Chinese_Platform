@@ -1,11 +1,13 @@
 <script setup>
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { computed, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
 import {
   closeAssignment,
   createAssignment,
+  deleteFile,
   getAssignment,
   getAssignmentSubmissions,
   getCourse,
@@ -16,16 +18,24 @@ import {
   updateAssignment,
   updateCourse
 } from '@/api/platform'
+import CourseCoverUploader from '@/components/course/CourseCoverUploader.vue'
 
 const route = useRoute()
 const router = useRouter()
+const { t } = useI18n()
 const courseFormRef = ref(null)
+const coverUploaderRef = ref(null)
 
 const course = ref(null)
 const isLoading = ref(false)
 const isSaving = ref(false)
 const isEditing = ref(false)
 const errorMessage = ref('')
+const coverDraft = ref({
+  touched: false,
+  file: null
+})
+const coverStatus = ref('idle')
 
 const assignments = ref([])
 const isLoadingAssignments = ref(false)
@@ -73,7 +83,7 @@ const form = ref({
   description: '',
   category: '',
   level: 'beginner',
-  coverUrl: '',
+  coverFileId: null,
   durationMinutes: 45,
   priceYuan: 0,
   capacity: 20
@@ -168,7 +178,7 @@ const fillForm = (value) => {
     description: value.description || '',
     category: value.category || '综合汉语',
     level: value.level || 'beginner',
-    coverUrl: value.coverUrl || '',
+    coverFileId: value.coverFileId || null,
     durationMinutes: Number(value.durationMinutes || 45),
     priceYuan: Number(value.priceCents || 0) / 100,
     capacity: Number(value.capacity || 20)
@@ -248,17 +258,32 @@ const loadCourse = async () => {
   }
 }
 
-const buildPayload = () => ({
-  title: form.value.title.trim(),
-  summary: form.value.summary.trim(),
-  description: form.value.description.trim(),
-  category: form.value.category,
-  level: form.value.level,
-  coverUrl: form.value.coverUrl.trim() || null,
-  durationMinutes: Number(form.value.durationMinutes),
-  priceCents: Math.round(Number(form.value.priceYuan) * 100),
-  capacity: Number(form.value.capacity)
-})
+const handleCoverChange = (file) => {
+  coverDraft.value = { touched: true, file }
+}
+
+const handleCoverRestore = () => {
+  coverDraft.value = { touched: false, file: null }
+}
+
+const buildPayload = () => {
+  const payload = {
+    title: form.value.title.trim(),
+    summary: form.value.summary.trim(),
+    description: form.value.description.trim(),
+    category: form.value.category,
+    level: form.value.level,
+    durationMinutes: Number(form.value.durationMinutes),
+    priceCents: Math.round(Number(form.value.priceYuan) * 100),
+    capacity: Number(form.value.capacity)
+  }
+
+  if (coverDraft.value.touched) {
+    payload.coverFileId = coverDraft.value.file?.id || null
+  }
+
+  return payload
+}
 
 const validateForm = async () => {
   const isValid = await courseFormRef.value?.validate().catch(() => false)
@@ -267,11 +292,42 @@ const validateForm = async () => {
 }
 
 const saveChanges = async ({ quiet = false } = {}) => {
+  if (coverStatus.value === 'uploading') {
+    ElMessage.warning(t('courseCreate.messages.coverUploading'))
+    return null
+  }
+  if (coverStatus.value === 'error') {
+    ElMessage.warning(t('courseCreate.messages.coverFailed'))
+    return null
+  }
+
   if (!(await validateForm())) return null
+
+  const previousCoverFileId = course.value.coverFileId
+  const coverWasTouched = coverDraft.value.touched
+  const nextCoverFile = coverDraft.value.file
 
   const updated = await updateCourse(courseId.value, buildPayload())
   course.value = { ...course.value, ...updated }
+  if (coverWasTouched) {
+    coverUploaderRef.value?.markAttached(nextCoverFile)
+    coverDraft.value = { touched: false, file: null }
+    coverStatus.value = 'idle'
+  }
+
   fillForm(course.value)
+  if (
+    coverWasTouched &&
+    previousCoverFileId &&
+    previousCoverFileId !== updated.coverFileId
+  ) {
+    try {
+      await deleteFile(previousCoverFileId)
+    } catch (error) {
+      if (!error?.messageShown)
+        ElMessage.warning(t('courseDetail.cover.cleanupWarning'))
+    }
+  }
 
   if (!quiet) ElMessage.success('课程修改已保存')
   return updated
@@ -311,11 +367,20 @@ const handleSubmit = async () => {
 }
 
 const startEditing = () => {
+  coverDraft.value = { touched: false, file: null }
+  coverStatus.value = 'idle'
   fillForm(course.value)
   isEditing.value = true
 }
 
-const cancelEditing = () => {
+const cancelEditing = async () => {
+  if (coverStatus.value === 'uploading') {
+    ElMessage.warning(t('courseCreate.messages.coverUploading'))
+    return
+  }
+  await coverUploaderRef.value?.discardPending()
+  coverDraft.value = { touched: false, file: null }
+  coverStatus.value = 'idle'
   fillForm(course.value)
   isEditing.value = false
   courseFormRef.value?.clearValidate()
@@ -730,7 +795,7 @@ watch(courseId, loadCourse)
             <img
               v-if="course.coverUrl"
               :src="course.coverUrl"
-              :alt="`${course.title}课程封面`"
+              :alt="t('courseDetail.cover.alt', { title: course.title })"
             />
             <div v-else class="cover-placeholder">
               <small>INTERNATIONAL CHINESE COURSE</small>
@@ -865,9 +930,16 @@ watch(courseId, loadCourse)
                     class="number-input"
                   />
                 </el-form-item>
-                <el-form-item label="封面 URL（可选）">
-                  <el-input v-model="form.coverUrl" placeholder="https://…" />
-                </el-form-item>
+                <div class="span-two cover-editor">
+                  <CourseCoverUploader
+                    ref="coverUploaderRef"
+                    :initial-file-id="course.coverFileId || ''"
+                    :initial-url="course.coverUrl || ''"
+                    @cover-change="handleCoverChange"
+                    @restore="handleCoverRestore"
+                    @state="coverStatus = $event"
+                  />
+                </div>
                 <el-form-item
                   class="span-two"
                   label="课程详情"
@@ -1798,6 +1870,14 @@ watch(courseId, loadCourse)
 .span-two {
   grid-column: span 2;
 }
+.cover-editor {
+  margin: 14px 0 26px;
+  padding: 22px;
+  border: 1px solid rgba(47, 116, 107, 0.18);
+  border-radius: 16px;
+  background: #f8f5ec;
+}
+
 .number-input {
   width: 100%;
 }

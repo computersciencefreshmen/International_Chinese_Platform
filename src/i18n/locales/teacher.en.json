@@ -1,0 +1,308 @@
+{
+  "teacherOperations": {
+    "common": {
+      "teacherFallback": "Chinese teacher",
+      "unknown": "Unavailable",
+      "retry": "Try again",
+      "refresh": "Refresh",
+      "minutes": "{count} min",
+      "updatedAt": "Updated {date}",
+      "status": {
+        "pending": "Pending",
+        "accepted": "Confirmed",
+        "completed": "Completed",
+        "rejected": "Declined",
+        "cancelled": "Cancelled",
+        "draft": "Draft",
+        "published": "Published",
+        "archived": "Archived"
+      },
+      "levels": {
+        "beginner": "Beginner",
+        "elementary": "Elementary",
+        "intermediate": "Intermediate",
+        "advanced": "Advanced",
+        "all": "All levels"
+      }
+    },
+    "dashboard": {
+      "eyebrow": "Teacher desk",
+      "title": "{name}, bring today's Chinese lesson to life.",
+      "lead": "Bookings, classrooms and course work are gathered here so your attention can stay with students and teaching.",
+      "actions": {
+        "appointments": "Review requests",
+        "createCourse": "Create a course",
+        "courses": "Manage courses"
+      },
+      "profileTitle": "International Chinese teacher",
+      "nextClass": "Next lesson · {topic}",
+      "noNextClass": "No confirmed lesson yet",
+      "noNextClassHint": "A good moment to shape your next course",
+      "stats": {
+        "pending": "Requests to review",
+        "pendingNote": "Awaiting your response",
+        "accepted": "Upcoming lessons",
+        "acceptedNote": "Confirmed from today onward",
+        "requests": "All requests",
+        "requestsNote": "Across your complete record",
+        "published": "Published courses",
+        "publishedNote": "{total} courses in your studio"
+      },
+      "schedule": {
+        "eyebrow": "Recent requests",
+        "title": "Teaching schedule",
+        "viewAll": "View all",
+        "anonymousStudent": "Learner",
+        "emptyTitle": "No student requests yet",
+        "emptyAction": "Improve public courses",
+        "errorTitle": "Your schedule could not be loaded",
+        "errorBody": "Course tools are still available. Check your connection and retry this section."
+      },
+      "studio": {
+        "eyebrow": "Course studio",
+        "title": "Course portfolio",
+        "all": "All courses",
+        "published": "Published",
+        "empty": "No course work yet. Begin with one clear teaching idea.",
+        "manageTitle": "Manage course work",
+        "manageBody": "Review drafts, approvals and published courses",
+        "createTitle": "Create a new course",
+        "createBody": "Turn a teaching plan into a public learning path",
+        "errorTitle": "Course totals could not be loaded",
+        "errorBody": "Your booking schedule is unaffected. Retry the course section when ready."
+      }
+    },
+    "appointments": {
+      "eyebrow": "Teaching requests",
+      "title": "Every thoughtful reply is the beginning of a good lesson.",
+      "lead": "Review learner requests, understand their goals and enter the private classroom created after confirmation.",
+      "summary": "Matching requests",
+      "summaryHint": "Server-filtered records",
+      "filterLabel": "Filter requests",
+      "statuses": {
+        "all": "All",
+        "pending": "Pending",
+        "accepted": "Confirmed",
+        "completed": "Completed",
+        "rejected": "Declined",
+        "cancelled": "Cancelled"
+      },
+      "searchLabel": "Search requests",
+      "searchPlaceholder": "Learner, topic, course or room code",
+      "search": "Search",
+      "clearSearch": "Clear search",
+      "searchCaption": "Results for ?{query}?",
+      "loading": "Loading teaching requests",
+      "errorTitle": "Teaching requests could not be loaded",
+      "emptyTitle": "No requests match this view",
+      "emptyBody": "Try another status or clear the search. New requests will appear here when learners send them.",
+      "checkAgain": "Check again",
+      "learner": "Learner",
+      "anonymousStudent": "Learner",
+      "onlineLesson": "Online lesson",
+      "lessonBrief": "Lesson brief",
+      "noMessage": "The learner has not added any extra notes.",
+      "classroomCode": "Room {code}",
+      "responseNote": "Reply: {note}",
+      "actions": {
+        "accept": "Accept request",
+        "reject": "Decline",
+        "enterClassroom": "Enter classroom"
+      },
+      "response": {
+        "acceptTitle": "Accept this request",
+        "rejectTitle": "Explain why this time is unavailable",
+        "acceptPlaceholder": "Share any material you plan to prepare (optional)",
+        "rejectPlaceholder": "Leave a short note so the learner can choose another time",
+        "cancel": "Cancel",
+        "confirmAccept": "Confirm and create classroom",
+        "confirmReject": "Confirm decline",
+        "rejectNoteRequired": "Add a short explanation for the learner.",
+        "accepted": "The request is confirmed and a private classroom has been created.",
+        "rejected": "The learner has been notified.",
+        "failed": "The request could not be updated. Please try again.",
+        "conflict": "That time now conflicts with another confirmed lesson. Refresh and try again."
+      },
+      "classroom": {
+        "notReady": "The classroom has not been created yet.",
+        "loadFailed": "Classroom access could not be loaded.",
+        "copySuccess": "Room code copied.",
+        "copyFailed": "Copy failed. Select the room code manually.",
+        "dialogTitle": "Classroom access granted",
+        "ready": "Classroom ready",
+        "access": "Room access",
+        "codeTitle": "Private room code",
+        "teacherRole": "Teacher",
+        "studentRole": "Learner",
+        "securityNote": "Access has been checked by the service. Real-time audio and video use this private classroom identifier.",
+        "enter": "Enter live classroom"
+      },
+      "dateUnavailable": "Time to be confirmed",
+      "paginationLabel": "Teaching request pages"
+    },
+    "courses": {
+      "eyebrow": "Course studio",
+      "title": "Shape every Chinese course into work worth discovering.",
+      "lead": "Manage drafts, follow reviews and see what is public. Every record comes from the platform service.",
+      "create": "Create a course",
+      "open": "Open course",
+      "filterLabel": "Filter courses",
+      "statuses": {
+        "all": "All courses",
+        "draft": "Drafts",
+        "pending": "In review",
+        "published": "Published",
+        "rejected": "Needs changes",
+        "archived": "Archived"
+      },
+      "searchLabel": "Search courses",
+      "searchPlaceholder": "Title, summary or category",
+      "search": "Search",
+      "clearSearch": "Clear search",
+      "archiveEyebrow": "My course archive",
+      "results": "{count} courses",
+      "searchCaption": "Results for ?{query}?",
+      "loading": "Loading courses",
+      "errorTitle": "Courses could not be loaded",
+      "errorFallback": "Check your connection and try again.",
+      "emptySearchTitle": "No courses match this search",
+      "emptyStatusTitle": "No courses in this status",
+      "emptySearchBody": "Try another keyword or clear the search.",
+      "emptyStatusBody": "Begin with one clear learning outcome and create your first course.",
+      "categoryFallback": "General Chinese",
+      "summaryFallback": "This course does not have a summary yet.",
+      "coverAlt": "Cover for {title}",
+      "coverFallback": "Chinese course",
+      "coverMark": "International Chinese",
+      "rejectedHint": "Returned for changes ? open to review the feedback",
+      "copyId": "Copy course ID",
+      "copySuccess": "Course ID copied.",
+      "copyFailed": "Automatic copy is unavailable in this browser.",
+      "dateUnavailable": "Not updated yet",
+      "paginationLabel": "Course pages"
+    }
+  },
+  "accountOperations": {
+    "tabs": {
+      "navigationLabel": "Account settings",
+      "profile": "Profile",
+      "security": "Security",
+      "notifications": "Notifications"
+    },
+    "profile": {
+      "eyebrow": "Identity",
+      "title": "Shape your learning profile",
+      "lead": "These details support courses, bookings and classroom collaboration.",
+      "teacherSeal": "T",
+      "studentSeal": "L",
+      "avatarAlt": "Profile portrait",
+      "changeAvatar": "Change portrait",
+      "avatarHint": "JPG, PNG or WebP ? up to 5 MiB",
+      "avatarTypeError": "Choose a JPG, PNG or WebP portrait.",
+      "avatarSizeError": "The portrait must be 5 MiB or smaller.",
+      "fields": {
+        "displayName": "Display name",
+        "chineseLevel": "Chinese level",
+        "country": "Country or region",
+        "region": "City or area",
+        "age": "Age",
+        "bio": "About you",
+        "school": "School or organisation",
+        "title": "Professional title",
+        "experience": "Years of teaching",
+        "rate": "Reference rate (CNY per lesson)",
+        "specialties": "Teaching specialities",
+        "certificates": "Qualification declarations",
+        "teachingStyle": "Teaching approach",
+        "languages": "Teaching languages"
+      },
+      "selectLevel": "Choose a level",
+      "beginner": "Beginner",
+      "tagHint": "Separate items with commas",
+      "teacherSectionEyebrow": "Teaching profile",
+      "teacherSectionTitle": "Professional teaching details",
+      "verifiedWarning": "Your teacher identity is verified. Saving personal or professional changes sends the profile back for administrator review.",
+      "pendingReview": "Your teacher identity is awaiting review. Complete the profile and wait for administrator verification.",
+      "saveNote": "Changes are saved to the platform database.",
+      "save": "Save profile",
+      "saved": "Profile saved.",
+      "displayNameRequired": "Enter a display name.",
+      "loadFailed": "Your profile could not be loaded.",
+      "saveFailed": "Your profile could not be saved. Please try again.",
+      "retry": "Try again"
+    },
+    "notifications": {
+      "eyebrow": "Inbox",
+      "title": "Notifications",
+      "unreadCount": "Unread",
+      "filterLabel": "Filter notifications",
+      "statuses": {
+        "all": "All messages",
+        "unread": "Unread",
+        "read": "Archived"
+      },
+      "markAllRead": "Mark all read",
+      "emptyUnread": "You are all caught up.",
+      "emptyAll": "No notifications yet.",
+      "loading": "Loading notifications",
+      "loadFailed": "Notifications could not be loaded.",
+      "retry": "Try again",
+      "markReadFailed": "This notification could not be marked as read.",
+      "allReadSuccess": "All notifications are marked as read.",
+      "allReadFailed": "Notifications could not be updated.",
+      "categories": {
+        "course": "Course",
+        "appointment": "Booking",
+        "assignment": "Assignment",
+        "system": "System"
+      },
+      "templates": {
+        "appointmentRequested": {
+          "title": "New booking request",
+          "body": "Open the request to review the learner and lesson details."
+        },
+        "appointmentAccepted": {
+          "title": "Booking confirmed",
+          "body": "The private classroom is ready for this lesson."
+        },
+        "appointmentRejected": {
+          "title": "Booking unavailable",
+          "body": "Open the booking to review the next step."
+        },
+        "appointmentCancelled": {
+          "title": "Booking cancelled",
+          "body": "This booking is no longer active."
+        },
+        "appointmentCompleted": {
+          "title": "Lesson completed",
+          "body": "This lesson is now recorded as completed."
+        },
+        "courseSubmitted": {
+          "title": "Course review requested",
+          "body": "Open the course to review its publication request."
+        },
+        "courseApproved": {
+          "title": "Course review approved",
+          "body": "Your course is now available to learners."
+        },
+        "courseRejected": {
+          "title": "Course changes requested",
+          "body": "Open the course to review the next changes."
+        },
+        "teacherVerified": {
+          "title": "Teacher verification approved",
+          "body": "Your teacher profile is verified by the platform."
+        },
+        "teacherRevoked": {
+          "title": "Teacher verification updated",
+          "body": "Open your profile to review the current verification status."
+        },
+        "fallback": {
+          "title": "Platform update",
+          "body": "Open this notification to view the related item."
+        }
+      },
+      "paginationLabel": "Notification pages"
+    }
+  }
+}

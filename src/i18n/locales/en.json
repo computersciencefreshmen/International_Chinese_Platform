@@ -1,4 +1,18 @@
 {
+  "practice": {
+    "title": "Conversation practice",
+    "intro": "Choose a scene and practise what to say. Each short conversation includes pinyin and feedback.",
+    "tally": "{count} of {total} scenes completed on this device",
+    "scenarios": "Choose a scene",
+    "completed": "Completed",
+    "step": "Question {count} of {total}",
+    "right": "That's right.",
+    "retry": "Try another response. Which phrase fits the situation?",
+    "finish": "Review phrases",
+    "next": "Next question",
+    "review": "Your phrasebook",
+    "replay": "Practise this scene again"
+  },
   "welcome": "Welcome",
   "message": {
     "hello": "Hello, {name}!"
@@ -75,6 +89,11 @@
     }
   },
   "auth": {
+    "guestPractice": "Try a conversation before signing in",
+    "show": "Show",
+    "hide": "Hide",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
     "brandShort": "International Chinese",
     "brandEnglish": "Learning Platform",
     "brandHomeLabel": "Go to the public homepage",
@@ -235,6 +254,7 @@
       "label": "Choose language"
     },
     "nav": {
+      "practice": "Practice",
       "home": "Home",
       "teachers": "Teachers",
       "courses": "Courses",

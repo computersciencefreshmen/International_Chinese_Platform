@@ -22,7 +22,9 @@ export const DEFAULT_DATABASE_URL =
   'postgresql://platform:platform@127.0.0.1:5432/platform'
 export const MIGRATION_IDS = Object.freeze([
   '001_initial_schema',
-  '002_secure_object_promotion'
+  '002_secure_object_promotion',
+  '003_course_cover_files',
+  '004_appointment_overlap_guards'
 ])
 
 function postgresPlaceholders(sql) {

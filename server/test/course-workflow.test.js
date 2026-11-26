@@ -80,6 +80,195 @@ async function createCourseTestApp(t) {
   return { app, db, accounts, now }
 }
 
+async function addFile(database, ownerId, category = 'course_cover') {
+  const id = randomUUID()
+  await database
+    .prepare(
+      `INSERT INTO files (
+        id, owner_id, storage_key, original_name, mime_type,
+        size_bytes, sha256, category
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .run(
+      id,
+      ownerId,
+      `files/${ownerId}/${id}`,
+      `${category}.png`,
+      category === 'course_material' ? 'application/pdf' : 'image/png',
+      128,
+      'a'.repeat(64),
+      category
+    )
+  return id
+}
+
+test('course covers bind only verified owner files and remain immutable after submission', async (t) => {
+  const { app, db, accounts } = await createCourseTestApp(t)
+  const ownedCoverId = await addFile(db, accounts.teacher.id)
+  const replacementCoverId = await addFile(db, accounts.teacher.id)
+  const foreignCoverId = await addFile(db, accounts.otherTeacher.id)
+  const nonCoverId = await addFile(db, accounts.teacher.id, 'avatar')
+
+  const arbitraryExternalCover = await app.inject({
+    method: 'POST',
+    url: '/api/v1/courses',
+    headers: accounts.teacher.headers,
+    payload: {
+      title: '不可信外链课程',
+      coverUrl: 'https://images.example/cover.png'
+    }
+  })
+  assert.equal(arbitraryExternalCover.statusCode, 400)
+
+  for (const coverFileId of [foreignCoverId, nonCoverId]) {
+    const rejected = await app.inject({
+      method: 'POST',
+      url: '/api/v1/courses',
+      headers: accounts.teacher.headers,
+      payload: { title: '无效封面课程', coverFileId }
+    })
+    assert.equal(rejected.statusCode, 400)
+  }
+
+  const created = await app.inject({
+    method: 'POST',
+    url: '/api/v1/courses',
+    headers: accounts.teacher.headers,
+    payload: { title: '真实封面课程', coverFileId: ownedCoverId }
+  })
+  assert.equal(created.statusCode, 201)
+  const courseId = created.json().data.id
+  assert.equal(created.json().data.coverFileId, ownedCoverId)
+  assert.equal(
+    created.json().data.coverUrl,
+    `/api/v1/files/${ownedCoverId}/content`
+  )
+
+  const publicDraft = await app.inject({
+    method: 'GET',
+    url: `/api/v1/courses/${courseId}`,
+    headers: accounts.teacher.headers
+  })
+  assert.equal(publicDraft.statusCode, 200)
+  assert.equal(publicDraft.json().data.coverFileId, ownedCoverId)
+  assert.equal(
+    publicDraft.json().data.coverUrl,
+    `/api/v1/files/${ownedCoverId}/content`
+  )
+
+  const externalUpdate = await app.inject({
+    method: 'PATCH',
+    url: `/api/v1/courses/${courseId}`,
+    headers: accounts.teacher.headers,
+    payload: { coverUrl: 'https://images.example/replacement.png' }
+  })
+  assert.equal(externalUpdate.statusCode, 400)
+
+  for (const coverFileId of [foreignCoverId, nonCoverId]) {
+    const rejected = await app.inject({
+      method: 'PATCH',
+      url: `/api/v1/courses/${courseId}`,
+      headers: accounts.teacher.headers,
+      payload: { coverFileId }
+    })
+    assert.equal(rejected.statusCode, 400)
+  }
+
+  const cleared = await app.inject({
+    method: 'PATCH',
+    url: `/api/v1/courses/${courseId}`,
+    headers: accounts.teacher.headers,
+    payload: { coverFileId: null }
+  })
+  assert.equal(cleared.statusCode, 200)
+  assert.equal(cleared.json().data.coverFileId, null)
+  assert.equal(cleared.json().data.coverUrl, null)
+  const replaced = await app.inject({
+    method: 'PATCH',
+    url: `/api/v1/courses/${courseId}`,
+    headers: accounts.teacher.headers,
+    payload: { coverFileId: replacementCoverId }
+  })
+  assert.equal(replaced.statusCode, 200)
+  assert.equal(replaced.json().data.coverFileId, replacementCoverId)
+  assert.equal(
+    replaced.json().data.coverUrl,
+    `/api/v1/files/${replacementCoverId}/content`
+  )
+
+  const submitted = await app.inject({
+    method: 'POST',
+    url: `/api/v1/courses/${courseId}/submit`,
+    headers: accounts.teacher.headers
+  })
+  assert.equal(submitted.statusCode, 200)
+
+  const pendingUpdate = await app.inject({
+    method: 'PATCH',
+    url: `/api/v1/courses/${courseId}`,
+    headers: accounts.teacher.headers,
+    payload: { coverFileId: ownedCoverId }
+  })
+  assert.equal(pendingUpdate.statusCode, 409)
+  assert.equal(pendingUpdate.json().data.currentStatus, 'pending')
+
+  const approved = await app.inject({
+    method: 'POST',
+    url: `/api/v1/admin/course-reviews/${courseId}`,
+    headers: accounts.administrator.headers,
+    payload: { action: 'approve' }
+  })
+  assert.equal(approved.statusCode, 200)
+
+  const publishedUpdate = await app.inject({
+    method: 'PATCH',
+    url: `/api/v1/courses/${courseId}`,
+    headers: accounts.teacher.headers,
+    payload: { coverFileId: ownedCoverId }
+  })
+  assert.equal(publishedUpdate.statusCode, 409)
+  assert.equal(publishedUpdate.json().data.currentStatus, 'published')
+
+  const publicCourse = await app.inject({
+    method: 'GET',
+    url: `/api/v1/courses/${courseId}`
+  })
+  assert.equal(publicCourse.statusCode, 200)
+  assert.equal(publicCourse.json().data.coverFileId, replacementCoverId)
+  assert.equal(
+    publicCourse.json().data.coverUrl,
+    `/api/v1/files/${replacementCoverId}/content`
+  )
+})
+
+test('course responses preserve legacy cover URLs when no file is bound', async (t) => {
+  const { app, db, accounts } = await createCourseTestApp(t)
+  const courseId = randomUUID()
+  await db
+    .prepare(
+      `INSERT INTO courses (id, teacher_id, title, cover_url)
+       VALUES (?, ?, ?, ?)`
+    )
+    .run(
+      courseId,
+      accounts.teacher.id,
+      '历史课程',
+      'https://legacy.example/cover.png'
+    )
+
+  const response = await app.inject({
+    method: 'GET',
+    url: `/api/v1/courses/${courseId}`,
+    headers: accounts.teacher.headers
+  })
+  assert.equal(response.statusCode, 200)
+  assert.equal(response.json().data.coverFileId, null)
+  assert.equal(
+    response.json().data.coverUrl,
+    'https://legacy.example/cover.png'
+  )
+})
+
 test('course workflow enforces ownership and closes the reject-revise-approve loop', async (t) => {
   const { app, db, accounts, now } = await createCourseTestApp(t)
 
@@ -219,6 +408,15 @@ test('course workflow enforces ownership and closes the reject-revise-approve lo
   assert.equal(reviewQueue.statusCode, 200)
   assert.equal(reviewQueue.json().data.pagination.total, 1)
   assert.equal(reviewQueue.json().data.items[0].course.id, courseId)
+
+  const targetedReviewQueue = await app.inject({
+    method: 'GET',
+    url: `/api/v1/admin/course-reviews?status=pending&courseId=${courseId}`,
+    headers: accounts.administrator.headers
+  })
+  assert.equal(targetedReviewQueue.statusCode, 200)
+  assert.equal(targetedReviewQueue.json().data.pagination.total, 1)
+  assert.equal(targetedReviewQueue.json().data.items[0].course.id, courseId)
 
   const rejectionWithoutNote = await app.inject({
     method: 'POST',

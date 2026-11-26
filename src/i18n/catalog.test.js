@@ -1,8 +1,9 @@
 import { createI18n } from 'vue-i18n'
 import { describe, expect, it } from 'vitest'
 
-import en from '@/i18n/locales/en.json'
-import zh from '@/i18n/locales/zh.json'
+import { messages } from '@/i18n'
+
+const { en, zh } = messages
 
 const flattenKeys = (value, prefix = '') =>
   Object.entries(value).flatMap(([key, child]) => {
@@ -44,15 +45,15 @@ describe('i18n catalogue', () => {
     ['zh', zh]
   ])(
     'compiles every %s message without runtime syntax errors',
-    (locale, messages) => {
+    (locale, catalogue) => {
       const i18n = createI18n({
         legacy: false,
         locale,
         fallbackLocale: 'en',
-        messages: { en, zh }
+        messages
       })
 
-      for (const key of flattenKeys(messages)) {
+      for (const key of flattenKeys(catalogue)) {
         expect(() => i18n.global.t(key, interpolation), key).not.toThrow()
       }
 

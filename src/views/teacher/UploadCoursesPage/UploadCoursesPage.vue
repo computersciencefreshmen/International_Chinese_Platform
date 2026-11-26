@@ -1,15 +1,19 @@
 <script setup>
 import { ElMessage } from 'element-plus'
-import { onUnmounted, ref } from 'vue'
+import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 
 import { createCourse, submitCourse } from '@/api/platform'
+import CourseCoverUploader from '@/components/course/CourseCoverUploader.vue'
 
 const router = useRouter()
+const { t } = useI18n()
 const courseFormRef = ref(null)
+const coverUploaderRef = ref(null)
 const isSubmitting = ref(false)
-const coverFileList = ref([])
-const coverPreviewUrl = ref('')
+const selectedCover = ref(null)
+const coverStatus = ref('idle')
 
 const form = ref({
   title: '',
@@ -22,62 +26,73 @@ const form = ref({
   capacity: 20
 })
 
-const rules = {
+const rules = computed(() => ({
   title: [
-    { required: true, message: '请输入课程名称', trigger: 'blur' },
-    { max: 160, message: '课程名称不能超过 160 个字符', trigger: 'blur' }
+    {
+      required: true,
+      message: t('courseCreate.messages.invalid'),
+      trigger: 'blur'
+    },
+    { max: 160, message: t('courseCreate.messages.invalid'), trigger: 'blur' }
   ],
   summary: [
-    { required: true, message: '请用一句话说明课程价值', trigger: 'blur' },
-    { max: 500, message: '课程简介不能超过 500 个字符', trigger: 'blur' }
+    {
+      required: true,
+      message: t('courseCreate.messages.invalid'),
+      trigger: 'blur'
+    },
+    { max: 500, message: t('courseCreate.messages.invalid'), trigger: 'blur' }
   ],
-  description: [{ required: true, message: '请填写课程详情', trigger: 'blur' }],
-  category: [{ required: true, message: '请选择课程分类', trigger: 'change' }],
-  level: [{ required: true, message: '请选择适用级别', trigger: 'change' }],
+  description: [
+    {
+      required: true,
+      message: t('courseCreate.messages.invalid'),
+      trigger: 'blur'
+    }
+  ],
+  category: [
+    {
+      required: true,
+      message: t('courseCreate.messages.invalid'),
+      trigger: 'change'
+    }
+  ],
+  level: [
+    {
+      required: true,
+      message: t('courseCreate.messages.invalid'),
+      trigger: 'change'
+    }
+  ],
   durationMinutes: [
-    { required: true, message: '请输入课时长度', trigger: 'change' }
+    {
+      required: true,
+      message: t('courseCreate.messages.invalid'),
+      trigger: 'change'
+    }
   ],
-  priceYuan: [{ required: true, message: '请输入课程价格', trigger: 'change' }],
-  capacity: [{ required: true, message: '请输入班级容量', trigger: 'change' }]
+  priceYuan: [
+    {
+      required: true,
+      message: t('courseCreate.messages.invalid'),
+      trigger: 'change'
+    }
+  ],
+  capacity: [
+    {
+      required: true,
+      message: t('courseCreate.messages.invalid'),
+      trigger: 'change'
+    }
+  ]
+}))
+
+const handleCoverChange = (file) => {
+  selectedCover.value = file
 }
 
-const revokeCoverPreview = () => {
-  if (!coverPreviewUrl.value) return
-
-  URL.revokeObjectURL(coverPreviewUrl.value)
-  coverPreviewUrl.value = ''
-}
-
-const handleCoverChange = (uploadFile, uploadFiles) => {
-  const rawFile = uploadFile.raw
-  if (!rawFile) return
-
-  const isImage = ['image/jpeg', 'image/png', 'image/webp'].includes(
-    rawFile.type
-  )
-  const isWithinLimit = rawFile.size <= 2 * 1024 * 1024
-
-  if (!isImage || !isWithinLimit) {
-    coverFileList.value = uploadFiles.filter(
-      (file) => file.uid !== uploadFile.uid
-    )
-    ElMessage.error(
-      isImage ? '封面不能超过 2MB' : '仅支持 JPG、PNG 或 WebP 封面'
-    )
-    return
-  }
-
-  coverFileList.value = uploadFiles
-  revokeCoverPreview()
-  coverPreviewUrl.value = URL.createObjectURL(rawFile)
-}
-
-const handleCoverRemove = () => {
-  revokeCoverPreview()
-}
-
-const handleExceed = () => {
-  ElMessage.warning('仅保留一张封面，请先移除当前文件')
+const handleCoverRestore = () => {
+  selectedCover.value = null
 }
 
 const buildPayload = () => ({
@@ -86,16 +101,25 @@ const buildPayload = () => ({
   description: form.value.description.trim(),
   category: form.value.category,
   level: form.value.level,
-  coverUrl: null,
+  coverFileId: selectedCover.value?.id || null,
   durationMinutes: Number(form.value.durationMinutes),
   priceCents: Math.round(Number(form.value.priceYuan) * 100),
   capacity: Number(form.value.capacity)
 })
 
 const saveCourse = async (shouldSubmit) => {
+  if (coverStatus.value === 'uploading') {
+    ElMessage.warning(t('courseCreate.messages.coverUploading'))
+    return
+  }
+  if (coverStatus.value === 'error') {
+    ElMessage.warning(t('courseCreate.messages.coverFailed'))
+    return
+  }
+
   const isValid = await courseFormRef.value?.validate().catch(() => false)
   if (!isValid) {
-    ElMessage.warning('请先完善课程信息')
+    ElMessage.warning(t('courseCreate.messages.invalid'))
     return
   }
 
@@ -104,18 +128,23 @@ const saveCourse = async (shouldSubmit) => {
 
   try {
     createdCourse = await createCourse(buildPayload())
+    coverUploaderRef.value?.markAttached(selectedCover.value)
     const result = shouldSubmit
       ? await submitCourse(createdCourse.id)
       : createdCourse
 
-    ElMessage.success(shouldSubmit ? '课程已提交审核' : '课程草稿已保存')
+    ElMessage.success(
+      shouldSubmit
+        ? t('courseCreate.messages.submitted')
+        : t('courseCreate.messages.saved')
+    )
     await router.replace({
       path: '/teacher/courseDetails',
       query: { id: result.id }
     })
   } catch (error) {
     if (createdCourse) {
-      ElMessage.warning('草稿已保存，但提交审核失败；你可以在详情页重新提交')
+      ElMessage.warning(t('courseCreate.messages.submitPartial'))
       await router.replace({
         path: '/teacher/courseDetails',
         query: { id: createdCourse.id }
@@ -123,9 +152,14 @@ const saveCourse = async (shouldSubmit) => {
       return
     }
 
+    await coverUploaderRef.value?.discardPending()
+    selectedCover.value = null
+
     if (!error?.messageShown) {
       ElMessage.error(
-        shouldSubmit ? '提交失败，请稍后重试' : '保存失败，请稍后重试'
+        shouldSubmit
+          ? t('courseCreate.messages.submitFailed')
+          : t('courseCreate.messages.saveFailed')
       )
     }
   } finally {
@@ -133,76 +167,50 @@ const saveCourse = async (shouldSubmit) => {
   }
 }
 
-onUnmounted(revokeCoverPreview)
+// The uploader owns pending-object cleanup when this view unmounts.
 </script>
 
 <template>
-  <main class="course-create mt-36 mx-auto overflow-hidden rounded-[28px]">
+  <main class="course-create mx-auto overflow-hidden rounded-[28px]">
     <header class="create-header">
       <button
         type="button"
         class="back-button"
-        aria-label="返回课程列表"
+        :aria-label="t('courseCreate.back')"
         @click="router.push('/teacher/onlineCourses')"
       >
         ←
       </button>
       <div>
-        <p class="eyebrow">NEW COURSE · 新建课程</p>
-        <h1>从一个明确的学习成果开始。</h1>
-        <p>保存后生成真实草稿；准备就绪时，可直接进入管理员审核队列。</p>
+        <p class="eyebrow">{{ t('courseCreate.eyebrow') }}</p>
+        <h1>{{ t('courseCreate.title') }}</h1>
+        <p>{{ t('courseCreate.lead') }}</p>
       </div>
-      <span class="draft-mark">DRAFT 01</span>
+      <span class="draft-mark">{{ t('courseCreate.draft') }}</span>
     </header>
 
     <section class="create-body">
       <aside class="preview-column">
-        <div class="cover-preview">
-          <img
-            v-if="coverPreviewUrl"
-            :src="coverPreviewUrl"
-            alt="当前课程封面预览"
-          />
-          <div v-else class="cover-placeholder">
-            <small>INTERNATIONAL CHINESE</small>
-            <strong>{{ form.title || '课程封面' }}</strong>
-            <span>{{ form.category }} · {{ form.durationMinutes }} 分钟</span>
-          </div>
-        </div>
-
         <div class="preview-note">
           <span class="note-index">01</span>
           <div>
-            <h2>封面是可选项</h2>
-            <p>
-              当前版本只做本地预览，不上传文件；不选择封面也能完整创建并提交课程。
-            </p>
+            <h2>{{ t('courseCreate.coverTitle') }}</h2>
+            <p>{{ t('courseCreate.coverBody') }}</p>
           </div>
         </div>
 
-        <el-upload
-          v-model:file-list="coverFileList"
-          class="cover-uploader"
-          :auto-upload="false"
-          accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-          :on-change="handleCoverChange"
-          :on-remove="handleCoverRemove"
-          :limit="1"
-          :on-exceed="handleExceed"
-        >
-          <el-button>选择本地封面</el-button>
-          <template #tip>
-            <div class="el-upload__tip">
-              JPG / PNG / WebP，最大 2MB，仅用于本页预览。
-            </div>
-          </template>
-        </el-upload>
+        <CourseCoverUploader
+          ref="coverUploaderRef"
+          @cover-change="handleCoverChange"
+          @restore="handleCoverRestore"
+          @state="coverStatus = $event"
+        />
       </aside>
 
       <section class="form-column">
         <div class="section-heading">
-          <span>课程信息</span>
-          <small>带 * 的字段需要完整填写</small>
+          <span>{{ t('courseCreate.sectionTitle') }}</span>
+          <small>{{ t('courseCreate.requiredHint') }}</small>
         </div>
 
         <el-form
@@ -213,45 +221,86 @@ onUnmounted(revokeCoverPreview)
           size="large"
         >
           <div class="form-grid">
-            <el-form-item class="span-two" label="课程名称" prop="title">
+            <el-form-item
+              class="span-two"
+              :label="t('courseCreate.fields.title')"
+              prop="title"
+            >
               <el-input
                 v-model="form.title"
                 maxlength="160"
                 show-word-limit
-                placeholder="例如：城市生活中文 · 问路与交通"
+                :placeholder="t('courseCreate.placeholders.title')"
               />
             </el-form-item>
 
-            <el-form-item class="span-two" label="一句话简介" prop="summary">
+            <el-form-item
+              class="span-two"
+              :label="t('courseCreate.fields.summary')"
+              prop="summary"
+            >
               <el-input
                 v-model="form.summary"
                 maxlength="500"
                 show-word-limit
-                placeholder="告诉学习者：学完这门课可以做到什么"
+                :placeholder="t('courseCreate.placeholders.summary')"
               />
             </el-form-item>
 
-            <el-form-item label="课程分类" prop="category">
+            <el-form-item
+              :label="t('courseCreate.fields.category')"
+              prop="category"
+            >
               <el-select v-model="form.category" class="w-full">
-                <el-option label="综合汉语" value="综合汉语" />
-                <el-option label="生活口语" value="生活口语" />
-                <el-option label="文化口语" value="文化口语" />
-                <el-option label="语法精讲" value="语法精讲" />
-                <el-option label="HSK 备考" value="HSK 备考" />
+                <el-option
+                  :label="t('courseCreate.categories.general')"
+                  value="综合汉语"
+                />
+                <el-option
+                  :label="t('courseCreate.categories.daily')"
+                  value="生活口语"
+                />
+                <el-option
+                  :label="t('courseCreate.categories.culture')"
+                  value="文化口语"
+                />
+                <el-option
+                  :label="t('courseCreate.categories.grammar')"
+                  value="语法精讲"
+                />
+                <el-option
+                  :label="t('courseCreate.categories.hsk')"
+                  value="HSK 备考"
+                />
               </el-select>
             </el-form-item>
 
-            <el-form-item label="适用级别" prop="level">
+            <el-form-item :label="t('courseCreate.fields.level')" prop="level">
               <el-select v-model="form.level" class="w-full">
-                <el-option label="入门" value="beginner" />
-                <el-option label="初级" value="elementary" />
-                <el-option label="中级" value="intermediate" />
-                <el-option label="高级" value="advanced" />
-                <el-option label="全级别" value="all" />
+                <el-option
+                  :label="t('courseCreate.levels.beginner')"
+                  value="beginner"
+                />
+                <el-option
+                  :label="t('courseCreate.levels.elementary')"
+                  value="elementary"
+                />
+                <el-option
+                  :label="t('courseCreate.levels.intermediate')"
+                  value="intermediate"
+                />
+                <el-option
+                  :label="t('courseCreate.levels.advanced')"
+                  value="advanced"
+                />
+                <el-option :label="t('courseCreate.levels.all')" value="all" />
               </el-select>
             </el-form-item>
 
-            <el-form-item label="单课时长（分钟）" prop="durationMinutes">
+            <el-form-item
+              :label="t('courseCreate.fields.duration')"
+              prop="durationMinutes"
+            >
               <el-input-number
                 v-model="form.durationMinutes"
                 :min="1"
@@ -261,7 +310,10 @@ onUnmounted(revokeCoverPreview)
               />
             </el-form-item>
 
-            <el-form-item label="课程价格（元）" prop="priceYuan">
+            <el-form-item
+              :label="t('courseCreate.fields.price')"
+              prop="priceYuan"
+            >
               <el-input-number
                 v-model="form.priceYuan"
                 :min="0"
@@ -272,7 +324,10 @@ onUnmounted(revokeCoverPreview)
               />
             </el-form-item>
 
-            <el-form-item label="班级容量（人）" prop="capacity">
+            <el-form-item
+              :label="t('courseCreate.fields.capacity')"
+              prop="capacity"
+            >
               <el-input-number
                 v-model="form.capacity"
                 :min="1"
@@ -283,40 +338,45 @@ onUnmounted(revokeCoverPreview)
             </el-form-item>
 
             <div class="process-card">
-              <strong>发布流程</strong>
-              <span>草稿 → 待审核 → 已发布</span>
+              <strong>{{ t('courseCreate.processTitle') }}</strong>
+              <span>{{ t('courseCreate.process') }}</span>
             </div>
 
-            <el-form-item class="span-two" label="课程详情" prop="description">
+            <el-form-item
+              class="span-two"
+              :label="t('courseCreate.fields.description')"
+              prop="description"
+            >
               <el-input
                 v-model="form.description"
                 type="textarea"
                 :rows="8"
                 maxlength="30000"
                 show-word-limit
-                placeholder="建议包含：学习目标、教学内容、课堂活动、适合人群和学习材料。"
+                :placeholder="t('courseCreate.placeholders.description')"
               />
             </el-form-item>
           </div>
         </el-form>
 
         <div class="action-bar">
-          <p>“保存草稿”可继续编辑；“保存并提交”后，在审核完成前不可修改。</p>
+          <p>{{ t('courseCreate.saveHelp') }}</p>
           <div class="action-buttons">
             <el-button
               size="large"
-              :disabled="isSubmitting"
+              :disabled="isSubmitting || coverStatus === 'uploading'"
               @click="saveCourse(false)"
             >
-              保存草稿
+              {{ t('courseCreate.saveDraft') }}
             </el-button>
             <el-button
               type="primary"
               size="large"
               :loading="isSubmitting"
+              :disabled="coverStatus === 'uploading'"
               @click="saveCourse(true)"
             >
-              保存并提交审核
+              {{ t('courseCreate.saveSubmit') }}
             </el-button>
           </div>
         </div>

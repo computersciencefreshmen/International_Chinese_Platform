@@ -129,6 +129,40 @@ async function requestAppointment(
   })
 }
 
+async function insertAppointment(
+  database,
+  {
+    id = randomUUID(),
+    studentId,
+    teacherId,
+    courseId,
+    scheduledStart,
+    durationMinutes = 45,
+    topic = '口语练习',
+    status = 'pending'
+  }
+) {
+  const start = new Date(scheduledStart)
+  const end = new Date(start.getTime() + durationMinutes * 60_000)
+  await database
+    .prepare(
+      `INSERT INTO appointments (
+        id, student_id, teacher_id, course_id, scheduled_start,
+        scheduled_end, topic, status
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .run(
+      id,
+      studentId,
+      teacherId,
+      courseId,
+      start.toISOString(),
+      end.toISOString(),
+      topic,
+      status
+    )
+  return id
+}
 test('teacher discovery exposes active teachers and only their published courses', async (t) => {
   const { app, database } = await createTestApp(t)
   const teacher = await addUser(database, {
@@ -137,6 +171,32 @@ test('teacher discovery exposes active teachers and only their published courses
   })
   await addTeacherProfile(database, teacher.id, { specialties: ['商务汉语'] })
   const publishedCourseId = await addCourse(database, teacher.id)
+  const coverFileId = randomUUID()
+  await database
+    .prepare(
+      `INSERT INTO files (
+        id, owner_id, storage_key, original_name, mime_type,
+        size_bytes, sha256, category
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, 'course_cover')`
+    )
+    .run(
+      coverFileId,
+      teacher.id,
+      `files/${teacher.id}/${coverFileId}`,
+      'published-course.png',
+      'image/png',
+      128,
+      'a'.repeat(64)
+    )
+  await database
+    .prepare('UPDATE courses SET cover_file_id = ? WHERE id = ?')
+    .run(coverFileId, publishedCourseId)
+  const legacyCourseId = await addCourse(database, teacher.id, {
+    title: 'Legacy cover course'
+  })
+  await database
+    .prepare('UPDATE courses SET cover_url = ? WHERE id = ?')
+    .run('https://legacy.example/teacher-course.png', legacyCourseId)
   await addCourse(database, teacher.id, {
     status: 'draft',
     title: '未发布课程'
@@ -150,7 +210,7 @@ test('teacher discovery exposes active teachers and only their published courses
   assert.equal(listing.statusCode, 200)
   assert.equal(readBody(listing).code, 0)
   assert.equal(readBody(listing).data.items.length, 1)
-  assert.equal(readBody(listing).data.items[0].publishedCourseCount, 1)
+  assert.equal(readBody(listing).data.items[0].publishedCourseCount, 2)
   assert.equal(readBody(listing).data.items[0].rating, 4.8)
 
   const detail = await app.inject({
@@ -159,9 +219,22 @@ test('teacher discovery exposes active teachers and only their published courses
   })
 
   assert.equal(detail.statusCode, 200)
+  const courses = new Map(
+    readBody(detail).data.courses.map((course) => [course.id, course])
+  )
   assert.deepEqual(
-    readBody(detail).data.courses.map((course) => course.id),
-    [publishedCourseId]
+    new Set(courses.keys()),
+    new Set([publishedCourseId, legacyCourseId])
+  )
+  assert.equal(courses.get(publishedCourseId).coverFileId, coverFileId)
+  assert.equal(
+    courses.get(publishedCourseId).coverUrl,
+    `/api/v1/files/${coverFileId}/content`
+  )
+  assert.equal(courses.get(legacyCourseId).coverFileId, null)
+  assert.equal(
+    courses.get(legacyCourseId).coverUrl,
+    'https://legacy.example/teacher-course.png'
   )
 })
 
@@ -533,6 +606,236 @@ test('a student cannot be accepted into overlapping lessons with different teach
   )
 })
 
+test('appointment search is server-side beyond 100 rows and safely covers operational fields', async (t) => {
+  const { app, database } = await createTestApp(t)
+  const administrator = await addUser(database, {
+    role: 'administrator',
+    displayName: '排期管理员'
+  })
+  const fillerStudent = await addUser(database, {
+    role: 'student',
+    displayName: '普通学生'
+  })
+  const fillerTeacher = await addUser(database, {
+    role: 'teacher',
+    displayName: '普通教师'
+  })
+  await addTeacherProfile(database, fillerTeacher.id)
+  const fillerCourseId = await addCourse(database, fillerTeacher.id, {
+    title: '常规课程'
+  })
+
+  const baseStart = Date.now() + 48 * 60 * 60 * 1000
+  const insertFillers = database.transaction(async () => {
+    for (let index = 0; index < 101; index += 1) {
+      await insertAppointment(database, {
+        studentId: fillerStudent.id,
+        teacherId: fillerTeacher.id,
+        courseId: fillerCourseId,
+        scheduledStart: new Date(
+          baseStart + index * 60 * 60 * 1000
+        ).toISOString(),
+        topic: `常规排期 ${String(index + 1).padStart(3, '0')}`
+      })
+    }
+  })
+  await insertFillers()
+
+  const targetStudent = await addUser(database, {
+    role: 'student',
+    displayName: 'Aurora Learner'
+  })
+  const targetTeacher = await addUser(database, {
+    role: 'teacher',
+    displayName: 'Professor Jade'
+  })
+  await addTeacherProfile(database, targetTeacher.id)
+  const targetCourseId = await addCourse(database, targetTeacher.id, {
+    title: 'Scalable Mandarin Lab'
+  })
+  const targetId = await insertAppointment(database, {
+    studentId: targetStudent.id,
+    teacherId: targetTeacher.id,
+    courseId: targetCourseId,
+    scheduledStart: new Date(baseStart + 101 * 60 * 60 * 1000).toISOString(),
+    topic: 'Needle %_ Topic',
+    status: 'accepted'
+  })
+  await database
+    .prepare(
+      `INSERT INTO classrooms (
+        id, appointment_id, room_code, status
+      ) VALUES (?, ?, ?, 'scheduled')`
+    )
+    .run(randomUUID(), targetId, 'Scale-Room-101')
+
+  const unfiltered = await app.inject({
+    method: 'GET',
+    url: '/api/v1/appointments?page=1&pageSize=100',
+    headers: bearer(administrator.token)
+  })
+  assert.equal(unfiltered.statusCode, 200)
+  assert.equal(readBody(unfiltered).data.pagination.total, 102)
+  assert.equal(
+    readBody(unfiltered).data.items.some((item) => item.id === targetId),
+    false
+  )
+
+  const searches = [
+    ['topic', 'Needle'],
+    ['literal wildcard characters', '%_'],
+    ['student name', 'aUrOrA lEaRnEr'],
+    ['teacher name', 'pRoFeSsOr JaDe'],
+    ['course title', 'sCaLaBlE mAnDaRiN'],
+    ['room code', 'scale-room-101'],
+    ['appointment id', targetId.slice(0, 12)]
+  ]
+  for (const [field, search] of searches) {
+    const response = await app.inject({
+      method: 'GET',
+      url: `/api/v1/appointments?page=1&pageSize=20&search=${encodeURIComponent(search)}`,
+      headers: bearer(administrator.token)
+    })
+    assert.equal(response.statusCode, 200, field)
+    const data = readBody(response).data
+    assert.equal(data.pagination.total, 1, field)
+    assert.deepEqual(
+      data.items.map((item) => item.id),
+      [targetId],
+      field
+    )
+  }
+})
+
+test('concurrent overlapping acceptances allow at most one teacher and student booking', async (t) => {
+  const { app, database } = await createTestApp(t)
+
+  async function assertSingleAcceptance({ requests, participant }) {
+    const responses = await Promise.all(
+      requests.map(({ appointmentId, teacher }) =>
+        app.inject({
+          method: 'PATCH',
+          url: `/api/v1/appointments/${appointmentId}/respond`,
+          headers: bearer(teacher.token),
+          payload: { action: 'accept' }
+        })
+      )
+    )
+    assert.deepEqual(
+      responses.map((response) => response.statusCode).sort(),
+      [200, 409]
+    )
+
+    const success = responses.find((response) => response.statusCode === 200)
+    const conflict = responses.find((response) => response.statusCode === 409)
+    const acceptedId = readBody(success).data.id
+    const conflictBody = readBody(conflict)
+    assert.equal(conflictBody.data.conflictingAppointmentId, acceptedId)
+    assert.equal(conflictBody.data.conflictingParticipant, participant)
+
+    const ids = requests.map((request) => request.appointmentId)
+    const accepted = await database
+      .prepare(
+        `SELECT id FROM appointments
+         WHERE id IN (?, ?) AND status = 'accepted'`
+      )
+      .all(...ids)
+    assert.deepEqual(
+      accepted.map((row) => row.id),
+      [acceptedId]
+    )
+    assert.equal(
+      (
+        await database
+          .prepare(
+            `SELECT COUNT(*) AS count FROM classrooms
+             WHERE appointment_id IN (?, ?)`
+          )
+          .get(...ids)
+      ).count,
+      1
+    )
+  }
+
+  const sharedTeacher = await addUser(database, {
+    role: 'teacher',
+    displayName: '并发教师'
+  })
+  await addTeacherProfile(database, sharedTeacher.id)
+  const sharedTeacherCourse = await addCourse(database, sharedTeacher.id)
+  const firstStudent = await addUser(database, {
+    role: 'student',
+    displayName: '并发学生甲'
+  })
+  const secondStudent = await addUser(database, {
+    role: 'student',
+    displayName: '并发学生乙'
+  })
+  const teacherStart = futureIso(2_400)
+  const teacherRequests = await Promise.all(
+    [firstStudent, secondStudent].map((student, index) =>
+      requestAppointment(app, student, sharedTeacher, sharedTeacherCourse, {
+        scheduledStart: new Date(
+          Date.parse(teacherStart) + index * 10 * 60_000
+        ).toISOString(),
+        durationMinutes: 60,
+        topic: `教师并发冲突 ${index + 1}`
+      })
+    )
+  )
+  await assertSingleAcceptance({
+    participant: 'teacher',
+    requests: teacherRequests.map((response) => ({
+      appointmentId: readBody(response).data.id,
+      teacher: sharedTeacher
+    }))
+  })
+
+  const sharedStudent = await addUser(database, {
+    role: 'student',
+    displayName: '学生并发冲突'
+  })
+  const firstTeacher = await addUser(database, {
+    role: 'teacher',
+    displayName: '并发导师甲'
+  })
+  const secondTeacher = await addUser(database, {
+    role: 'teacher',
+    displayName: '并发导师乙'
+  })
+  await addTeacherProfile(database, firstTeacher.id)
+  await addTeacherProfile(database, secondTeacher.id)
+  const firstCourse = await addCourse(database, firstTeacher.id)
+  const secondCourse = await addCourse(database, secondTeacher.id)
+  const studentStart = futureIso(2_700)
+  const studentRequests = await Promise.all([
+    requestAppointment(app, sharedStudent, firstTeacher, firstCourse, {
+      scheduledStart: studentStart,
+      durationMinutes: 60,
+      topic: '学生并发冲突 1'
+    }),
+    requestAppointment(app, sharedStudent, secondTeacher, secondCourse, {
+      scheduledStart: new Date(
+        Date.parse(studentStart) + 15 * 60_000
+      ).toISOString(),
+      durationMinutes: 60,
+      topic: '学生并发冲突 2'
+    })
+  ])
+  await assertSingleAcceptance({
+    participant: 'student',
+    requests: [
+      {
+        appointmentId: readBody(studentRequests[0]).data.id,
+        teacher: firstTeacher
+      },
+      {
+        appointmentId: readBody(studentRequests[1]).data.id,
+        teacher: secondTeacher
+      }
+    ]
+  })
+})
 test('a participant completes a classroom atomically while outsiders are rejected', async (t) => {
   const { app, database } = await createTestApp(t)
   const student = await addUser(database, {

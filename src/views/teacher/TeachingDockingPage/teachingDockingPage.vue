@@ -1,14 +1,20 @@
-<script setup>
-import { computed, onMounted, ref } from 'vue'
+﻿<script setup>
 import { ElMessage } from 'element-plus'
-import { useRouter } from 'vue-router'
+import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useRoute, useRouter } from 'vue-router'
+import ScheduleWindow from '@/views/workspace/ScheduleWindow.vue'
 import {
-  Calendar,
+  normalizeScheduleWindow,
+  scheduleBounds
+} from '@/views/workspace/scheduleWindow'
+import {
   Check,
   Clock,
   Connection,
   CopyDocument,
   Refresh,
+  Search,
   UserFilled,
   VideoCamera
 } from '@element-plus/icons-vue'
@@ -19,26 +25,30 @@ import {
   respondToAppointment
 } from '@/api/platform'
 
+const route = useRoute()
 const router = useRouter()
+const { locale, t } = useI18n()
 
-const statusOptions = [
-  { label: '全部预约', value: '' },
-  { label: '待处理', value: 'pending' },
-  { label: '已确认', value: 'accepted' },
-  { label: '已完成', value: 'completed' },
-  { label: '未成行', value: 'inactive' }
+const allowedStatuses = [
+  'pending',
+  'accepted',
+  'completed',
+  'rejected',
+  'cancelled'
 ]
-
-const statusMeta = {
-  pending: { label: '等待处理', type: 'warning', className: 'status-pending' },
-  accepted: { label: '已确认', type: 'success', className: 'status-accepted' },
-  completed: { label: '已完成', type: '', className: 'status-completed' },
-  rejected: { label: '已婉拒', type: 'danger', className: 'status-rejected' },
-  cancelled: { label: '已取消', type: 'info', className: 'status-cancelled' }
-}
-
 const appointments = ref([])
 const activeStatus = ref('')
+const period = computed(() => normalizeScheduleWindow(route.query.period))
+const searchInput = ref('')
+const appliedSearch = ref('')
+const page = ref(1)
+const pageSize = ref(12)
+const pagination = ref({
+  page: 1,
+  pageSize: 12,
+  total: 0,
+  totalPages: 0
+})
 const loading = ref(false)
 const loadError = ref('')
 const actionLoading = ref(false)
@@ -49,63 +59,51 @@ const responseNote = ref('')
 const classroomDialogVisible = ref(false)
 const classroomLoadingId = ref('')
 const classroomInfo = ref(null)
+let requestSequence = 0
 
-const getStatusMeta = (status) =>
-  statusMeta[status] || {
-    label: status || '未知状态',
-    type: 'info',
-    className: 'status-cancelled'
+const statusOptions = computed(() =>
+  ['', ...allowedStatuses].map((value) => ({
+    value,
+    label: t(`teacherOperations.appointments.statuses.${value || 'all'}`)
+  }))
+)
+
+const getStatusMeta = (status) => {
+  const resolved = allowedStatuses.includes(status) ? status : 'cancelled'
+  const typeMap = {
+    pending: 'warning',
+    accepted: 'success',
+    completed: '',
+    rejected: 'danger',
+    cancelled: 'info'
   }
 
-const statusCount = (status) => {
-  if (!status) return appointments.value.length
-  if (status === 'inactive') {
-    return appointments.value.filter((item) =>
-      ['rejected', 'cancelled'].includes(item.status)
-    ).length
+  return {
+    label: allowedStatuses.includes(status)
+      ? t(`teacherOperations.common.status.${status}`)
+      : t('teacherOperations.common.unknown'),
+    type: typeMap[resolved],
+    className: `status-${resolved}`
   }
-  return appointments.value.filter((item) => item.status === status).length
 }
 
-const filteredAppointments = computed(() => {
-  const matches = appointments.value.filter((item) => {
-    if (!activeStatus.value) return true
-    if (activeStatus.value === 'inactive') {
-      return ['rejected', 'cancelled'].includes(item.status)
-    }
-    return item.status === activeStatus.value
-  })
+const queryValue = (value) =>
+  Array.isArray(value) ? String(value[0] || '') : String(value || '')
 
-  const priority = {
-    pending: 0,
-    accepted: 1,
-    completed: 2,
-    rejected: 3,
-    cancelled: 4
-  }
-  return [...matches].sort((left, right) => {
-    const statusOrder =
-      (priority[left.status] ?? 9) - (priority[right.status] ?? 9)
-    if (statusOrder !== 0) return statusOrder
-    return Date.parse(left.scheduledStart) - Date.parse(right.scheduledStart)
-  })
-})
+const normalizePage = (value) => {
+  const parsed = Number.parseInt(queryValue(value), 10)
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : 1
+}
 
-const pendingCount = computed(() => statusCount('pending'))
-const nextConfirmed = computed(
-  () =>
-    appointments.value
-      .filter((item) => item.status === 'accepted')
-      .sort(
-        (left, right) =>
-          Date.parse(left.scheduledStart) - Date.parse(right.scheduledStart)
-      )[0]
-)
+const dateTimeFormatter = (options) =>
+  new Intl.DateTimeFormat(locale.value === 'zh' ? 'zh-CN' : 'en', options)
 
 const formatDate = (value) => {
   const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return '时间待确认'
-  return new Intl.DateTimeFormat('zh-CN', {
+  if (Number.isNaN(date.getTime())) {
+    return t('teacherOperations.appointments.dateUnavailable')
+  }
+  return dateTimeFormatter({
     month: 'long',
     day: 'numeric',
     weekday: 'short'
@@ -114,8 +112,8 @@ const formatDate = (value) => {
 
 const formatTime = (value) => {
   const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return '--:--'
-  return new Intl.DateTimeFormat('zh-CN', {
+  if (Number.isNaN(date.getTime())) return '—'
+  return dateTimeFormatter({
     hour: '2-digit',
     minute: '2-digit',
     hour12: false
@@ -123,10 +121,11 @@ const formatTime = (value) => {
 }
 
 const formatDateTime = (value) => {
-  if (!value) return '暂无'
   const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return value
-  return new Intl.DateTimeFormat('zh-CN', {
+  if (!value || Number.isNaN(date.getTime())) {
+    return t('teacherOperations.appointments.dateUnavailable')
+  }
+  return dateTimeFormatter({
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
@@ -137,24 +136,102 @@ const formatDateTime = (value) => {
 }
 
 const avatarText = (name) =>
-  String(name || '学')
+  String(name || t('teacherOperations.appointments.anonymousStudent'))
     .trim()
     .slice(0, 1)
-const errorText = (error, fallback) =>
-  error?.response?.data?.msg || error?.message || fallback
 
 const loadAppointments = async () => {
+  const sequence = ++requestSequence
   loading.value = true
   loadError.value = ''
+
   try {
-    const data = await getAppointments({ page: 1, pageSize: 100 })
+    const data = await getAppointments({
+      page: page.value,
+      pageSize: pageSize.value,
+      search: appliedSearch.value || undefined,
+      status: activeStatus.value || undefined,
+      ...scheduleBounds(period.value)
+    })
+    if (sequence !== requestSequence) return
+
     appointments.value = Array.isArray(data?.items) ? data.items : []
-  } catch (error) {
+    pagination.value = data?.pagination || {
+      page: page.value,
+      pageSize: pageSize.value,
+      total: 0,
+      totalPages: 0
+    }
+  } catch {
+    if (sequence !== requestSequence) return
     appointments.value = []
-    loadError.value = errorText(error, '预约数据加载失败，请稍后重试')
+    pagination.value = {
+      page: page.value,
+      pageSize: pageSize.value,
+      total: 0,
+      totalPages: 0
+    }
+    loadError.value = t('teacherOperations.appointments.errorTitle')
   } finally {
-    loading.value = false
+    if (sequence === requestSequence) loading.value = false
   }
+}
+
+const syncFromRoute = () => {
+  const nextStatus = queryValue(route.query.status)
+  activeStatus.value = allowedStatuses.includes(nextStatus) ? nextStatus : ''
+  appliedSearch.value = queryValue(route.query.q).trim()
+  searchInput.value = appliedSearch.value
+  page.value = normalizePage(route.query.page)
+  loadAppointments()
+}
+
+const updateRoute = (changes) => {
+  const query = { ...route.query, ...changes }
+
+  for (const key of ['status', 'q', 'page', 'period']) {
+    if (
+      query[key] === '' ||
+      query[key] === null ||
+      query[key] === undefined ||
+      (key === 'page' && Number(query[key]) === 1) ||
+      (key === 'period' && query[key] === 'all')
+    ) {
+      delete query[key]
+    } else {
+      query[key] = String(query[key])
+    }
+  }
+
+  const unchanged =
+    queryValue(query.status) === queryValue(route.query.status) &&
+    queryValue(query.period) === queryValue(route.query.period) &&
+    queryValue(query.q) === queryValue(route.query.q) &&
+    normalizePage(query.page) === normalizePage(route.query.page)
+
+  if (unchanged) {
+    loadAppointments()
+    return
+  }
+
+  router.push({ path: route.path, query })
+}
+
+const changeStatus = (status) => {
+  updateRoute({ status, page: undefined })
+}
+
+const applySearch = () => {
+  updateRoute({ q: searchInput.value.trim(), page: undefined })
+}
+
+const clearSearch = () => {
+  searchInput.value = ''
+  updateRoute({ q: undefined, page: undefined })
+}
+
+const changePage = (nextPage) => {
+  updateRoute({ page: nextPage })
 }
 
 const openResponseDialog = (appointment, action) => {
@@ -170,26 +247,35 @@ const submitResponse = async () => {
     responseAction.value === 'reject' &&
     responseNote.value.trim().length < 2
   ) {
-    ElMessage.warning('请为学生留下一句简短说明')
+    ElMessage.warning(
+      t('teacherOperations.appointments.response.rejectNoteRequired')
+    )
     return
   }
 
   actionLoading.value = true
   try {
-    const updated = await respondToAppointment(selectedAppointment.value.id, {
+    await respondToAppointment(selectedAppointment.value.id, {
       action: responseAction.value,
       note: responseNote.value.trim()
     })
-    const index = appointments.value.findIndex((item) => item.id === updated.id)
-    if (index >= 0) appointments.value.splice(index, 1, updated)
     responseDialogVisible.value = false
     ElMessage.success(
-      responseAction.value === 'accept'
-        ? '预约已确认，专属课堂已创建'
-        : '已将处理结果通知学生'
+      t(
+        responseAction.value === 'accept'
+          ? 'teacherOperations.appointments.response.accepted'
+          : 'teacherOperations.appointments.response.rejected'
+      )
     )
+    await loadAppointments()
   } catch (error) {
-    ElMessage.error(errorText(error, '预约处理失败，请稍后重试'))
+    ElMessage.error(
+      t(
+        error?.response?.status === 409
+          ? 'teacherOperations.appointments.response.conflict'
+          : 'teacherOperations.appointments.response.failed'
+      )
+    )
   } finally {
     actionLoading.value = false
   }
@@ -197,7 +283,7 @@ const submitResponse = async () => {
 
 const enterClassroom = async (appointment) => {
   if (!appointment.classroom?.id) {
-    ElMessage.warning('课堂尚未创建')
+    ElMessage.warning(t('teacherOperations.appointments.classroom.notReady'))
     return
   }
 
@@ -208,8 +294,8 @@ const enterClassroom = async (appointment) => {
       appointment
     }
     classroomDialogVisible.value = true
-  } catch (error) {
-    ElMessage.error(errorText(error, '课堂加入信息获取失败'))
+  } catch {
+    ElMessage.error(t('teacherOperations.appointments.classroom.loadFailed'))
   } finally {
     classroomLoadingId.value = ''
   }
@@ -218,9 +304,9 @@ const enterClassroom = async (appointment) => {
 const copyRoomCode = async () => {
   try {
     await navigator.clipboard.writeText(classroomInfo.value?.roomCode || '')
-    ElMessage.success('课堂口令已复制')
+    ElMessage.success(t('teacherOperations.appointments.classroom.copySuccess'))
   } catch {
-    ElMessage.warning('复制失败，请手动复制课堂口令')
+    ElMessage.warning(t('teacherOperations.appointments.classroom.copyFailed'))
   }
 }
 
@@ -233,51 +319,87 @@ const goToClassroom = () => {
   })
 }
 
-onMounted(loadAppointments)
+watch(
+  () => [
+    route.query.status,
+    route.query.q,
+    route.query.page,
+    route.query.period
+  ],
+  syncFromRoute,
+  { immediate: true }
+)
 </script>
 
 <template>
-  <main class="docking-page mt-36 mx-auto">
+  <div class="docking-page">
     <section class="docking-hero">
       <div class="hero-copy">
-        <p class="eyebrow">TEACHING APPOINTMENTS · 授课对接</p>
-        <h1>每一次确认，都是一堂好课的开场。</h1>
-        <p>
-          在这里处理学生预约、核对学习诉求，并进入系统为双方创建的专属课堂。
-        </p>
+        <p class="eyebrow">{{ t('teacherOperations.appointments.eyebrow') }}</p>
+        <h1>{{ t('teacherOperations.appointments.title') }}</h1>
+        <p>{{ t('teacherOperations.appointments.lead') }}</p>
       </div>
-      <div class="hero-summary">
-        <span class="summary-kicker">TODAY'S FOCUS</span>
-        <strong>{{ pendingCount }}</strong>
-        <small>个申请等待你的答复</small>
-        <div v-if="nextConfirmed" class="next-class">
-          <Calendar />
-          <span>
-            下一堂课
-            <b>{{ formatDateTime(nextConfirmed.scheduledStart) }}</b>
-          </span>
-        </div>
+      <div class="hero-summary" aria-live="polite">
+        <span class="summary-kicker">{{
+          t('teacherOperations.appointments.summary')
+        }}</span>
+        <strong>{{ pagination.total }}</strong>
+        <small>{{ t('teacherOperations.appointments.summaryHint') }}</small>
       </div>
     </section>
 
     <section class="workspace-panel">
       <header class="workspace-header">
-        <div class="status-tabs" role="tablist" aria-label="预约状态筛选">
+        <div
+          class="status-tabs"
+          role="group"
+          :aria-label="t('teacherOperations.appointments.filterLabel')"
+        >
           <button
             v-for="option in statusOptions"
             :key="option.value"
             type="button"
             :class="['status-tab', { active: activeStatus === option.value }]"
-            @click="activeStatus = option.value"
+            :aria-pressed="activeStatus === option.value"
+            :data-testid="`appointment-status-${option.value || 'all'}`"
+            @click="changeStatus(option.value)"
           >
             {{ option.label }}
-            <span>{{ statusCount(option.value) }}</span>
           </button>
         </div>
         <el-button :icon="Refresh" :loading="loading" @click="loadAppointments">
-          刷新数据
+          {{ t('teacherOperations.common.refresh') }}
         </el-button>
       </header>
+
+      <form class="search-row" role="search" @submit.prevent="applySearch">
+        <div class="search-input" data-testid="appointment-search">
+          <el-input
+            v-model="searchInput"
+            clearable
+            size="large"
+            :prefix-icon="Search"
+            :placeholder="t('teacherOperations.appointments.searchPlaceholder')"
+            :aria-label="t('teacherOperations.appointments.searchLabel')"
+            @clear="clearSearch"
+          />
+        </div>
+        <el-button type="primary" size="large" native-type="submit">
+          {{ t('teacherOperations.appointments.search') }}
+        </el-button>
+      </form>
+
+      <ScheduleWindow
+        :model-value="period"
+        @update:model-value="(value) => updateRoute({ period: value, page: 1 })"
+      />
+      <p v-if="appliedSearch" class="search-caption">
+        {{
+          t('teacherOperations.appointments.searchCaption', {
+            query: appliedSearch
+          })
+        }}
+      </p>
 
       <el-alert
         v-if="loadError"
@@ -288,13 +410,18 @@ onMounted(loadAppointments)
         :title="loadError"
       >
         <template #default>
-          <el-button link type="primary" @click="loadAppointments"
-            >重新加载</el-button
-          >
+          <el-button link type="primary" @click="loadAppointments">
+            {{ t('teacherOperations.common.retry') }}
+          </el-button>
         </template>
       </el-alert>
 
-      <div v-if="loading" class="appointment-list" aria-label="预约加载中">
+      <div
+        v-if="loading"
+        class="appointment-list"
+        role="status"
+        :aria-label="t('teacherOperations.appointments.loading')"
+      >
         <article
           v-for="item in 3"
           :key="item"
@@ -304,9 +431,9 @@ onMounted(loadAppointments)
         </article>
       </div>
 
-      <div v-else-if="filteredAppointments.length" class="appointment-list">
+      <div v-else-if="appointments.length" class="appointment-list">
         <article
-          v-for="appointment in filteredAppointments"
+          v-for="appointment in appointments"
           :key="appointment.id"
           :class="[
             'appointment-card',
@@ -327,18 +454,30 @@ onMounted(loadAppointments)
               {{ avatarText(appointment.student?.displayName) }}
             </el-avatar>
             <div>
-              <span class="section-label">LEARNER</span>
+              <span class="section-label">
+                {{ t('teacherOperations.appointments.learner') }}
+              </span>
               <strong>{{
-                appointment.student?.displayName || '匿名学生'
+                appointment.student?.displayName ||
+                t('teacherOperations.appointments.anonymousStudent')
               }}</strong>
-              <small>{{ appointment.durationMinutes }} 分钟 · 在线一对一</small>
+              <small>
+                {{
+                  t('teacherOperations.common.minutes', {
+                    count: appointment.durationMinutes
+                  })
+                }}
+                · {{ t('teacherOperations.appointments.onlineLesson') }}
+              </small>
             </div>
           </div>
 
           <div class="lesson-block">
             <div class="lesson-heading">
               <div>
-                <span class="section-label">LESSON BRIEF</span>
+                <span class="section-label">
+                  {{ t('teacherOperations.appointments.lessonBrief') }}
+                </span>
                 <h2>{{ appointment.topic }}</h2>
               </div>
               <el-tag
@@ -348,7 +487,12 @@ onMounted(loadAppointments)
                 {{ getStatusMeta(appointment.status).label }}
               </el-tag>
             </div>
-            <p>{{ appointment.message || '学生暂未补充具体学习诉求。' }}</p>
+            <p>
+              {{
+                appointment.message ||
+                t('teacherOperations.appointments.noMessage')
+              }}
+            </p>
             <div class="lesson-meta">
               <span v-if="appointment.course">
                 <Connection />
@@ -356,11 +500,19 @@ onMounted(loadAppointments)
               </span>
               <span v-if="appointment.classroom">
                 <VideoCamera />
-                教室 {{ appointment.classroom.roomCode }}
+                {{
+                  t('teacherOperations.appointments.classroomCode', {
+                    code: appointment.classroom.roomCode
+                  })
+                }}
               </span>
               <span v-if="appointment.responseNote">
                 <Check />
-                回复：{{ appointment.responseNote }}
+                {{
+                  t('teacherOperations.appointments.responseNote', {
+                    note: appointment.responseNote
+                  })
+                }}
               </span>
             </div>
           </div>
@@ -371,13 +523,13 @@ onMounted(loadAppointments)
                 type="primary"
                 @click="openResponseDialog(appointment, 'accept')"
               >
-                接受预约
+                {{ t('teacherOperations.appointments.actions.accept') }}
               </el-button>
               <el-button
                 plain
                 @click="openResponseDialog(appointment, 'reject')"
               >
-                婉拒
+                {{ t('teacherOperations.appointments.actions.reject') }}
               </el-button>
             </template>
             <el-button
@@ -389,34 +541,58 @@ onMounted(loadAppointments)
               :loading="classroomLoadingId === appointment.id"
               @click="enterClassroom(appointment)"
             >
-              进入课堂
+              {{ t('teacherOperations.appointments.actions.enterClassroom') }}
             </el-button>
             <span v-else class="resolved-time">
               <Clock />
-              更新于 {{ formatDateTime(appointment.updatedAt) }}
+              {{
+                t('teacherOperations.common.updatedAt', {
+                  date: formatDateTime(appointment.updatedAt)
+                })
+              }}
             </span>
           </div>
         </article>
       </div>
 
       <div v-else-if="!loadError" class="empty-state">
-        <div class="empty-mark">静</div>
-        <h2>这一栏暂时没有预约</h2>
-        <p>新的学生申请到来后，会第一时间出现在这里。</p>
-        <el-button plain :icon="Refresh" @click="loadAppointments"
-          >再次检查</el-button
-        >
+        <div class="empty-mark" aria-hidden="true">○</div>
+        <h2>{{ t('teacherOperations.appointments.emptyTitle') }}</h2>
+        <p>{{ t('teacherOperations.appointments.emptyBody') }}</p>
+        <el-button plain :icon="Refresh" @click="loadAppointments">
+          {{ t('teacherOperations.appointments.checkAgain') }}
+        </el-button>
+      </div>
+
+      <div
+        v-if="!loading && !loadError && pagination.totalPages > 1"
+        class="pagination-wrap"
+        :aria-label="t('teacherOperations.appointments.paginationLabel')"
+      >
+        <el-pagination
+          :current-page="pagination.page"
+          :page-size="pageSize"
+          :page-count="pagination.totalPages"
+          :pager-count="5"
+          background
+          layout="prev, pager, next"
+          @current-change="changePage"
+        />
       </div>
     </section>
 
     <el-dialog
       v-model="responseDialogVisible"
-      width="520px"
+      width="min(520px, 92vw)"
       align-center
       destroy-on-close
       class="response-dialog"
       :title="
-        responseAction === 'accept' ? '确认接受这次预约' : '说明无法授课的原因'
+        t(
+          responseAction === 'accept'
+            ? 'teacherOperations.appointments.response.acceptTitle'
+            : 'teacherOperations.appointments.response.rejectTitle'
+        )
       "
     >
       <div v-if="selectedAppointment" class="dialog-brief">
@@ -428,44 +604,68 @@ onMounted(loadAppointments)
         v-model="responseNote"
         type="textarea"
         :rows="4"
+        :aria-label="
+          t(
+            responseAction === 'accept'
+              ? 'teacherOperations.appointments.response.acceptTitle'
+              : 'teacherOperations.appointments.response.rejectTitle'
+          )
+        "
         maxlength="300"
         show-word-limit
         :placeholder="
-          responseAction === 'accept'
-            ? '可以告诉学生你会准备哪些课堂材料（选填）'
-            : '请留下简短说明，帮助学生重新安排时间'
+          t(
+            responseAction === 'accept'
+              ? 'teacherOperations.appointments.response.acceptPlaceholder'
+              : 'teacherOperations.appointments.response.rejectPlaceholder'
+          )
         "
       />
       <template #footer>
-        <el-button @click="responseDialogVisible = false">取消</el-button>
+        <el-button @click="responseDialogVisible = false">
+          {{ t('teacherOperations.appointments.response.cancel') }}
+        </el-button>
         <el-button
           :type="responseAction === 'accept' ? 'primary' : 'danger'"
           :loading="actionLoading"
           @click="submitResponse"
         >
-          {{ responseAction === 'accept' ? '确认并创建课堂' : '确认婉拒' }}
+          {{
+            t(
+              responseAction === 'accept'
+                ? 'teacherOperations.appointments.response.confirmAccept'
+                : 'teacherOperations.appointments.response.confirmReject'
+            )
+          }}
         </el-button>
       </template>
     </el-dialog>
 
     <el-dialog
       v-model="classroomDialogVisible"
-      width="760px"
+      width="min(760px, 94vw)"
       align-center
       destroy-on-close
       class="classroom-dialog"
-      title="课堂已授权"
+      :title="t('teacherOperations.appointments.classroom.dialogTitle')"
     >
       <section v-if="classroomInfo" class="classroom-pass">
         <div class="room-stage">
-          <span class="live-indicator"><i></i> CLASSROOM READY</span>
-          <div class="room-seal">课</div>
+          <span class="live-indicator">
+            <i></i>
+            {{ t('teacherOperations.appointments.classroom.ready') }}
+          </span>
+          <div class="room-seal" aria-hidden="true">课</div>
           <h2>{{ classroomInfo.appointment.topic }}</h2>
           <p>{{ formatDateTime(classroomInfo.appointment.scheduledStart) }}</p>
         </div>
         <div class="room-details">
-          <span class="section-label">ROOM ACCESS</span>
-          <h3>专属课堂口令</h3>
+          <span class="section-label">
+            {{ t('teacherOperations.appointments.classroom.access') }}
+          </span>
+          <h3>
+            {{ t('teacherOperations.appointments.classroom.codeTitle') }}
+          </h3>
           <button type="button" class="room-code" @click="copyRoomCode">
             {{ classroomInfo.roomCode }}
             <CopyDocument />
@@ -481,59 +681,66 @@ onMounted(loadAppointments)
               <span>
                 <strong>{{ participant.displayName }}</strong>
                 <small>{{
-                  participant.role === 'teacher' ? '授课教师' : '学习者'
+                  t(
+                    participant.role === 'teacher'
+                      ? 'teacherOperations.appointments.classroom.teacherRole'
+                      : 'teacherOperations.appointments.classroom.studentRole'
+                  )
                 }}</small>
               </span>
               <UserFilled />
             </div>
           </div>
           <p class="room-note">
-            授权已由服务端校验。实时音视频接入后可直接复用此课堂编号。
+            {{ t('teacherOperations.appointments.classroom.securityNote') }}
           </p>
         </div>
       </section>
       <template #footer>
         <el-button type="primary" @click="goToClassroom">
-          进入实时课堂
+          {{ t('teacherOperations.appointments.classroom.enter') }}
         </el-button>
       </template>
     </el-dialog>
-  </main>
+  </div>
 </template>
 
 <style scoped>
 .docking-page {
-  --ink: #18354b;
-  --muted: #718393;
-  --line: rgba(26, 69, 92, 0.12);
-  max-width: 1900px;
+  --ink: var(--color-ink, #102a2f);
+  --muted: var(--color-text-muted, #62757a);
+  --line: var(--color-line, rgba(16, 42, 47, 0.14));
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
   overflow: hidden;
-  border-radius: 28px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-hero, 24px);
   color: var(--ink);
-  background: #f4fafb;
-  box-shadow: 0 28px 70px rgba(31, 91, 113, 0.14);
+  background: var(--color-page, #f5f1e8);
+  box-shadow: var(--shadow-raised, 0 20px 54px rgba(16, 42, 47, 0.12));
 }
 
 .docking-hero {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
+  grid-template-columns: minmax(0, 1fr) 270px;
   gap: 42px;
   align-items: center;
-  min-height: 255px;
-  padding: 46px 54px;
-  color: #f5fcff;
+  min-height: 250px;
+  padding: 44px 52px;
+  color: #fffdf7;
   background:
     radial-gradient(
       circle at 84% 20%,
-      rgba(133, 220, 224, 0.35),
-      transparent 24%
+      rgba(184, 138, 59, 0.2),
+      transparent 25%
     ),
     repeating-linear-gradient(
       135deg,
       transparent 0 24px,
       rgba(255, 255, 255, 0.025) 24px 25px
     ),
-    #153f55;
+    var(--color-ink, #102a2f);
 }
 
 .eyebrow,
@@ -542,114 +749,119 @@ onMounted(loadAppointments)
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.17em;
+  text-transform: uppercase;
 }
 
 .eyebrow {
   margin: 0 0 14px;
-  color: #86dce5;
+  color: #d6b56f;
 }
+
 .hero-copy h1 {
   margin: 0;
-  font-family: 'STKaiti', 'KaiTi', serif;
-  font-size: clamp(34px, 3vw, 52px);
+  font-family: var(--font-display);
+  font-size: clamp(34px, 4vw, 52px);
   line-height: 1.15;
 }
+
 .hero-copy > p:last-child {
   max-width: 730px;
   margin: 18px 0 0;
-  color: rgba(236, 249, 252, 0.72);
+  color: rgba(255, 253, 247, 0.72);
   font-size: 15px;
   line-height: 1.8;
 }
 
 .hero-summary {
+  border: 1px solid rgba(255, 253, 247, 0.16);
+  border-radius: var(--radius-card, 16px);
   padding: 24px 26px;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  border-radius: 22px;
-  background: rgba(255, 255, 255, 0.08);
-  backdrop-filter: blur(12px);
+  background: rgba(255, 253, 247, 0.07);
 }
+
 .summary-kicker {
   display: block;
-  color: #a6e6eb;
+  color: #d6b56f;
 }
+
 .hero-summary > strong {
   display: block;
   margin-top: 5px;
-  font-family: Georgia, serif;
+  font-family: var(--font-display);
   font-size: 54px;
   line-height: 1;
 }
+
 .hero-summary > small {
-  color: rgba(255, 255, 255, 0.68);
-}
-.next-class {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  margin-top: 18px;
-  padding-top: 16px;
-  border-top: 1px solid rgba(255, 255, 255, 0.13);
-}
-.next-class svg {
-  width: 20px;
-}
-.next-class span {
-  display: flex;
-  flex-direction: column;
-  font-size: 12px;
-}
-.next-class b {
-  margin-top: 3px;
-  font-size: 13px;
+  color: rgba(255, 253, 247, 0.68);
 }
 
 .workspace-panel {
   padding: 28px 34px 42px;
 }
+
 .workspace-header {
   display: flex;
   gap: 22px;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 24px;
+  margin-bottom: 18px;
 }
+
 .status-tabs {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
+
 .status-tab {
-  display: inline-flex;
-  gap: 8px;
-  align-items: center;
-  padding: 10px 14px;
+  min-height: 44px;
   border: 1px solid transparent;
-  border-radius: 12px;
-  color: #587284;
-  background: rgba(255, 255, 255, 0.62);
+  border-radius: var(--radius-control, 10px);
+  padding: 10px 14px;
+  color: var(--muted);
+  background: rgba(255, 253, 247, 0.66);
   font-weight: 700;
-  transition: 180ms ease;
+  cursor: pointer;
+  transition: 160ms ease;
 }
-.status-tab span {
-  min-width: 22px;
-  padding: 2px 6px;
-  border-radius: 999px;
-  color: #78909d;
-  background: #eaf2f4;
-  font-size: 11px;
-}
+
 .status-tab:hover,
 .status-tab.active {
-  border-color: rgba(21, 111, 139, 0.22);
-  color: #0b6685;
-  background: #fff;
-  box-shadow: 0 9px 22px rgba(35, 91, 112, 0.1);
+  border-color: rgba(47, 116, 107, 0.28);
+  color: var(--color-jade, #2f746b);
+  background: #fffdf7;
+  box-shadow: 0 8px 20px rgba(16, 42, 47, 0.08);
 }
-.status-tab.active span {
-  color: #fff;
-  background: #167998;
+
+.status-tab:focus-visible,
+.room-code:focus-visible {
+  outline: 3px solid var(--color-focus, #1769d2);
+  outline-offset: 2px;
 }
+
+.search-row {
+  display: flex;
+  width: min(620px, 100%);
+  gap: 8px;
+  margin-bottom: 22px;
+}
+
+.search-input {
+  min-width: 0;
+  flex: 1;
+}
+
+.search-row :deep(.el-button) {
+  min-height: 44px;
+}
+
+.search-caption {
+  margin: -10px 0 20px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
 .load-alert {
   margin-bottom: 20px;
 }
@@ -658,42 +870,41 @@ onMounted(loadAppointments)
   display: grid;
   gap: 14px;
 }
+
 .appointment-card {
   position: relative;
   display: grid;
-  grid-template-columns: 145px 215px minmax(300px, 1fr) 150px;
-  gap: 24px;
+  grid-template-columns: 132px 190px minmax(260px, 1fr) 145px;
+  gap: 22px;
   align-items: center;
   overflow: hidden;
-  padding: 22px 24px;
   border: 1px solid var(--line);
-  border-radius: 20px;
-  background: rgba(255, 255, 255, 0.94);
-  box-shadow: 0 10px 28px rgba(29, 80, 99, 0.06);
-  transition:
-    transform 180ms ease,
-    box-shadow 180ms ease;
+  border-radius: var(--radius-card, 16px);
+  padding: 22px 24px;
+  background: #fffdf7;
+  box-shadow: 0 9px 24px rgba(16, 42, 47, 0.06);
 }
+
 .appointment-card::before {
   position: absolute;
   inset: 0 auto 0 0;
   width: 4px;
-  background: #9db5bf;
+  background: #9caeaa;
   content: '';
 }
+
 .appointment-card.status-pending::before {
-  background: #efa72f;
+  background: var(--color-gold, #b88a3b);
 }
+
 .appointment-card.status-accepted::before {
-  background: #19a271;
+  background: var(--color-jade, #2f746b);
 }
+
 .appointment-card.status-rejected::before {
-  background: #d7656f;
+  background: var(--color-cinnabar, #b64738);
 }
-.appointment-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 15px 34px rgba(29, 80, 99, 0.11);
-}
+
 .skeleton-card {
   min-height: 140px;
 }
@@ -702,42 +913,50 @@ onMounted(loadAppointments)
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  padding-right: 18px;
   border-right: 1px solid var(--line);
+  padding-right: 18px;
 }
+
 .date-block span {
-  color: #4c7889;
+  color: var(--color-jade, #2f746b);
   font-size: 12px;
   font-weight: 700;
 }
+
 .date-block strong {
   margin: 4px 0 -2px;
-  font-family: Georgia, serif;
-  font-size: 34px;
+  font-family: var(--font-display);
+  font-size: 32px;
 }
+
 .date-block small {
-  color: #8799a4;
+  color: var(--muted);
 }
 
 .student-block {
   display: flex;
   gap: 12px;
   align-items: center;
+  min-width: 0;
 }
+
 .student-block > div {
   display: flex;
   min-width: 0;
   flex-direction: column;
 }
+
 .section-label {
-  color: #6c9aaa;
+  color: var(--color-jade, #2f746b);
 }
+
 .student-block strong {
   overflow: hidden;
   margin-top: 3px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
 .student-block small {
   margin-top: 3px;
   color: var(--muted);
@@ -747,16 +966,21 @@ onMounted(loadAppointments)
 .lesson-block {
   min-width: 0;
 }
+
 .lesson-heading {
   display: flex;
   gap: 14px;
   align-items: flex-start;
   justify-content: space-between;
 }
+
 .lesson-heading h2 {
   margin: 4px 0 0;
+  overflow-wrap: anywhere;
+  font-family: var(--font-display);
   font-size: 19px;
 }
+
 .lesson-block > p {
   display: -webkit-box;
   margin: 9px 0 11px;
@@ -767,37 +991,48 @@ onMounted(loadAppointments)
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
+
 .lesson-meta {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
 }
+
 .lesson-meta span {
   display: inline-flex;
   gap: 5px;
   align-items: center;
-  color: #4f7687;
+  color: #526f6f;
   font-size: 11px;
 }
+
 .lesson-meta svg {
   width: 14px;
 }
+
 .card-actions {
   display: flex;
   flex-direction: column;
   gap: 8px;
   align-items: stretch;
 }
+
+.card-actions :deep(.el-button) {
+  min-height: 44px;
+}
+
 .card-actions :deep(.el-button + .el-button) {
   margin-left: 0;
 }
+
 .resolved-time {
   display: flex;
   gap: 5px;
   align-items: center;
-  color: #8999a3;
+  color: var(--muted);
   font-size: 11px;
 }
+
 .resolved-time svg {
   width: 15px;
 }
@@ -808,57 +1043,71 @@ onMounted(loadAppointments)
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  border: 1px dashed rgba(35, 94, 116, 0.23);
-  border-radius: 22px;
-  background: rgba(255, 255, 255, 0.55);
+  border: 1px dashed rgba(16, 42, 47, 0.24);
+  border-radius: var(--radius-card, 16px);
+  padding: 30px;
+  text-align: center;
+  background: rgba(255, 253, 247, 0.65);
 }
+
 .empty-mark {
   display: grid;
   width: 62px;
   height: 62px;
   place-items: center;
-  border-radius: 20px;
-  color: #176d88;
-  background: #d7f0f3;
-  font-family: 'STKaiti', 'KaiTi', serif;
+  border-radius: var(--radius-card, 16px);
+  color: var(--color-jade, #2f746b);
+  background: #dce9e2;
+  font-family: var(--font-display);
   font-size: 26px;
-  font-weight: 800;
 }
+
 .empty-state h2 {
   margin: 18px 0 4px;
+  font-family: var(--font-display);
 }
+
 .empty-state p {
   margin: 0 0 20px;
   color: var(--muted);
+}
+
+.pagination-wrap {
+  display: flex;
+  justify-content: center;
+  margin-top: 30px;
+  overflow-x: auto;
+  padding: 3px;
 }
 
 .dialog-brief {
   display: flex;
   flex-direction: column;
   margin-bottom: 18px;
+  border-radius: var(--radius-control, 10px);
   padding: 15px 17px;
-  border-radius: 14px;
-  color: #315468;
-  background: #eff7f8;
+  color: var(--ink);
+  background: #edf2ed;
 }
-.dialog-brief span {
-  color: #6b8997;
+
+.dialog-brief span,
+.dialog-brief small {
+  color: var(--muted);
   font-size: 12px;
 }
+
 .dialog-brief strong {
   margin: 4px 0;
-}
-.dialog-brief small {
-  color: #79909b;
 }
 
 .classroom-pass {
   display: grid;
   grid-template-columns: 0.9fr 1.1fr;
   overflow: hidden;
-  border-radius: 22px;
-  background: #f4f8f8;
+  border-radius: var(--radius-card, 16px);
+  background: #f0f2eb;
 }
+
 .room-stage {
   display: flex;
   min-height: 390px;
@@ -867,112 +1116,142 @@ onMounted(loadAppointments)
   justify-content: center;
   padding: 34px;
   text-align: center;
-  color: #f5fbfc;
+  color: #fffdf7;
   background:
     radial-gradient(
       circle at 50% 35%,
-      rgba(107, 211, 216, 0.22),
-      transparent 28%
+      rgba(184, 138, 59, 0.17),
+      transparent 30%
     ),
-    #143c50;
+    var(--color-ink, #102a2f);
 }
+
 .live-indicator {
   display: inline-flex;
   gap: 7px;
   align-items: center;
-  color: #a5e6e7;
+  color: #d6b56f;
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.13em;
+  text-transform: uppercase;
 }
+
 .live-indicator i {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #48d69c;
-  box-shadow: 0 0 0 5px rgba(72, 214, 156, 0.12);
+  background: #77c4a3;
+  box-shadow: 0 0 0 5px rgba(119, 196, 163, 0.12);
 }
+
 .room-seal {
   display: grid;
   width: 82px;
   height: 82px;
   margin: 30px 0 22px;
   place-items: center;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  border-radius: 26px;
-  font-family: 'STKaiti', 'KaiTi', serif;
+  border: 1px solid rgba(255, 253, 247, 0.24);
+  border-radius: var(--radius-hero, 24px);
+  font-family: var(--font-display);
   font-size: 37px;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 253, 247, 0.07);
 }
+
 .room-stage h2 {
   margin: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--font-display);
   font-size: 23px;
 }
+
 .room-stage p {
   margin: 8px 0 0;
-  color: rgba(255, 255, 255, 0.6);
+  color: rgba(255, 253, 247, 0.65);
 }
+
 .room-details {
+  min-width: 0;
   padding: 38px 34px;
 }
+
 .room-details h3 {
   margin: 6px 0 14px;
+  font-family: var(--font-display);
   font-size: 19px;
 }
+
 .room-code {
   display: flex;
   width: 100%;
+  min-height: 48px;
   align-items: center;
   justify-content: space-between;
+  border: 1px dashed rgba(47, 116, 107, 0.38);
+  border-radius: var(--radius-control, 10px);
   padding: 14px 16px;
-  border: 1px dashed rgba(22, 105, 132, 0.35);
-  border-radius: 13px;
-  color: #125e79;
-  background: #e7f5f6;
-  font-family: Consolas, monospace;
+  color: var(--color-jade, #2f746b);
+  background: #e1ece5;
+  font-family: ui-monospace, monospace;
   font-weight: 700;
+  cursor: copy;
 }
+
 .room-code svg {
   width: 17px;
 }
+
 .participant-list {
   display: grid;
   gap: 9px;
   margin-top: 20px;
 }
+
 .participant-list > div {
   display: grid;
-  grid-template-columns: 38px 1fr 18px;
+  grid-template-columns: 38px minmax(0, 1fr) 18px;
   gap: 11px;
   align-items: center;
-  padding: 10px 12px;
   border: 1px solid var(--line);
-  border-radius: 13px;
-  background: #fff;
+  border-radius: var(--radius-control, 10px);
+  padding: 10px 12px;
+  background: #fffdf7;
 }
+
 .participant-list span {
   display: flex;
+  min-width: 0;
   flex-direction: column;
 }
+
+.participant-list strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .participant-list small {
   color: var(--muted);
   font-size: 11px;
 }
+
 .participant-list svg {
   width: 17px;
-  color: #77a1b0;
+  color: var(--color-jade, #2f746b);
 }
+
 .room-note {
   margin: 18px 0 0;
-  color: #788d98;
+  color: var(--muted);
   font-size: 11px;
   line-height: 1.6;
 }
 
-@media (max-width: 1280px) {
+@media (max-width: 1120px) {
   .appointment-card {
-    grid-template-columns: 130px 190px minmax(250px, 1fr);
+    grid-template-columns: 120px minmax(160px, 0.65fr) minmax(260px, 1fr);
   }
+
   .card-actions {
     grid-column: 2 / -1;
     flex-direction: row;
@@ -980,18 +1259,106 @@ onMounted(loadAppointments)
   }
 }
 
-@media (max-width: 960px) {
+@media (max-width: 820px) {
   .docking-hero {
     grid-template-columns: 1fr;
+    padding: 38px 28px;
   }
+
+  .hero-summary {
+    max-width: 320px;
+  }
+
   .appointment-card {
-    grid-template-columns: 125px 1fr;
+    grid-template-columns: 115px minmax(0, 1fr);
   }
-  .lesson-block {
-    grid-column: 1 / -1;
-  }
+
+  .lesson-block,
   .card-actions {
     grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 640px) {
+  .docking-page {
+    border-inline: 0;
+    border-radius: 0;
+  }
+
+  .docking-hero {
+    gap: 26px;
+    padding: 34px 20px;
+  }
+
+  .hero-summary {
+    width: 100%;
+    max-width: none;
+  }
+
+  .workspace-panel {
+    padding: 22px 16px 34px;
+  }
+
+  .workspace-header {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .status-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+
+  .status-tab {
+    flex: 0 0 auto;
+  }
+
+  .search-row {
+    flex-direction: column;
+  }
+
+  .search-row :deep(.el-button) {
+    width: 100%;
+  }
+
+  .appointment-card {
+    grid-template-columns: 1fr;
+    gap: 16px;
+    padding: 20px;
+  }
+
+  .date-block {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+    padding: 0 0 14px;
+  }
+
+  .lesson-block,
+  .card-actions {
+    grid-column: auto;
+  }
+
+  .card-actions {
+    flex-direction: column;
+  }
+
+  .classroom-pass {
+    grid-template-columns: 1fr;
+  }
+
+  .room-stage {
+    min-height: 280px;
+  }
+
+  .room-details {
+    padding: 28px 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status-tab {
+    transition: none;
   }
 }
 </style>

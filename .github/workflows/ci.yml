@@ -49,6 +49,12 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Validate Vercel deployment isolation
+        run: pnpm test:config
+
+      - name: Audit production dependencies
+        run: pnpm audit --prod --audit-level=high
+
       - name: Validate source, API and production build
         run: pnpm check
         env:
@@ -95,7 +101,6 @@ jobs:
       - name: Run public conversion acceptance tests
         run: >-
           pnpm exec playwright test
-          e2e/playwright/public-conversion.spec.js
           --grep-invert @visual
 
       - name: Upload Playwright failure artifacts
@@ -111,6 +116,7 @@ jobs:
 
   e2e:
     name: Cross-role browser E2E
+    needs: validate
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
@@ -157,20 +163,23 @@ jobs:
       - name: Build production application
         run: pnpm build
 
-      - name: Start isolated MinIO object storage
+      - name: Start isolated S3-compatible object storage
         run: |
-          docker run --detach --name icp-minio \
-            --publish 9000:9000 \
-            --env MINIO_ROOT_USER=platform \
-            --env MINIO_ROOT_PASSWORD=platform-development-secret \
-            minio/minio:latest server /data
+          docker run --detach --name icp-object-storage \
+            --publish 127.0.0.1:9000:9000 \
+            --volume /data \
+            --env RUSTFS_ACCESS_KEY=platform \
+            --env RUSTFS_SECRET_KEY=platform-development-secret \
+            --env RUSTFS_CONSOLE_ENABLE=false \
+            rustfs/rustfs:1.0.6
           for attempt in $(seq 1 30); do
-            if curl --fail --silent http://127.0.0.1:9000/minio/health/live; then break; fi
-            if [ "$attempt" -eq 30 ]; then exit 1; fi
+            if curl --fail --silent http://127.0.0.1:9000/health/ready; then break; fi
+            if [ "$attempt" -eq 30 ]; then docker logs icp-object-storage; exit 1; fi
             sleep 1
           done
-          docker run --rm --network host --entrypoint /bin/sh minio/mc:latest -c \
-            "mc alias set local http://127.0.0.1:9000 platform platform-development-secret && mc mb --ignore-existing local/platform-files"
+          curl --fail-with-body --silent --show-error \
+            --aws-sigv4 "aws:amz:us-east-1:s3" --user "platform:platform-development-secret" \
+            --request PUT http://127.0.0.1:9000/platform-files
 
       - name: Initialize E2E database
         env:
@@ -229,4 +238,4 @@ jobs:
           if [ -f test-results/e2e/service.pid ]; then
             kill "$(cat test-results/e2e/service.pid)" || true
           fi
-          docker rm --force icp-minio || true
+          docker rm --force --volumes icp-object-storage || true

@@ -172,8 +172,11 @@ const successTime = computed(() => {
 })
 
 const resetBooking = () => {
-  form.courseId = ''
-  form.topic = t('public.booking.defaultTopic')
+  const selected = courses.value.find(
+    (course) => course.id === route.query.courseId
+  )
+  form.courseId = selected?.id || ''
+  form.topic = selected?.title || t('public.booking.defaultTopic')
   form.message = ''
   form.scheduledStart = defaultStart()
   form.durationMinutes = 60
@@ -321,15 +324,21 @@ const handleBookingKeydown = (event) => {
   submitBooking()
 }
 
+let latestRequest = 0
+
 const loadTeacher = async () => {
+  const requestId = ++latestRequest
   bookingVisible.value = false
   status.value = 'loading'
   failure.value = 'load'
   teacher.value = null
   try {
-    teacher.value = await getTeacher(route.params.teacherId)
+    const result = await getTeacher(route.params.teacherId)
+    if (requestId !== latestRequest) return
+    teacher.value = result
     status.value = 'ready'
   } catch (error) {
+    if (requestId !== latestRequest) return
     failure.value =
       Number(error?.response?.status) === 404 ? 'notFound' : 'load'
     status.value = 'error'
@@ -755,12 +764,12 @@ watchEffect(() => {
   align-items: center;
   grid-template-columns: minmax(0, 1fr) minmax(17rem, 0.38fr);
   gap: 2rem;
-  border-radius: 7rem 1.5rem 1.5rem;
+  border-radius: 0.5rem;
   color: #fff;
   background:
     radial-gradient(
       circle at 82% 12%,
-      rgba(182, 71, 56, 0.5),
+      rgba(91, 132, 94, 0.32),
       transparent 13rem
     ),
     var(--public-ink);
@@ -793,7 +802,7 @@ watchEffect(() => {
   overflow: hidden;
   place-items: center;
   border: 2px solid rgba(255, 253, 247, 0.48);
-  border-radius: 2.8rem 2.8rem 2.8rem 0.75rem;
+  border-radius: 50%;
   color: var(--public-ink);
   font-family: var(--public-display-font);
   font-size: 3.2rem;

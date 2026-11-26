@@ -277,7 +277,6 @@ class WorkflowSuite:
                 "description": "包含课前输入、课堂任务、同伴练习与课后复盘。",
                 "level": "intermediate",
                 "category": "文化口语",
-                "coverUrl": None,
                 "durationMinutes": 45,
                 "priceCents": 8800,
                 "capacity": 12,
@@ -292,7 +291,7 @@ class WorkflowSuite:
             has_text=initial_title
         )
         expect(teacher_card).to_be_visible()
-        expect(teacher_card.get_by_text("待审核", exact=True)).to_be_visible()
+        expect(teacher_card.get_by_text("待处理", exact=True)).to_be_visible()
 
         step("course: administrator sees and rejects the pending course")
         open_page(administrator_page, "/administrator/auditCenter")
@@ -308,8 +307,8 @@ class WorkflowSuite:
         assert rejected["course"]["status"] == "rejected"
 
         open_page(administrator_page, "/administrator/auditCenter")
-        administrator_page.get_by_role(
-            "button", name="已驳回", exact=True
+        administrator_page.locator(".status-tabs").get_by_role(
+            "tab", name="要求修改", exact=True
         ).click()
         expect(
             administrator_page.get_by_text(initial_title, exact=True).first
@@ -348,7 +347,7 @@ class WorkflowSuite:
             has_text=revised_title
         )
         expect(revised_card).to_be_visible()
-        expect(revised_card.get_by_text("待审核", exact=True)).to_be_visible()
+        expect(revised_card.get_by_text("待处理", exact=True)).to_be_visible()
 
         approved = api_call(
             administrator,
@@ -402,7 +401,7 @@ class WorkflowSuite:
             has_text=topic
         )
         expect(pending_card).to_be_visible()
-        expect(pending_card.get_by_text("等待处理", exact=True)).to_be_visible()
+        expect(pending_card.get_by_text("待处理", exact=True)).to_be_visible()
 
         step("appointment: teacher accepts and creates the dedicated classroom")
         accepted = api_call(
@@ -591,8 +590,8 @@ class WorkflowSuite:
                 "section.teacher-verification"
             )
             expect(verification_panel).to_be_visible()
-            verification_panel.get_by_role(
-                "button", name="已认证", exact=True
+            verification_panel.locator(".status-tabs").get_by_role(
+                "tab", name="已认证", exact=True
             ).click()
             admin_search = verification_panel.get_by_placeholder(
                 "搜索教师、邮箱或任职机构"
@@ -616,7 +615,7 @@ class WorkflowSuite:
             expect(revoke_dialog).to_be_visible()
             revoke_dialog.locator("textarea").fill(revocation_reason)
             revoke_dialog.get_by_role(
-                "button", name="确认撤销", exact=True
+                "button", name="确认", exact=True
             ).click()
             expect(revoke_dialog).to_be_hidden()
             expect(verified_row).to_have_count(0)
@@ -674,8 +673,8 @@ class WorkflowSuite:
             assert booking_body.get("msg") == "该教师尚未通过平台认证，暂不可预约"
 
             step("teacher verification: administrator reapproves through the UI")
-            verification_panel.get_by_role(
-                "button", name="待认证", exact=True
+            verification_panel.locator(".status-tabs").get_by_role(
+                "tab", name="待认证", exact=True
             ).click()
             pending_row = verification_panel.locator(
                 "tr.el-table__row"
@@ -688,7 +687,7 @@ class WorkflowSuite:
             expect(approve_dialog).to_be_visible()
             approve_dialog.locator("textarea").fill(approval_note)
             approve_dialog.get_by_role(
-                "button", name="确认通过", exact=True
+                "button", name="确认", exact=True
             ).click()
             expect(approve_dialog).to_be_hidden()
             expect(pending_row).to_have_count(0)
