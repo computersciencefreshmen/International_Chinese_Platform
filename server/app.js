@@ -37,6 +37,52 @@ function resolveConfig(overrides = {}) {
   })
 }
 
+function parseOrigin(value) {
+  if (!value) return null
+  try {
+    return new URL(value).origin
+  } catch {
+    return null
+  }
+}
+
+function buildContentSecurityPolicy(config) {
+  const s3Origins = Array.from(
+    new Set(
+      [
+        parseOrigin(config.s3Endpoint),
+        parseOrigin(config.s3PublicEndpoint)
+      ].filter(Boolean)
+    )
+  )
+  const websocketOrigin = parseOrigin(config.publicWebsocketOrigin)
+
+  return {
+    directives: {
+      defaultSrc: ["'self'"],
+      connectSrc: Array.from(
+        new Set(
+          ["'self'", 'ws:', 'wss:', websocketOrigin, ...s3Origins].filter(
+            Boolean
+          )
+        )
+      ),
+      imgSrc: Array.from(
+        new Set(["'self'", 'data:', 'blob:', 'https:', ...s3Origins])
+      ),
+      mediaSrc: Array.from(
+        new Set(["'self'", 'blob:', 'https:', ...s3Origins])
+      ),
+      objectSrc: ["'none'"],
+      baseUri: ["'self'"],
+      frameAncestors: ["'none'"],
+      formAction: ["'self'"],
+      scriptSrc: config.isProduction ? ["'self'"] : ["'self'", "'unsafe-eval'"],
+      styleSrc: ["'self'", "'unsafe-inline'"]
+    }
+  }
+}
+
 function isSpaNavigation(request) {
   const pathname = request.url.split('?', 1)[0]
   const accept = request.headers.accept || ''
@@ -89,18 +135,7 @@ export async function buildApp({
   await app.register(cookie)
   await app.register(helmet, {
     crossOriginEmbedderPolicy: false,
-    contentSecurityPolicy: {
-      directives: {
-        defaultSrc: ["'self'"],
-        connectSrc: ["'self'", 'ws:', 'wss:'],
-        imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
-        mediaSrc: ["'self'", 'blob:'],
-        scriptSrc: config.isProduction
-          ? ["'self'"]
-          : ["'self'", "'unsafe-eval'"],
-        styleSrc: ["'self'", "'unsafe-inline'"]
-      }
-    }
+    contentSecurityPolicy: buildContentSecurityPolicy(config)
   })
   await app.register(rateLimit, {
     global: true,

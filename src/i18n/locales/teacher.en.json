@@ -91,7 +91,7 @@
       "searchPlaceholder": "Learner, topic, course or room code",
       "search": "Search",
       "clearSearch": "Clear search",
-      "searchCaption": "Results for ?{query}?",
+      "searchCaption": "Results for “{query}”",
       "loading": "Loading teaching requests",
       "errorTitle": "Teaching requests could not be loaded",
       "emptyTitle": "No requests match this view",
@@ -161,7 +161,7 @@
       "clearSearch": "Clear search",
       "archiveEyebrow": "My course archive",
       "results": "{count} courses",
-      "searchCaption": "Results for ?{query}?",
+      "searchCaption": "Results for “{query}”",
       "loading": "Loading courses",
       "errorTitle": "Courses could not be loaded",
       "errorFallback": "Check your connection and try again.",
@@ -174,7 +174,7 @@
       "coverAlt": "Cover for {title}",
       "coverFallback": "Chinese course",
       "coverMark": "International Chinese",
-      "rejectedHint": "Returned for changes ? open to review the feedback",
+      "rejectedHint": "Returned for changes · open to review the feedback",
       "copyId": "Copy course ID",
       "copySuccess": "Course ID copied.",
       "copyFailed": "Automatic copy is unavailable in this browser.",
@@ -197,7 +197,7 @@
       "studentSeal": "L",
       "avatarAlt": "Profile portrait",
       "changeAvatar": "Change portrait",
-      "avatarHint": "JPG, PNG or WebP ? up to 5 MiB",
+      "avatarHint": "JPG, PNG or WebP · up to 5 MiB",
       "avatarTypeError": "Choose a JPG, PNG or WebP portrait.",
       "avatarSizeError": "The portrait must be 5 MiB or smaller.",
       "fields": {
@@ -303,6 +303,250 @@
         }
       },
       "paginationLabel": "Notification pages"
+    }
+  },
+  "courseDetails": {
+    "statusMeta": {
+      "draft": {
+        "label": "Draft",
+        "headline": "Finish editing and submit for review when ready"
+      },
+      "pending": {
+        "label": "In review",
+        "headline": "Administrators are checking course completeness"
+      },
+      "published": {
+        "label": "Published",
+        "headline": "Learners can now discover this course"
+      },
+      "rejected": {
+        "label": "Needs changes",
+        "headline": "Update according to review feedback and resubmit"
+      },
+      "archived": {
+        "label": "Archived",
+        "headline": "This course is no longer publicly listed"
+      },
+      "unknown": {
+        "label": "Unknown",
+        "headline": "Refresh to check the latest status"
+      }
+    },
+    "rules": {
+      "titleRequired": "Enter a course name",
+      "summaryRequired": "Enter a one-line summary",
+      "descriptionRequired": "Enter course details",
+      "categoryRequired": "Choose a course category",
+      "levelRequired": "Choose a learner level"
+    },
+    "errors": {
+      "loadAssignments": "Assignments could not be loaded. Please try again.",
+      "locateCourse": "Could not locate the course for this assignment",
+      "missingCourseId": "Missing course ID. Return to the course list and try again.",
+      "loadCourse": "Course details could not be loaded. Please try again.",
+      "incompleteForm": "Complete the required course information first",
+      "saveCourse": "Could not save changes. Please try again.",
+      "submitCourse": "Could not submit course. Please try again.",
+      "loadAssignmentDetail": "Assignment details could not be loaded. Please try again.",
+      "minOneQuestion": "An assignment requires at least one question",
+      "minTwoOptions": "Choice questions require at least two options",
+      "assignmentTitleRequired": "Enter an assignment title",
+      "assignmentQuestionsRequired": "Add at least one question",
+      "questionPromptRequired": "{prefix} is missing a prompt",
+      "questionPointsPositive": "{prefix} points must be greater than 0",
+      "questionOptionsIncomplete": "{prefix} needs at least two non-empty options",
+      "questionOptionsDuplicate": "{prefix} contains duplicate options",
+      "singleChoiceAnswerRequired": "{prefix} is missing a correct answer",
+      "multipleChoiceAnswerRequired": "{prefix} needs valid correct answers",
+      "maxScorePositive": "Maximum score must be greater than 0",
+      "saveAssignment": "Assignment draft could not be saved. Please try again.",
+      "publishAssignment": "Assignment could not be published. Please try again.",
+      "closeAssignment": "Assignment could not be closed. Please try again.",
+      "loadSubmissions": "Submissions could not be loaded. Please try again.",
+      "scoreRange": "Score must be between 0 and {max}",
+      "gradeSubmission": "Grade could not be saved. Please try again."
+    },
+    "messages": {
+      "courseSaved": "Course changes saved",
+      "courseSubmitted": "Course submitted for review",
+      "courseStatusUpdated": "Course status updated",
+      "assignmentUpdated": "Assignment draft updated",
+      "assignmentCreated": "Assignment draft created",
+      "assignmentPublished": "Assignment published and synced with learners",
+      "assignmentClosed": "Assignment closed; existing submissions are preserved",
+      "gradeSent": "Score and feedback sent to the learner"
+    },
+    "confirmations": {
+      "publishTitle": "Publish assignment",
+      "publishBody": "After publishing “{title}”, questions and answers are locked and visible to learners.",
+      "publishConfirm": "Publish",
+      "publishCancel": "Review again",
+      "closeTitle": "Close assignment",
+      "closeBody": "After closing “{title}”, learners cannot save or submit new answers, while existing submissions can still be graded.",
+      "closeConfirm": "Close assignment",
+      "closeCancel": "Keep open"
+    },
+    "header": {
+      "errorTitle": "Unable to open course",
+      "backToList": "Back to list",
+      "reload": "Reload",
+      "backAria": "Back to course list"
+    },
+    "review": {
+      "seal": "REV",
+      "title": "Administrator review feedback",
+      "fallbackNote": "Returned for changes. Update the content and resubmit.",
+      "reviewedAt": "Reviewed at {date}"
+    },
+    "overview": {
+      "noSummary": "No course summary provided yet",
+      "noDescription": "No course details provided yet.",
+      "category": "Category",
+      "level": "Level",
+      "duration": "Lesson length",
+      "minutes": "{count} min",
+      "capacity": "Suggested capacity",
+      "capacityUnit": "{count} learners",
+      "price": "Reference price",
+      "updatedAt": "Last updated"
+    },
+    "edit": {
+      "reviseTitle": "Revise course from feedback",
+      "draftTitle": "Edit course draft",
+      "cancel": "Cancel editing",
+      "title": "Course name",
+      "summary": "One-line summary",
+      "category": "Category",
+      "level": "Level",
+      "duration": "Lesson length (minutes)",
+      "price": "Reference price (CNY)",
+      "capacity": "Suggested capacity",
+      "description": "Course details"
+    },
+    "sidebar": {
+      "avatarFallback": "T",
+      "teacherFallback": "Instructor",
+      "titleFallback": "International Chinese teacher",
+      "school": "Institution",
+      "schoolMissing": "Not specified",
+      "rating": "Rating",
+      "ratingFormat": "{rating} / 5.0",
+      "ratingMissing": "No ratings yet",
+      "created": "Created",
+      "submitted": "Submitted",
+      "notSubmitted": "Not submitted yet",
+      "returned": "Returned",
+      "reviewed": "Reviewed & published",
+      "awaitingReview": "Awaiting review"
+    },
+    "assignments": {
+      "title": "Assignments & grading",
+      "subtitle": "Course ownership is verified server-side. Drafts stay private until published to learners.",
+      "total": "All assignments",
+      "published": "Published",
+      "create": "Create assignment",
+      "loadError": "Assignments could not be loaded",
+      "reload": "Reload",
+      "emptyMark": "A",
+      "emptyTitle": "Create your first real assignment",
+      "emptyBody": "Supports single-choice, multiple-choice and text questions with full grading history.",
+      "createDraft": "New assignment draft",
+      "noInstructions": "No assignment instructions provided.",
+      "questionsLabel": "Questions",
+      "questionsCount": "{count}",
+      "maxScoreLabel": "Max score",
+      "pointsUnit": "{count} pts",
+      "dueLabel": "Due",
+      "noDeadline": "No deadline",
+      "editQuestions": "Edit questions",
+      "publish": "Publish",
+      "reviewSubmissions": "Submissions & grading",
+      "close": "Close",
+      "statuses": {
+        "draft": "Draft",
+        "published": "Published",
+        "closed": "Closed"
+      },
+      "notes": {
+        "draft": "Visible only to you while editing",
+        "closed": "Closed to new answers; existing submissions remain gradable",
+        "unpublishedCourse": "Published; visible to learners once the course is approved",
+        "published": "Visible to learners with locked questions"
+      },
+      "questionTypes": {
+        "single_choice": "Single choice",
+        "multiple_choice": "Multiple choice",
+        "text": "Text"
+      },
+      "unanswered": "No answer"
+    },
+    "editor": {
+      "editTitle": "Edit assignment draft",
+      "createTitle": "Create assignment",
+      "titleLabel": "Assignment title (required)",
+      "titlePlaceholder": "e.g. Unit 1 · First introductions",
+      "instructionsLabel": "Instructions",
+      "instructionsPlaceholder": "Describe goals, format and tips",
+      "dueLabel": "Due date (optional)",
+      "duePlaceholder": "Leave empty for no deadline",
+      "questionSetTitle": "Questions",
+      "autoTotal": "Auto total",
+      "typeAria": "Question type",
+      "pointsAria": "Question points",
+      "pointsUnit": "pts",
+      "deleteQuestion": "Remove",
+      "promptPlaceholder": "Enter question prompt (required)",
+      "optionsTitle": "Options & correct answer",
+      "optionPlaceholder": "Option {index}",
+      "deleteOptionAria": "Remove option",
+      "addOption": "+ Add option",
+      "correctAnswer": "Correct answer",
+      "referenceAnswerLabel": "Reference answer (optional, hidden from learners)",
+      "referenceAnswerPlaceholder": "Enter a reference answer for grading",
+      "explanationLabel": "Explanation (optional, teacher reference)",
+      "explanationPlaceholder": "Record key teaching or feedback points",
+      "addTypeLabel": "Add question",
+      "summaryFooter": "{count} questions · {points} pts total",
+      "cancel": "Cancel",
+      "saveChanges": "Save changes",
+      "createDraft": "Create draft",
+      "questionPrefix": "Question {index}"
+    },
+    "submissions": {
+      "fallbackTitle": "Submissions & grading",
+      "loadErrorTitle": "Submissions could not be loaded",
+      "validCount": "Submitted",
+      "questionCount": "Questions",
+      "maxScore": "Max score",
+      "hint": "Only submitted or graded records are shown; learner drafts remain private until submitted.",
+      "emptyMark": "G",
+      "emptyTitle": "No submissions yet",
+      "emptyBody": "Once learners submit their work, you can grade each submission here.",
+      "learnerFallback": "Learner",
+      "submittedAt": "Submitted {date}",
+      "graded": "Graded",
+      "pending": "Needs grading",
+      "pointsUnit": "{points} pts",
+      "studentAnswer": "Learner answer",
+      "referenceAnswer": "Reference answer",
+      "explanation": "Explanation: {text}",
+      "scoreLabel": "Score",
+      "feedbackLabel": "Teacher feedback",
+      "feedbackPlaceholder": "Share specific, actionable feedback",
+      "submitGrade": "Save score & feedback",
+      "gradedSummary": "Graded {score} / {max}",
+      "noFeedback": "No written feedback provided.",
+      "gradedAt": "Graded {date}"
+    },
+    "footer": {
+      "rejectedTitle": "Resubmit once changes are complete",
+      "draftTitle": "This course is still editable",
+      "editingHint": "Save your changes, or save and submit for review.",
+      "viewHint": "Editing is locked while under administrator review.",
+      "editCourse": "Edit course",
+      "saveChanges": "Save changes",
+      "saveAndResubmit": "Save & resubmit",
+      "submitForReview": "Submit for review"
     }
   }
 }

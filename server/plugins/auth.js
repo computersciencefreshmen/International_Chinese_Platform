@@ -37,7 +37,7 @@ export async function authPlugin(app, options = {}) {
   const appOrigins = new Set(
     options.appOrigins ??
       app.config?.appOrigins ??
-      [app.config?.appOrigin].filter(Boolean)
+      [options.appOrigin, app.config?.appOrigin].filter(Boolean)
   )
   const secureCookies =
     options.secureCookies ?? process.env.NODE_ENV === 'production'
@@ -52,11 +52,69 @@ export async function authPlugin(app, options = {}) {
     }
 
     const hasSessionCookie = Boolean(request.cookies?.[SESSION_COOKIE_NAME])
+    if (!hasSessionCookie) {
+      return
+    }
+
     const origin = request.headers.origin
-    if (hasSessionCookie && origin && !appOrigins.has(origin)) {
-      return sendError(reply, 403, '请求来源不受信任')
+    if (origin !== undefined) {
+      if (!appOrigins.has(origin)) {
+        return sendError(reply, 403, '请求来源不受信任')
+      }
+      return
+    }
+
+    const referer = request.headers.referer
+    if (referer !== undefined) {
+      let refererOrigin = null
+      try {
+        refererOrigin = new URL(referer).origin
+      } catch {
+        refererOrigin = null
+      }
+      if (
+        !refererOrigin ||
+        refererOrigin === 'null' ||
+        !appOrigins.has(refererOrigin)
+      ) {
+        return sendError(reply, 403, '请求来源不受信任')
+      }
     }
   })
+
+  const clearSessionCookie = (reply) => {
+    reply.clearCookie(SESSION_COOKIE_NAME, {
+      path: '/',
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: secureCookies
+    })
+  }
+
+  const resolveOptionalAuth = async (request, reply) => {
+    const credential = extractSessionToken(request, { allowBearer })
+    if (!credential) {
+      return null
+    }
+
+    const session = await findSessionByToken(db, credential.token)
+    if (!session) {
+      if (credential.source === 'cookie') {
+        clearSessionCookie(reply)
+      }
+      return null
+    }
+
+    if (session.user.mustResetPassword) {
+      return null
+    }
+
+    request.auth = {
+      ...session,
+      credentialSource: credential.source
+    }
+    return request.auth
+  }
 
   const authenticate = async (request, reply) => {
     const credential = extractSessionToken(request, { allowBearer })
@@ -67,12 +125,7 @@ export async function authPlugin(app, options = {}) {
     const session = await findSessionByToken(db, credential.token)
     if (!session) {
       if (credential.source === 'cookie') {
-        reply.clearCookie(SESSION_COOKIE_NAME, {
-          path: '/',
-          httpOnly: true,
-          sameSite: 'lax',
-          secure: secureCookies
-        })
+        clearSessionCookie(reply)
       }
 
       return sendError(reply, 401, '登录状态已失效，请重新登录')
@@ -140,6 +193,7 @@ export async function authPlugin(app, options = {}) {
   })
 
   app.decorate('authenticate', authenticate)
+  app.decorate('resolveOptionalAuth', resolveOptionalAuth)
   app.decorate('requireRole', requireRole)
   app.decorate('requireOwnership', requireOwnership)
   app.decorate('sessionCookieOptions', sessionCookieOptions)

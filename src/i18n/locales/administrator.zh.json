@@ -189,11 +189,31 @@
         "courseApproved": "审核通过课程",
         "courseRejected": "要求修改课程",
         "appointmentCreated": "创建课程预约",
+        "appointmentRequested": "发起课程预约",
         "appointmentAccepted": "接受课程预约",
         "appointmentRejected": "拒绝课程预约",
         "appointmentCancelled": "取消课程预约",
+        "appointmentCompleted": "完成课堂",
+        "assignmentCreated": "创建作业",
+        "assignmentUpdated": "更新作业",
+        "assignmentPublished": "发布作业",
+        "assignmentClosed": "关闭作业",
+        "submissionSubmitted": "提交作业",
+        "submissionGraded": "批改作业",
+        "teacherVerificationApproved": "通过教师身份认证",
+        "teacherVerificationRevoked": "撤销教师身份认证",
+        "teacherVerificationReset": "更新教师资料触发复审",
+        "administratorBootstrapped": "初始化管理员账号",
         "profileUpdated": "更新个人资料",
         "passwordUpdated": "修改登录密码"
+      },
+      "entities": {
+        "course": "课程",
+        "appointment": "预约",
+        "assignment": "作业",
+        "submission": "作业提交",
+        "teacher": "教师",
+        "user": "用户"
       }
     },
     "account": {

@@ -171,7 +171,7 @@ const saveCourse = async (shouldSubmit) => {
 </script>
 
 <template>
-  <main class="course-create mx-auto overflow-hidden rounded-[28px]">
+  <section class="course-create mx-auto overflow-hidden rounded-[28px]">
     <header class="create-header">
       <button
         type="button"
@@ -382,7 +382,7 @@ const saveCourse = async (shouldSubmit) => {
         </div>
       </section>
     </section>
-  </main>
+  </section>
 </template>
 
 <style lang="scss" scoped>

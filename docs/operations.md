@@ -37,6 +37,8 @@ MAIL_RELAY_URL=https://international-chinese-platform.vercel.app/api/mail-relay
 MAIL_RELAY_SECRET=<shared-at-least-32-character-random-secret>
 
 S3_ENDPOINT=https://<cloudflare-account-id>.r2.cloudflarestorage.com
+# 可选：仅当容器内 S3_ENDPOINT 与浏览器访问域名不同时设置（默认回退到 S3_ENDPOINT）
+S3_PUBLIC_ENDPOINT=
 S3_REGION=auto
 S3_BUCKET=<private-production-bucket>
 S3_ACCESS_KEY_ID=<bucket-scoped-token-id>
@@ -44,7 +46,13 @@ S3_SECRET_ACCESS_KEY=<bucket-scoped-token-secret>
 S3_FORCE_PATH_STYLE=false
 ```
 
-`MAIL_RELAY_URL` 必须是无用户名、密码、查询参数和片段的 HTTPS URL。公开域名下 `TRUST_PROXY` 必须是明确跳数；不要配置成 `true`。
+启动时的 Fail-Fast 环境校验规则：
+
+- `MAIL_RELAY_URL` 必须是无用户名、密码、查询参数和片段的 HTTPS URL，且必须与至少 32 个字符的 `MAIL_RELAY_SECRET` 成对配置。
+- 公开域名下 `TRUST_PROXY` 必须是明确跳数（例如 `1`）；不要配置成 `true`。
+- 生产环境（`NODE_ENV=production`）必须提供 `DATABASE_URL`、至少 32 个字符的 `VERIFICATION_CODE_SECRET`、禁用 `SEED_ON_START=false` 与 `ALLOW_BEARER_AUTH=false`，非回环 `APP_ORIGINS` 必须使用 `https://` 且保持 `SECURE_COOKIES=true`，非回环 `PUBLIC_WEBSOCKET_ORIGIN` 必须使用 `wss://`（或可规范化为 `wss://` 的 `https://`），`AI_API_URL`（如配置）必须使用 `https://`；配置 `AI_API_KEY` 时必须同时提供 `AI_API_URL`，`TURN_USERNAME` 与 `TURN_CREDENTIAL` 必须成对配置且依赖 `TURN_URL`。
+- 对象存储采用部分配置校验与 HTTPS 不变量：只要设置了任一 `S3_ENDPOINT`、`S3_PUBLIC_ENDPOINT`、`S3_BUCKET`、`S3_ACCESS_KEY_ID`、`S3_SECRET_ACCESS_KEY`，就必须同时完整配置 `S3_ENDPOINT`、`S3_BUCKET`、`S3_ACCESS_KEY_ID`、`S3_SECRET_ACCESS_KEY`；生产环境下 `S3_PUBLIC_ENDPOINT` 必须使用 `https://`（回环地址除外），当 `APP_ORIGINS` 包含公网域名时 `S3_ENDPOINT` 也必须使用 `https://`（回环地址除外）。
+- 当配置了 `S3_PUBLIC_ENDPOINT` 时，服务端内网读写仍走 `S3_ENDPOINT`，而面向浏览器的 SigV4 预签名 `PUT`/下载 URL 使用绑定到 `S3_PUBLIC_ENDPOINT` 的专用签名客户端生成，同时 Fastify Helmet CSP 会自动将 `S3_ENDPOINT`、`S3_PUBLIC_ENDPOINT`（纳入 `connect-src`、`img-src`、`media-src`）与 `PUBLIC_WEBSOCKET_ORIGIN`（纳入 `connect-src`）加入白名单，并强制 `object-src 'none'`、`base-uri 'self'`、`frame-ancestors 'none'`、`form-action 'self'`。
 
 ### Vercel environment isolation
 
@@ -55,7 +63,7 @@ PRODUCTION_BACKEND_API_ORIGIN=https://<production-railway-domain>
 PREVIEW_BACKEND_API_ORIGIN=https://<staging-railway-domain>
 ```
 
-缺少 Production Origin 时构建直接失败；Preview 未配置独立 Origin 时，`/api/v1/*` 由本地函数返回 `503 PREVIEW_API_DISABLED`，绝不回退到生产后端。SMTP 与 `MAIL_RELAY_SECRET` 只存在于 Production；即使 Preview 被误配了 Secret，邮件中继也会返回 503。
+缺少 Production Origin 时构建直接失败；Preview 未配置独立 Origin 时，`/api/v1/*` 由本地函数返回 `503 PREVIEW_API_DISABLED`，绝不回退到生产后端。`vercel.mjs` 会在边缘响应头中强制配置 `object-src 'none'`、`base-uri 'self'`、`frame-ancestors 'none'`、`form-action 'self'`、HSTS、Permissions-Policy、X-Content-Type-Options 与 Referrer-Policy，并在 `connect-src` 中允许 `https://*.r2.cloudflarestorage.com`、`wss://*.up.railway.app` 以及当前配置后端对应的 `wss:` Origin。SMTP 与 `MAIL_RELAY_SECRET` 只存在于 Production；即使 Preview 被误配了 Secret，邮件中继也会返回 503。
 
 ### Vercel 邮件中继
 
@@ -91,11 +99,11 @@ Bucket 必须保持私有。Token 只授予目标 Bucket 的对象读写权限�
 ]
 ```
 
-为 `tmp/` 前缀设置 1 天生命周期删除规则，作为数据库清理 Outbox 之外的兜底。上传只进入 `tmp/uploads/`；服务端完成大小、魔数和 SHA-256 校验后，按 ETag 条件复制到新的 `files/` Key。正式 Key 从不签发 PUT URL。
+为 `tmp/` 前缀设置 1 天生命周期删除规则，作为数据库清理 Outbox 之外的兜底。上传只进入 `tmp/uploads/`；服务端完成大小、魔数和 SHA-256 校验后，按 ETag 条件复制到新的 `files/` Key。正式 Key 从不签发 PUT URL。用户头像 `avatarUrl` 只允许相对路径 `/api/v1/files/<uuid>/content`（以及历史 `/uploads/...` 路径）或生产 `https:` URL，拒绝 `javascript:`、`data:`、`vbscript:`、`file:` 与协议相对地址 `//`。
 
 ## 3. 发布流程
 
-1. 合并前运行 `pnpm check` 和跨角色 Playwright E2E。
+1. 合并前运行 `pnpm check`、`pnpm audit --prod --audit-level=high`、Playwright 验收与 UX 测试（`pnpm test:e2e -- --grep-invert @visual`）及跨角色 E2E（`python e2e/test_workflows.py`）。
 2. 先在 Vercel 配置邮件中继和 SMTP 变量并部署 `/api/mail-relay`；无签名请求应返回 401。
 3. Railway 构建 `Dockerfile`；`railway.json` 的 pre-deploy 命令先运行 `node server/db/migrate.js`。
 4. `/api/v1/ready` 返回 200 后，让 Vercel 只转发版本化业务 API：
@@ -119,7 +127,7 @@ Bucket 必须保持私有。Token 只授予目标 Bucket 的对象读写权限�
 1. 在 Vercel Production 配置 `PRODUCTION_BACKEND_API_ORIGIN`；Preview 只允许配置独立 staging Origin。
 2. 先发布 Railway，让 pre-deploy migration 完成，并确认新代码、数据库约束、R2 与邮件中继配置同时生效。
 3. 只有 Railway `/api/v1/ready` 返回 200，且 `checks.database`、`checks.storage` 都为 `up` 后，才能发布 Vercel Production。
-4. 验证 Production API 返回 JSON、Preview API 返回 503、SPA 深链接刷新正常，并验证课堂 WebSocket 票据。
+4. 验证 Production API 返回 JSON、Preview API 返回 503、SPA 深链接刷新正常；验证带 Session Cookie 的跨站写请求（无论是否省略 `Origin` 仅带异常 `Referer`）以及跨站 `/ws/classroom` 握手在消耗一次性票据前被 `403` 拒绝；并验证课堂 WebSocket 票据正常建立连接。
 5. 保留上一版 Vercel Deployment 与 Railway Image 作为即时回滚点。003/004 均为扩展型迁移，回滚应用版本时保留新增字段和约束。
 
 生产环境会拒绝 `SEED_ON_START=true`。演示数据只能在本地或测试环境显式执行 `pnpm db:seed`。
@@ -162,7 +170,17 @@ S3_BACKUP_BUCKET=international-chinese-platform-staging
 
 保留 7 个日备份和 4 个周备份。每次 Cron 后检查任务成功和新对象时间；每月在临时 PostgreSQL 实例执行恢复演练。
 
-恢复必须先在隔离环境验证。确认目标数据库允许被覆盖后设置 `BACKUP_FILE` 与 `CONFIRM_RESTORE=RESTORE`，运行 `node server/ops/restore.js`。目标 RPO 为 24 小时，RTO 为 4 小时。
+恢复必须先在隔离环境验证。确认目标数据库允许被覆盖后，先通过 `restoreBackup()` 的文件长度与 `ICPBKP1` 魔数头/AES-GCM 认证标签校验再恢复，运行：
+
+```bash
+BACKUP_FILE=./backups/latest.dump.enc \
+DATABASE_URL=postgresql://<target-connection> \
+BACKUP_ENCRYPTION_KEY=<base64-32-byte-key> \
+CONFIRM_RESTORE=RESTORE \
+node server/ops/restore.js
+```
+
+目标 RPO 为 24 小时，RTO 为 4 小时。
 
 ## 7. 回滚
 
@@ -180,7 +198,7 @@ pnpm db:seed
 pnpm dev
 ```
 
-本地 PostgreSQL 在 `127.0.0.1:5432`，MinIO API 在 `127.0.0.1:9000`，控制台在 `127.0.0.1:9001`。不要把 Compose 默认凭据用于公网。
+本地 PostgreSQL 在 `127.0.0.1:5432`，MinIO API 在 `127.0.0.1:9000`，控制台在 `127.0.0.1:9001`。若需通过 `docker compose up -d --build` 在容器内运行完整 `app` 服务，`docker-compose.yml` 已为 `app` 配置 `S3_ENDPOINT=http://minio:9000` 与 `S3_PUBLIC_ENDPOINT=http://localhost:${MINIO_PORT:-9000}`，确保容器间内网通信与宿主机浏览器的 SigV4 预签名直传/下载同时可用。不要把 Compose 默认凭据用于公网。
 
 ## 9. 已知 Beta 限制
 

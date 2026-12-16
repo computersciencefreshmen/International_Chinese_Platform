@@ -18,12 +18,13 @@ Please allow time for a fix and coordinated disclosure. After remediation, the p
 
 ## Security expectations for operators
 
-- Serve the site only through HTTPS and keep the browser, API, uploads, and WebSocket endpoint on one public origin.
-- Never enable demo seeding in production and never bake administrator credentials into an image or Compose file.
-- Store `VERIFICATION_CODE_SECRET`, SMTP, AI, and TURN credentials outside version control; grant access only to deployment operators and rotate them after suspected exposure.
-- Keep secure, HttpOnly session cookies enabled, disable bearer authentication unless an audited non-browser client requires it, and configure the trusted proxy boundary deliberately.
-- Back up PostgreSQL data, encrypt backup dumps, test restores, and restrict access to both the private object bucket and the backup bucket.
-- Rebuild frequently from the lockfile and review dependency/security alerts before deploying.
+- Serve the application only through HTTPS/WSS in production (`SECURE_COOKIES=true`, `https://` `APP_ORIGINS`, `wss://` `PUBLIC_WEBSOCKET_ORIGIN`, and `https://` `S3_ENDPOINT` / `S3_PUBLIC_ENDPOINT` outside loopback), keeping `/api/v1/*` same-origin behind the frontend proxy for first-party HttpOnly `icp_session` cookies.
+- Enforce origin-based CSRF and WebSocket protections: cookie-authenticated state-changing requests validate `Origin` (falling back to `Referer` origin when `Origin` is absent), `/ws/classroom` WebSocket upgrades validate `Origin` before consuming single-use tickets, and both Vercel edge headers and Fastify Helmet enforce strict CSP (`default-src 'self'`, `object-src 'none'`, `base-uri 'self'`, `frame-ancestors 'none'`, `form-action 'self'`, and explicit S3/WS origins).
+- Validate external media references and uploads: `avatarUrl` accepts only relative `/api/v1/files/<uuid>/content` paths or `https:` URLs in production (rejecting `javascript:`, `data:`, `vbscript:`, `file:`, and `//`), and uploaded files undergo size, magic-byte, and SHA-256 verification before ETag-conditional promotion from `tmp/`.
+- Never enable demo seeding (`SEED_ON_START=false`) or bearer auth (`ALLOW_BEARER_AUTH=false`) in production, never bake administrator credentials into an image or Compose file, and rely on fail-fast startup validation for required secrets (`VERIFICATION_CODE_SECRET`, paired `MAIL_RELAY_URL`/`MAIL_RELAY_SECRET`), explicit integer `TRUST_PROXY` hop counts, and complete S3 configurations.
+- Store `VERIFICATION_CODE_SECRET`, `MAIL_RELAY_SECRET`, `BACKUP_ENCRYPTION_KEY`, SMTP, AI, and TURN credentials outside version control; grant access only to deployment operators and rotate them after suspected exposure.
+- Back up PostgreSQL data, encrypt backup dumps (`AES-256-GCM`), test restores (`CONFIRM_RESTORE=RESTORE` in an isolated environment), and restrict access to both the private object bucket and the backup bucket.
+- Rebuild frequently from the lockfile and review dependency/security alerts (`pnpm audit --prod --audit-level=high`) before deploying.
 
 Deployment hardening, backup, restore, migration, and secret-handling procedures are documented in [docs/operations.md](docs/operations.md).
 

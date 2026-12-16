@@ -4,6 +4,7 @@ import { Buffer } from 'node:buffer'
 import { z } from 'zod'
 
 import { createMailProvider } from '../services/mail-provider.js'
+import { createAvatarUrlSchema } from './profile.js'
 
 import {
   hashPassword,
@@ -39,32 +40,34 @@ const loginSchema = z.object({
   role: roleSchema.optional()
 })
 
-const registerSchema = z.object({
-  email: emailSchema,
-  password: passwordSchema,
-  role: publicRegistrationRoleSchema.default('student'),
-  displayName: z.string().trim().min(1).max(80).optional(),
-  avatarUrl: z.string().trim().url().max(2048).nullable().optional(),
-  country: z.string().trim().max(80).nullable().optional(),
-  region: z.string().trim().max(120).nullable().optional(),
-  age: z.coerce.number().int().min(6).max(120).nullable().optional(),
-  chineseLevel: z
-    .enum(['beginner', 'HSK1', 'HSK2', 'HSK3', 'HSK4', 'HSK5', 'HSK6'])
-    .nullable()
-    .optional(),
-  bio: z.string().trim().max(500).optional(),
-  school: z.string().trim().max(160).optional(),
-  title: z.string().trim().max(120).optional(),
-  experienceYears: z.coerce.number().int().min(0).max(80).optional(),
-  specialties: z.array(z.string().trim().min(1).max(80)).max(20).optional(),
-  certificates: z.array(z.string().trim().min(1).max(160)).max(20).optional(),
-  teachingStyle: z.array(z.string().trim().min(1).max(80)).max(20).optional(),
-  languages: z.array(z.string().trim().min(1).max(80)).max(20).optional(),
-  verificationCode: z
-    .string()
-    .trim()
-    .regex(/^\d{6}$/, '请输入 6 位验证码')
-})
+function createRegisterSchema({ isProduction = false } = {}) {
+  return z.object({
+    email: emailSchema,
+    password: passwordSchema,
+    role: publicRegistrationRoleSchema.default('student'),
+    displayName: z.string().trim().min(1).max(80).optional(),
+    avatarUrl: createAvatarUrlSchema({ isProduction }).nullable().optional(),
+    country: z.string().trim().max(80).nullable().optional(),
+    region: z.string().trim().max(120).nullable().optional(),
+    age: z.coerce.number().int().min(6).max(120).nullable().optional(),
+    chineseLevel: z
+      .enum(['beginner', 'HSK1', 'HSK2', 'HSK3', 'HSK4', 'HSK5', 'HSK6'])
+      .nullable()
+      .optional(),
+    bio: z.string().trim().max(500).optional(),
+    school: z.string().trim().max(160).optional(),
+    title: z.string().trim().max(120).optional(),
+    experienceYears: z.coerce.number().int().min(0).max(80).optional(),
+    specialties: z.array(z.string().trim().min(1).max(80)).max(20).optional(),
+    certificates: z.array(z.string().trim().min(1).max(160)).max(20).optional(),
+    teachingStyle: z.array(z.string().trim().min(1).max(80)).max(20).optional(),
+    languages: z.array(z.string().trim().min(1).max(80)).max(20).optional(),
+    verificationCode: z
+      .string()
+      .trim()
+      .regex(/^\d{6}$/, '请输入 6 位验证码')
+  })
+}
 
 const verificationRequestSchema = z.object({
   email: emailSchema,
@@ -139,6 +142,7 @@ export async function authRoutes(app) {
   }
 
   const isProduction = app.config?.isProduction === true
+  const registerSchema = createRegisterSchema({ isProduction })
   const verificationSecret =
     app.config?.verificationCodeSecret || 'local-development-only-secret'
   const mailProvider = createMailProvider({

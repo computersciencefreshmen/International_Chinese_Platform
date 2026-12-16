@@ -4,7 +4,8 @@ import { z } from 'zod'
 
 import { courseFromRow, reviewFromRow } from './courses.js'
 
-const courseStatusSchema = z.enum([
+const courseStatusFilterSchema = z.enum([
+  'all',
   'draft',
   'pending',
   'published',
@@ -16,7 +17,7 @@ const reviewQueueQuerySchema = z
   .object({
     page: z.coerce.number().int().min(1).max(100000).default(1),
     pageSize: z.coerce.number().int().min(1).max(100).default(12),
-    status: courseStatusSchema.default('pending'),
+    status: courseStatusFilterSchema.default('pending'),
     search: z.string().trim().max(100).optional(),
     courseId: z.string().uuid('课程 ID 格式不正确').optional()
   })
@@ -230,8 +231,12 @@ export async function adminRoutes(app) {
       }
 
       const { page, pageSize, status, search, courseId } = result.data
-      const where = ['c.status = ?']
-      const parameters = [status]
+      const where = []
+      const parameters = []
+      if (status !== 'all') {
+        where.push('c.status = ?')
+        parameters.push(status)
+      }
       if (courseId) {
         where.push('c.id = ?')
         parameters.push(courseId)
@@ -239,12 +244,12 @@ export async function adminRoutes(app) {
       if (search) {
         const pattern = `%${escapeLike(search)}%`
         where.push(
-          "(c.title LIKE ? ESCAPE '\\' OR c.summary LIKE ? ESCAPE '\\' OR u.display_name LIKE ? ESCAPE '\\')"
+          "(c.title ILIKE ? ESCAPE '\\' OR c.summary ILIKE ? ESCAPE '\\' OR u.display_name ILIKE ? ESCAPE '\\')"
         )
         parameters.push(pattern, pattern, pattern)
       }
 
-      const whereClause = `WHERE ${where.join(' AND ')}`
+      const whereClause = where.length > 0 ? `WHERE ${where.join(' AND ')}` : ''
       const total = (
         await db
           .prepare(
@@ -493,12 +498,12 @@ export async function adminRoutes(app) {
       if (search) {
         const pattern = `%${escapeLike(search)}%`
         where.push(
-          "(u.display_name LIKE ? ESCAPE '\\' OR u.email LIKE ? ESCAPE '\\' OR COALESCE(tp.school, '') LIKE ? ESCAPE '\\' OR COALESCE(tp.title, '') LIKE ? ESCAPE '\\')"
+          "(u.display_name ILIKE ? ESCAPE '\\' OR u.email ILIKE ? ESCAPE '\\' OR COALESCE(tp.school, '') ILIKE ? ESCAPE '\\' OR COALESCE(tp.title, '') ILIKE ? ESCAPE '\\')"
         )
         parameters.push(pattern, pattern, pattern, pattern)
       }
 
-      const whereClause = `WHERE ${where.join(' AND ')}`
+      const whereClause = where.length > 0 ? `WHERE ${where.join(' AND ')}` : ''
       const total = (
         await db
           .prepare(

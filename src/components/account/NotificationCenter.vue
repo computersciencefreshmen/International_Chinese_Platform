@@ -38,12 +38,21 @@ function formatTime(value) {
   const date = new Date(value)
   if (!value || Number.isNaN(date.getTime())) return ''
 
-  return new Intl.DateTimeFormat(locale.value === 'zh' ? 'zh-CN' : 'en', {
+  return new Intl.DateTimeFormat(locale.value === 'zh' ? 'zh-CN' : 'en-US', {
     month: '2-digit',
     day: '2-digit',
     hour: '2-digit',
     minute: '2-digit'
   }).format(date)
+}
+
+function emitUnreadUpdate(unreadCount) {
+  if (typeof window === 'undefined') return
+  window.dispatchEvent(
+    new CustomEvent('notifications:updated', {
+      detail: { unreadCount: Number(unreadCount || 0) }
+    })
+  )
 }
 
 function category(type) {
@@ -100,6 +109,7 @@ async function loadNotifications() {
     })
     items.value = Array.isArray(data?.items) ? data.items : []
     unread.value = Number(data?.unread || 0)
+    emitUnreadUpdate(unread.value)
     pagination.value = data?.pagination || {
       page: page.value,
       pageSize: 12,
@@ -127,6 +137,7 @@ async function openNotification(item) {
       const updated = await readNotification(item.id)
       Object.assign(item, updated)
       unread.value = Math.max(0, unread.value - 1)
+      emitUnreadUpdate(unread.value)
     } catch {
       ElMessage.error(t('accountOperations.notifications.markReadFailed'))
       return
@@ -140,6 +151,8 @@ async function markAllRead() {
   actionLoading.value = true
   try {
     await readAllNotifications()
+    unread.value = 0
+    emitUnreadUpdate(0)
     ElMessage.success(t('accountOperations.notifications.allReadSuccess'))
     await loadNotifications()
   } catch {

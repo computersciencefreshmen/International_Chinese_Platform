@@ -42,7 +42,7 @@ const copy = computed(() =>
 const pages = computed(() => Math.max(1, Math.ceil(total.value / pageSize)))
 const formatter = computed(
   () =>
-    new Intl.DateTimeFormat(locale.value === 'zh' ? 'zh-CN' : 'en', {
+    new Intl.DateTimeFormat(locale.value === 'zh' ? 'zh-CN' : 'en-US', {
       dateStyle: 'medium',
       timeStyle: 'short'
     })

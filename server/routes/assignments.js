@@ -238,6 +238,7 @@ function parseJson(value, fallback) {
 
 function conflictError(error) {
   return (
+    error?.code === '23505' ||
     error?.code === 'SQLITE_CONSTRAINT_UNIQUE' ||
     error?.code === 'SQLITE_CONSTRAINT_PRIMARYKEY' ||
     /UNIQUE constraint failed/i.test(error?.message ?? '')
@@ -1133,7 +1134,15 @@ export async function assignmentRoutes(app) {
         return { submissionId, created: !existing }
       })
 
-      const outcome = await save()
+      let outcome
+      try {
+        outcome = await save()
+      } catch (error) {
+        if (conflictError(error)) {
+          return responseError(reply, 409, '提交状态已变化，请刷新后重试')
+        }
+        throw error
+      }
       if (outcome.error === 'NOT_FOUND') {
         return responseError(reply, 404, '作业不存在')
       }

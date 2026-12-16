@@ -625,6 +625,7 @@ export async function fileRoutes(app) {
       .get(params.data.id)
     if (!row) return responseError(reply, 404, '文件不存在')
     const policy = categories[row.category]
+    if (!policy) return responseError(reply, 404, '文件不存在')
     if (!policy.public) {
       await app.authenticate(request, reply)
       if (reply.sent) return

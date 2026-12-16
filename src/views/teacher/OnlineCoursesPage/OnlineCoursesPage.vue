@@ -62,7 +62,7 @@ const formatDate = (value) => {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return value
 
-  return new Intl.DateTimeFormat(locale.value === 'zh' ? 'zh-CN' : 'en', {
+  return new Intl.DateTimeFormat(locale.value === 'zh' ? 'zh-CN' : 'en-US', {
     month: '2-digit',
     day: '2-digit',
     hour: '2-digit',
@@ -192,7 +192,7 @@ watch(
 </script>
 
 <template>
-  <main class="course-library">
+  <section class="course-library">
     <section class="hero-panel">
       <div class="hero-copy">
         <p class="eyebrow">{{ t('teacherOperations.courses.eyebrow') }}</p>
@@ -424,7 +424,7 @@ watch(
         />
       </div>
     </section>
-  </main>
+  </section>
 </template>
 
 <style lang="scss" scoped>
@@ -570,12 +570,12 @@ watch(
   gap: 8px;
 }
 
-.search-group :deep(.el-button) {
-  .search-input {
-    min-width: 0;
-    flex: 1;
-  }
+.search-group .search-input {
+  min-width: 0;
+  flex: 1;
+}
 
+.search-group :deep(.el-button) {
   min-height: 44px;
 }
 

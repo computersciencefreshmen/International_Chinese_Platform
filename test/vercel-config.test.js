@@ -207,3 +207,76 @@ test('preview disabled function returns the same safe 503 contract for every met
     })
   }
 })
+
+test('CSP derives backend WebSocket origin and enforces document hardening invariants', async () => {
+  const { config: prodConfig } = await importWithEnvironment(vercelConfigUrl, {
+    VERCEL_ENV: 'production',
+    PRODUCTION_BACKEND_API_ORIGIN: 'https://api.example.com/'
+  })
+  const prodCsp = headersToObject(findHeaderRule(prodConfig, '/(.*)'))[
+    'Content-Security-Policy'
+  ]
+  assert.match(prodCsp, /connect-src [^;]*wss:\/\/api\.example\.com/)
+  assert.match(prodCsp, /default-src 'self'/)
+  assert.match(prodCsp, /script-src 'self'/)
+  assert.match(prodCsp, /object-src 'none'/)
+  assert.match(prodCsp, /base-uri 'self'/)
+  assert.match(prodCsp, /form-action 'self'/)
+  assert.match(prodCsp, /frame-ancestors 'none'/)
+  assert.match(prodCsp, /media-src 'self' blob: https:/)
+
+  const { config: previewWithBackend } = await importWithEnvironment(
+    vercelConfigUrl,
+    {
+      VERCEL_ENV: 'preview',
+      PREVIEW_BACKEND_API_ORIGIN: 'https://preview-api.example.com'
+    }
+  )
+  const previewWithBackendCsp = headersToObject(
+    findHeaderRule(previewWithBackend, '/(.*)')
+  )['Content-Security-Policy']
+  assert.match(
+    previewWithBackendCsp,
+    /connect-src [^;]*wss:\/\/preview-api\.example\.com/
+  )
+
+  const { config: previewWithoutBackend } = await importWithEnvironment(
+    vercelConfigUrl,
+    {
+      VERCEL_ENV: 'preview'
+    }
+  )
+  const previewHeaders = headersToObject(
+    findHeaderRule(previewWithoutBackend, '/(.*)')
+  )
+  assert.doesNotMatch(
+    previewHeaders['Content-Security-Policy'],
+    /wss:\/\/preview-api\.example\.com/
+  )
+  assert.equal(previewHeaders['X-Permitted-Cross-Domain-Policies'], 'none')
+  assert.equal(
+    previewHeaders['Referrer-Policy'],
+    'strict-origin-when-cross-origin'
+  )
+  assert.equal(previewHeaders['X-DNS-Prefetch-Control'], 'off')
+})
+
+test('preview config rejects invalid non-HTTPS or credentialed backend origins', async () => {
+  await assert.rejects(
+    () =>
+      importWithEnvironment(vercelConfigUrl, {
+        VERCEL_ENV: 'preview',
+        PREVIEW_BACKEND_API_ORIGIN: 'http://preview-api.example.com'
+      }),
+    /valid HTTPS origin/
+  )
+
+  await assert.rejects(
+    () =>
+      importWithEnvironment(vercelConfigUrl, {
+        VERCEL_ENV: 'preview',
+        PREVIEW_BACKEND_API_ORIGIN: 'https://user:pass@preview-api.example.com'
+      }),
+    /valid HTTPS origin/
+  )
+})

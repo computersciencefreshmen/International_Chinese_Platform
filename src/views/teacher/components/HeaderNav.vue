@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -11,49 +11,40 @@ import { useUserStore } from '@/stores'
 const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
-const { locale } = useI18n()
+const { t } = useI18n()
 const isLoggingOut = ref(false)
 const unread = ref(0)
 
-const isEnglish = computed(() => locale.value === 'en')
-const navigation = computed(() => {
-  const labels = isEnglish.value
-    ? ['Overview', 'Teaching requests', 'Courses']
-    : ['工作首页', '授课对接', '网络课程']
-
-  return [
-    {
-      label: labels[0],
-      path: '/teacher/home',
-      matches: '/teacher/home'
-    },
-    {
-      label: labels[1],
-      path: '/teacher/teachingDocking',
-      matches: '/teacher/teachingDocking'
-    },
-    {
-      label: labels[2],
-      path: '/teacher/onlineCourses',
-      matches: [
-        '/teacher/onlineCourses',
-        '/teacher/uploadCourses',
-        '/teacher/courseDetails'
-      ]
-    }
-  ]
-})
+const navigation = computed(() => [
+  {
+    label: t('shell.layouts.teacher.nav.home'),
+    path: '/teacher/home',
+    matches: '/teacher/home'
+  },
+  {
+    label: t('shell.layouts.teacher.nav.requests'),
+    path: '/teacher/teachingDocking',
+    matches: '/teacher/teachingDocking'
+  },
+  {
+    label: t('shell.layouts.teacher.nav.courses'),
+    path: '/teacher/onlineCourses',
+    matches: [
+      '/teacher/onlineCourses',
+      '/teacher/uploadCourses',
+      '/teacher/courseDetails'
+    ]
+  }
+])
 
 const profile = computed(() => userStore.profile || {})
 const displayName = computed(
-  () => profile.value.displayName || (isEnglish.value ? 'Teacher' : '教师用户')
+  () => profile.value.displayName || t('shell.layouts.teacher.fallbackName')
 )
 const avatarUrl = computed(() => profile.value.avatarUrl || defaultAvatar)
-const roleLabel = computed(() =>
-  isEnglish.value ? 'TEACHING STUDIO' : '教师工作室'
-)
+const roleLabel = computed(() => t('shell.layouts.teacher.roleLabel'))
 const navigationLabel = computed(() =>
-  isEnglish.value ? 'Teacher workspace navigation' : '教师工作台主导航'
+  t('shell.layouts.teacher.navigationLabel')
 )
 
 const refreshUnread = async () => {
@@ -70,8 +61,15 @@ const refreshUnread = async () => {
   }
 }
 
+const handleNotificationsUpdated = (event) => {
+  if (typeof event?.detail?.unreadCount === 'number') {
+    unread.value = Math.max(0, event.detail.unreadCount)
+    return
+  }
+  void refreshUnread()
+}
+
 const openNotifications = () => {
-  unread.value = 0
   router.push({ path: '/teacher/user', query: { tab: 'notices' } })
 }
 
@@ -91,11 +89,24 @@ const handleLogout = async () => {
   }
 }
 
-onMounted(refreshUnread)
+onMounted(() => {
+  refreshUnread()
+  if (typeof window !== 'undefined') {
+    window.addEventListener('notifications:updated', handleNotificationsUpdated)
+  }
+})
+onBeforeUnmount(() => {
+  if (typeof window !== 'undefined') {
+    window.removeEventListener(
+      'notifications:updated',
+      handleNotificationsUpdated
+    )
+  }
+})
 watch(
   () => route.fullPath,
-  (path) => {
-    if (!path.includes('tab=notices')) refreshUnread()
+  () => {
+    refreshUnread()
   }
 )
 </script>
@@ -116,12 +127,3 @@ watch(
     @logout="handleLogout"
   />
 </template>
-
-<style scoped>
-.logo-container,
-.message-button {
-  border: 0;
-  background-color: transparent;
-  cursor: pointer;
-}
-</style>

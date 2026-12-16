@@ -1,5 +1,8 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+const { t } = useI18n()
 
 const props = defineProps({
   type: {
@@ -80,7 +83,7 @@ const props = defineProps({
   },
   emailTypeLabel: {
     type: String,
-    default: '邮箱域名'
+    default: ''
   },
   showCountdown: {
     type: Boolean,
@@ -100,15 +103,15 @@ const props = defineProps({
   },
   codeButtonLabel: {
     type: String,
-    default: '获取验证码'
+    default: ''
   },
   codeBusyLabel: {
     type: String,
-    default: '正在发送'
+    default: ''
   },
   countdownLabel: {
     type: String,
-    default: '{seconds}s 后重试'
+    default: ''
   }
 })
 
@@ -127,8 +130,20 @@ const codeBusy = ref(false)
 let countdownTimer = null
 
 const errorId = computed(() => `${props.id}-error`)
+const resolvedEmailTypeLabel = computed(
+  () => props.emailTypeLabel || t('input.emailDomain')
+)
+const resolvedCodeButtonLabel = computed(
+  () => props.codeButtonLabel || t('input.sendCode')
+)
+const resolvedCodeBusyLabel = computed(
+  () => props.codeBusyLabel || t('input.sendingCode')
+)
 const countdownText = computed(() =>
-  props.countdownLabel.replace('{seconds}', String(countdown.value))
+  (props.countdownLabel || t('input.countdown')).replace(
+    '{seconds}',
+    String(countdown.value)
+  )
 )
 
 const clearCountdown = () => {
@@ -227,10 +242,10 @@ onBeforeUnmount(clearCountdown)
         </button>
       </div>
       <label v-if="showEmailTypeSelector" class="field__selector">
-        <span class="sr-only">{{ emailTypeLabel }}</span>
+        <span class="sr-only">{{ resolvedEmailTypeLabel }}</span>
         <select
           v-model="emailType"
-          :aria-label="emailTypeLabel"
+          :aria-label="resolvedEmailTypeLabel"
           @change="emit('update:emailType', emailType)"
         >
           <option disabled value="">@</option>
@@ -252,7 +267,7 @@ onBeforeUnmount(clearCountdown)
           :aria-busy="codeBusy ? 'true' : undefined"
           @click="startCountdown"
         >
-          {{ codeBusy ? codeBusyLabel : codeButtonLabel }}
+          {{ codeBusy ? resolvedCodeBusyLabel : resolvedCodeButtonLabel }}
         </button>
         <span v-else role="status" aria-live="polite">{{ countdownText }}</span>
       </div>
@@ -352,7 +367,7 @@ onBeforeUnmount(clearCountdown)
 .field__selector select,
 .field__action button {
   min-width: 44px;
-  min-height: 40px;
+  min-height: 44px;
   border: 0;
   border-radius: 8px;
   padding: 0 9px;

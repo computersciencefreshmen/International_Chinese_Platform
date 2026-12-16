@@ -280,4 +280,15 @@ test('administrator approval and revocation gate public discovery and booking', 
     ).count,
     1
   )
+
+  const caseInsensitiveQueue = await app.inject({
+    method: 'GET',
+    url: `/api/v1/admin/teacher-verifications?status=pending&search=${encodeURIComponent('TEACHER-' + teacher.id.toUpperCase())}`,
+    headers: administrator.headers
+  })
+  assert.equal(caseInsensitiveQueue.statusCode, 200)
+  assert.deepEqual(
+    caseInsensitiveQueue.json().data.items.map((item) => item.id),
+    [teacher.id]
+  )
 })

@@ -9,7 +9,7 @@ import { createTestDatabase } from './support/database.js'
 import { hashPassword } from '../lib/password.js'
 import { createSession } from '../lib/session.js'
 import authPlugin from '../plugins/auth.js'
-import profileRoutes from '../routes/profile.js'
+import profileRoutes, { isSafeAvatarUrl } from '../routes/profile.js'
 
 function authorization(token) {
   return { authorization: `Bearer ${token}` }
@@ -148,4 +148,63 @@ test('student cannot write teacher profile fields', async (t) => {
     ).count,
     0
   )
+})
+
+test('profile avatarUrl rejects dangerous schemes and allows https or internal file routes', async (t) => {
+  const { app, users } = await createTestApp(t)
+  const headers = authorization(users.student.token)
+
+  for (const unsafeUrl of [
+    'javascript:alert(1)',
+    'data:text/html,<script>alert(1)</script>',
+    'vbscript:msgbox(1)',
+    'file:///etc/passwd',
+    '//evil.example/avatar.png',
+    'https://user:pass@cdn.example/avatar.png'
+  ]) {
+    const rejected = await app.inject({
+      method: 'PATCH',
+      url: '/api/v1/me',
+      headers,
+      payload: { avatarUrl: unsafeUrl }
+    })
+    assert.equal(rejected.statusCode, 400, unsafeUrl)
+  }
+
+  const fileAvatar =
+    '/api/v1/files/00000000-0000-4000-8000-000000000099/content'
+  const relativeUpdate = await app.inject({
+    method: 'PATCH',
+    url: '/api/v1/me',
+    headers,
+    payload: { avatarUrl: fileAvatar }
+  })
+  assert.equal(relativeUpdate.statusCode, 200)
+  assert.equal(relativeUpdate.json().data.avatarUrl, fileAvatar)
+
+  const httpsUpdate = await app.inject({
+    method: 'PATCH',
+    url: '/api/v1/me',
+    headers,
+    payload: { avatarUrl: 'https://cdn.example.com/avatar.webp' }
+  })
+  assert.equal(httpsUpdate.statusCode, 200)
+  assert.equal(
+    httpsUpdate.json().data.avatarUrl,
+    'https://cdn.example.com/avatar.webp'
+  )
+
+  assert.equal(
+    isSafeAvatarUrl('http://cdn.example.com/a.png', { isProduction: true }),
+    false
+  )
+  assert.equal(
+    isSafeAvatarUrl('http://127.0.0.1:7777/a.png', { isProduction: true }),
+    true
+  )
+  assert.equal(
+    isSafeAvatarUrl('https://cdn.example.com/a.png', { isProduction: true }),
+    true
+  )
+  assert.equal(isSafeAvatarUrl(fileAvatar, { isProduction: true }), true)
 })

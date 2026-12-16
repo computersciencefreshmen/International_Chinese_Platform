@@ -320,7 +320,7 @@ onBeforeUnmount(() => {
 
 .app-header__inner {
   display: flex;
-  width: min(100%, calc(var(--content-max) + 48px));
+  width: min(100%, 1380px);
   min-height: var(--header-height);
   align-items: center;
   gap: var(--space-3);
@@ -338,7 +338,7 @@ onBeforeUnmount(() => {
   flex: 0 0 auto;
   border: 1px solid rgba(184, 138, 59, 0.28);
   border-radius: var(--radius-pill);
-  padding: 4px 9px;
+  padding: 4px 8px;
   color: var(--color-gold);
   background: rgba(184, 138, 59, 0.07);
   font-size: 0.69rem;
@@ -366,6 +366,8 @@ onBeforeUnmount(() => {
 }
 
 .app-header__tools {
+  position: relative;
+  z-index: 2;
   display: flex;
   flex: 0 0 auto;
   align-items: center;
@@ -433,7 +435,7 @@ onBeforeUnmount(() => {
 .app-header__profile {
   display: flex;
   min-width: 44px;
-  max-width: 160px;
+  max-width: 140px;
   min-height: 44px;
   align-items: center;
   gap: 8px;
@@ -626,7 +628,7 @@ onBeforeUnmount(() => {
   transform: translateX(100%);
 }
 
-@media (max-width: 1100px) {
+@media (max-width: 1200px) {
   .app-header__profile-name,
   .app-header__logout {
     display: none;
@@ -635,9 +637,7 @@ onBeforeUnmount(() => {
   .app-header__profile {
     padding: 3px;
   }
-}
 
-@media (max-width: 1100px) {
   .app-header__desktop-navigation {
     display: none;
   }

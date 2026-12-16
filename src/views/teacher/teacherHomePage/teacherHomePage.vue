@@ -146,7 +146,7 @@ const courseProgress = computed(() => {
 })
 
 const dateFormatter = (options) =>
-  new Intl.DateTimeFormat(locale.value === 'zh' ? 'zh-CN' : 'en', options)
+  new Intl.DateTimeFormat(locale.value === 'zh' ? 'zh-CN' : 'en-US', options)
 
 const formatTime = (value) => {
   const date = new Date(value)

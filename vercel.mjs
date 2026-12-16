@@ -48,6 +48,15 @@ const backendOrigin = isProduction
 const apiDestination = backendOrigin
   ? `${backendOrigin}/api/v1/:path*`
   : PREVIEW_DISABLED_DESTINATION
+const backendWebsocketOrigin = backendOrigin
+  ? backendOrigin.replace(/^https:/, 'wss:')
+  : null
+const connectSources = [
+  "'self'",
+  'https://*.r2.cloudflarestorage.com',
+  'wss://*.up.railway.app',
+  backendWebsocketOrigin
+].filter(Boolean)
 
 // Keep the environment-dependent rules together so Git's initial config
 // validation does not interpret them as partially defined literal rules.
@@ -101,8 +110,7 @@ export const config = {
       headers: [
         {
           key: 'Content-Security-Policy',
-          value:
-            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://*.r2.cloudflarestorage.com wss://*.up.railway.app; media-src 'self' blob: https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; manifest-src 'self'"
+          value: `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src ${connectSources.join(' ')}; media-src 'self' blob: https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; manifest-src 'self'`
         },
         {
           key: 'Permissions-Policy',

@@ -96,7 +96,7 @@ const normalizePage = (value) => {
 }
 
 const dateTimeFormatter = (options) =>
-  new Intl.DateTimeFormat(locale.value === 'zh' ? 'zh-CN' : 'en', options)
+  new Intl.DateTimeFormat(locale.value === 'zh' ? 'zh-CN' : 'en-US', options)
 
 const formatDate = (value) => {
   const date = new Date(value)

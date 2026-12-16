@@ -62,16 +62,26 @@ const matchesPath = (item) => {
   gap: 2px;
 }
 
+.role-navigation--horizontal {
+  justify-content: safe center;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.role-navigation--horizontal::-webkit-scrollbar {
+  display: none;
+}
+
 .role-navigation__link {
   position: relative;
   display: inline-flex;
   min-height: 44px;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   border-radius: var(--radius-sm);
-  padding: 8px 12px;
+  padding: 8px 10px;
   color: var(--color-muted);
-  font-size: 0.92rem;
+  font-size: 0.875rem;
   font-weight: 650;
   line-height: 1.2;
   text-decoration: none;

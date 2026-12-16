@@ -1122,3 +1122,27 @@ test('a course booking keeps the chosen lesson through sign-in', async ({
     topic: course.title
   })
 })
+
+test('a stale icp_session cookie on /courses does not redirect anonymous visitors to /login', async ({
+  context,
+  page
+}) => {
+  await context.addCookies([
+    {
+      name: 'icp_session',
+      value: 'expired-or-revoked-session-token',
+      domain: '127.0.0.1',
+      path: '/'
+    }
+  ])
+
+  await page.goto('/courses')
+  await expect(page).toHaveURL('/courses')
+  await expect(
+    page.getByRole('heading', {
+      level: 1,
+      name: 'Choose a course for the Chinese you need'
+    })
+  ).toBeVisible()
+  await expect(page.getByText(course.title)).toBeVisible()
+})

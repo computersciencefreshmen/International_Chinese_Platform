@@ -49,7 +49,52 @@
     "notifications": "通知",
     "profile": "个人资料",
     "logout": "退出登录",
-    "loggingOut": "正在退出…"
+    "loggingOut": "正在退出…",
+    "layouts": {
+      "student": {
+        "roleLabel": "学习空间",
+        "navigationLabel": "学生工作台主导航",
+        "fallbackName": "学习者",
+        "nav": {
+          "home": "学习首页",
+          "teachers": "预约老师",
+          "courses": "网络课程",
+          "conversation": "对话练习",
+          "homework": "我的作业"
+        }
+      },
+      "teacher": {
+        "roleLabel": "教师工作室",
+        "navigationLabel": "教师工作台主导航",
+        "fallbackName": "教师用户",
+        "nav": {
+          "home": "工作首页",
+          "requests": "授课对接",
+          "courses": "网络课程"
+        }
+      },
+      "administrator": {
+        "roleLabel": "平台管理",
+        "navigationLabel": "管理员工作台主导航",
+        "fallbackName": "平台管理员",
+        "nav": {
+          "operations": "课程对接",
+          "reviews": "审核中心",
+          "data": "数据中心"
+        }
+      }
+    }
+  },
+  "modal": {
+    "defaultTitle": "系统提示",
+    "cancel": "取消",
+    "confirm": "确认"
+  },
+  "input": {
+    "emailDomain": "邮箱域名",
+    "sendCode": "获取验证码",
+    "sendingCode": "正在发送",
+    "countdown": "{seconds}s 后重试"
   },
   "roles": {
     "student": {
@@ -658,6 +703,7 @@
       "viewCourse": "查看课程"
     },
     "appointments": {
+      "allBookings": "全部预约",
       "eyebrow": "下一堂已确认课",
       "title": "你的下一次实时课堂",
       "minutes": "{count} 分钟",
@@ -726,9 +772,270 @@
     "errors": {
       "schedule": "暂时无法加载学习安排，其他学习功能仍可继续使用。",
       "assignments": "暂时无法加载作业，请单独重试这一部分。",
+      "assignmentsPartial": "部分课程作业暂时无法加载，当前仅展示已同步的任务。",
       "teachers": "暂时无法加载教师推荐，课程发现仍可使用。",
       "courses": "暂时无法加载课程推荐，教师发现仍可使用。",
       "cancel": "取消预约失败，请稍后重试。"
+    }
+  },
+  "studentCenter": {
+    "navigationLabel": "个人中心导航",
+    "tabs": {
+      "info": "个人资料",
+      "changePassword": "修改密码",
+      "message": "消息通知"
+    },
+    "logout": "退出登录",
+    "logoutConfirm": "确定要退出登录吗？",
+    "logoutTitle": "退出登录",
+    "logoutConfirmButton": "退出登录"
+  },
+  "onlineCourses": {
+    "eyebrow": "COURSE LIBRARY",
+    "title": "选择一堂真正适合你的中文课",
+    "lead": "课程均由教师创建并通过平台审核。搜索、状态与内容来自同一套持久化数据。",
+    "publishedCountLabel": "门已发布课程",
+    "categoryFilterLabel": "课程分类",
+    "allCategories": "全部课程",
+    "searchPlaceholder": "搜索课程、简介或教师",
+    "searchLabel": "搜索课程",
+    "searchButton": "搜索",
+    "loadErrorTitle": "课程暂时无法加载",
+    "loadErrorFallback": "课程加载失败，请稍后重试",
+    "detailLoadError": "课程详情加载失败",
+    "reload": "重新加载",
+    "emptyDescription": "没有找到符合条件的已发布课程",
+    "viewAllCourses": "查看全部课程",
+    "freeTrial": "免费体验",
+    "summaryFallback": "教师正在完善课程介绍。",
+    "minutes": "{count} 分钟",
+    "capacity": "{count} 人容量",
+    "drawerEyebrow": "COURSE DETAILS",
+    "drawerTitleFallback": "课程详情",
+    "teacherSeal": "师",
+    "teacherTitleFallback": "认证国际中文教师",
+    "viewTeacher": "查看教师 →",
+    "startHomework": "进入课程作业"
+  },
+  "homeWork": {
+    "backAria": "返回上一页",
+    "eyebrow": "STUDY DESK · 云端作业本",
+    "title": "把每一道回答，写进真实学习记录",
+    "currentCourse": "当前课程",
+    "selectCoursePlaceholder": "选择一门课程",
+    "bootErrorTitle": "学习任务暂时没有打开",
+    "bootErrorFallback": "学习任务加载失败，请稍后重试",
+    "reload": "重新加载",
+    "emptyCoursesMark": "课",
+    "emptyCoursesTitle": "还没有可学习的课程",
+    "emptyCoursesBody": "课程通过审核并发布后，对应作业会出现在这里。",
+    "browseCourses": "浏览在线课程",
+    "railEyebrow": "ASSIGNMENTS",
+    "railTitleFallback": "课程作业",
+    "retry": "重试",
+    "railEmptyTitle": "本课程暂无作业",
+    "railEmptyBody": "教师发布学习任务后会自动同步。",
+    "questionMeta": "{questions} 题 · {points} 分",
+    "detailErrorTitle": "作业详情加载失败",
+    "detailErrorFallback": "作业详情加载失败，请稍后重试",
+    "assignmentsErrorFallback": "课程作业加载失败，请稍后重试",
+    "noSelectionMark": "习",
+    "noSelectionTitle": "选择一份作业开始学习",
+    "noSelectionBody": "你的云端草稿、正式提交和教师反馈都会保留在这里。",
+    "questionCount": "{count} 道题",
+    "maxScore": "满分 {score}",
+    "due": "截止 {date}",
+    "noDeadline": "长期有效",
+    "defaultInstructions": "请认真完成所有题目。",
+    "completedProgress": "{done}/{total} 完成",
+    "feedbackEyebrow": "TEACHER FEEDBACK · 教师反馈",
+    "noFeedback": "教师暂未留下文字反馈。",
+    "gradedAt": "批阅于 {date}",
+    "lockedTitle": "这份作业已正式提交",
+    "lockedBody": "答案已锁定，教师批阅后会在此显示分数与反馈。",
+    "questionNavAria": "题目导航",
+    "answerCardTitle": "答题卡",
+    "questionItemAria": "第 {index} 题{answered}",
+    "questionAnsweredSuffix": "，已作答",
+    "legendAnswered": "已作答",
+    "legendCurrent": "当前题",
+    "questionEyebrow": "QUESTION {number}",
+    "points": "{points} 分",
+    "textPlaceholder": "在这里组织你的中文表达……",
+    "previousQuestion": "上一题",
+    "nextQuestion": "下一题",
+    "lockedSummary": "答案已锁定",
+    "unlockedSummary": "完成后记得正式提交",
+    "submittedAt": "提交时间：{date}",
+    "draftHint": "保存草稿可跨设备继续；正式提交后不可修改。",
+    "saveDraft": "保存云端草稿",
+    "submitHomework": "正式提交作业",
+    "statuses": {
+      "graded": { "label": "已批阅", "note": "教师已完成评分与反馈" },
+      "submitted": { "label": "待批阅", "note": "作业已正式提交" },
+      "draft": {
+        "label": "云端草稿",
+        "short": "草稿",
+        "note": "答案已保存至服务器"
+      },
+      "new": { "label": "未开始", "note": "完成后可保存草稿或提交" }
+    },
+    "questionTypes": {
+      "single_choice": "单选题",
+      "multiple_choice": "多选题",
+      "text": "文本题",
+      "fallback": "题目"
+    },
+    "messages": {
+      "draftSaved": "草稿已安全保存到服务器",
+      "saveFailed": "草稿保存失败，请稍后重试",
+      "completeAllWarning": "正式提交前，请完成全部题目",
+      "submitConfirmTitle": "确认正式提交",
+      "submitConfirmBody": "提交后答案将锁定，不能再次修改。确认提交这份作业吗？",
+      "submitConfirmButton": "确认提交",
+      "submitCancelButton": "继续检查",
+      "submitted": "作业已提交，教师将收到批阅通知",
+      "submitFailed": "作业提交失败，请稍后重试"
+    }
+  },
+  "chatTurn": {
+    "labTitle": "中文情境实验室",
+    "labEyebrow": "Dialogue Lab / 01",
+    "retry": "重试",
+    "emptyRail": "还没有练习记录。从右侧创建第一段中文对话。",
+    "generatorEyebrow": "CREATE A SCENE",
+    "generatorTitle": "用三个词，打开一段中文",
+    "generatorDescription": "本地模式无需外部 AI 也可完整运行；配置 AI 接口后会自动切换并保留降级能力。",
+    "titleLabel": "练习标题（可选）",
+    "titlePlaceholder": "练习标题（可选）",
+    "keywordPlaceholder": "关键词 {index}",
+    "generateButton": "生成情境",
+    "providerExternal": "AI ONLINE",
+    "providerLocal": "LOCAL READY",
+    "openImmersion": "沉浸练习",
+    "emptyConversation": "输入关键词，创建第一段对话",
+    "speakers": {
+      "student": "我",
+      "tutor": "ICE",
+      "system": "提示"
+    },
+    "speakButton": "朗读 ↗",
+    "typing": "ICE 正在组织反馈…",
+    "composerLabel": "输入对话内容",
+    "composerPlaceholder": "用中文继续这段对话…",
+    "sendButton": "发送",
+    "messages": {
+      "loadDialogueError": "对话加载失败",
+      "loadHistoryError": "历史对话加载失败",
+      "keywordRequired": "请至少填写一个练习关键词",
+      "keywordDuplicate": "关键词不能重复",
+      "created": "新的中文情境已生成",
+      "createFailed": "生成失败，请稍后重试",
+      "sendFailed": "消息发送失败",
+      "speechUnsupported": "当前浏览器不支持语音朗读"
+    }
+  },
+  "digitalHuman": {
+    "backToLab": "← 返回对话实验室",
+    "assistantName": "ICE 数字助教",
+    "assistantAlt": "ICE 数字助教",
+    "assistantSubtitle": "ICE / 国际中文数字助教",
+    "providerExternal": "AI ONLINE",
+    "providerLocal": "LOCAL MODE",
+    "autoSpeak": "自动朗读",
+    "reenter": "重新进入",
+    "livePracticeEyebrow": "LIVE PRACTICE",
+    "practiceTitle": "中文口语练习",
+    "tapToSpeakHint": "点击 ICE 的回答即可再次朗读",
+    "speakers": {
+      "student": "我",
+      "tutor": "ICE",
+      "system": "练习提示"
+    },
+    "speakAgainLabel": "朗读这条回复",
+    "thinking": "ICE 正在分析你的表达…",
+    "micTitleSupported": "语音输入",
+    "micTitleUnsupported": "当前浏览器不支持语音识别",
+    "micRecording": "录",
+    "micIdle": "麦",
+    "composerLabel": "输入练习表达",
+    "composerPlaceholder": "说一句中文，ICE 会给出下一步反馈…",
+    "sendButton": "发送",
+    "defaultSessionTitle": "餐厅点餐沉浸练习",
+    "defaultKeywords": ["点餐", "餐厅", "价格"],
+    "messages": {
+      "loadFailed": "沉浸课堂加载失败",
+      "sendFailed": "发送失败",
+      "speechUnrecognized": "没有识别到语音，请重试或直接输入"
+    }
+  },
+  "liveClass": {
+    "title": "实时互动课堂",
+    "roomCodePrefix": "ROOM",
+    "onlineCount": "{count}/2 在线",
+    "leave": "暂时离开",
+    "finish": "结束课堂",
+    "connectionLostTitle": "课堂连接暂时中断",
+    "reconnectingTitle": "正在恢复课堂连接",
+    "reconnectAdvice": "建议切换稳定网络、关闭可能拦截 WebSocket 的代理，再尝试重新连接。",
+    "manualReconnect": "手动重连",
+    "reload": "重新加载",
+    "otherOnlineHint": "已上线，等待开启音视频",
+    "otherWaitingHint": "等待对方进入课堂",
+    "handRaisedBadge": "对方正在举手",
+    "roles": {
+      "teacher": "授课教师",
+      "student": "学习者"
+    },
+    "meLabel": "我 · {name}",
+    "mediaControlsAria": "课堂媒体控制",
+    "micOn": "开启麦克风",
+    "micOff": "关闭麦克风",
+    "camOn": "开启摄像头",
+    "camOff": "关闭摄像头",
+    "startCall": "发起音视频",
+    "raiseHand": "举手",
+    "lowerHand": "放下手",
+    "chatEyebrow": "CLASSROOM CHAT",
+    "chatTitle": "课堂消息",
+    "loadEarlier": "加载更早消息",
+    "loadingEarlier": "正在加载…",
+    "systemSender": "系统",
+    "emptyMessages": "发送第一条课堂消息",
+    "chatInputLabel": "课堂消息输入框",
+    "chatPlaceholder": "输入课堂消息…",
+    "sendButton": "发送",
+    "incomingCallTitle": "收到音视频邀请",
+    "incomingCallBody": "{name} 邀请你开启课堂音视频。",
+    "declineCall": "暂不接听",
+    "acceptCall": "授权设备并接听",
+    "statuses": {
+      "connecting": "正在连接",
+      "open": "课堂在线",
+      "reconnecting": "正在重连",
+      "closed": "连接已断开"
+    },
+    "messages": {
+      "mediaUnsupported": "当前浏览器不支持音视频采集",
+      "otherNotOnline": "另一位课堂参与者还未上线",
+      "mediaFailed": "无法开启音视频",
+      "acceptFailed": "接听失败",
+      "rtcFailed": "音视频信令处理失败",
+      "eventFailed": "课堂事件失败",
+      "reconnectExhausted": "自动重连已达到上限。请检查网络或代理设置后手动重连。",
+      "connectionInterrupted": "课堂连接中断，正在自动重连…",
+      "unparseableEvent": "收到无法解析的课堂事件",
+      "ticketFailed": "课堂连接授权失败",
+      "missingClassroomId": "缺少课堂 ID，请从已确认预约进入课堂",
+      "loadFailed": "课堂加载失败",
+      "loadEarlierFailed": "更早消息加载失败",
+      "socketNotReady": "课堂连接尚未就绪",
+      "finishConfirmBody": "结束后双方都不能再次进入本课堂，聊天记录和课堂审计仍会保留。",
+      "finishConfirmTitle": "确认结束课堂",
+      "finishConfirmButton": "结束课堂",
+      "finishCancelButton": "继续上课",
+      "finished": "课堂已完成并安全归档",
+      "finishFailed": "课堂结束失败，请稍后重试"
     }
   }
 }

@@ -54,6 +54,10 @@ const statusType = {
 }
 const statusLabel = (value) =>
   t('administratorOperations.audit.statuses.' + value, value)
+const levelLabel = (value) =>
+  ['beginner', 'elementary', 'intermediate', 'advanced', 'all'].includes(value)
+    ? t('courseCreate.levels.' + value)
+    : value
 
 const formatTime = (value) => {
   const date = new Date(value)
@@ -90,14 +94,53 @@ const loadQueue = async ({ resetPage = false } = {}) => {
       courseId: targetCourseId || undefined
     })
     if (sequence !== requestSequence) return
-    queue.value = Array.isArray(result?.items) ? result.items : []
-    total.value = Number(result?.pagination?.total || 0)
-    if (targetCourseId) {
-      const targetItem = queue.value.find(
-        (item) => item.course?.id === targetCourseId
-      )
-      if (targetItem) openDetail(targetItem)
+    let items = Array.isArray(result?.items) ? result.items : []
+    let totalCount = Number(result?.pagination?.total || 0)
+    let matchedItem = targetCourseId
+      ? items.find((item) => item.course?.id === targetCourseId)
+      : null
+
+    if (targetCourseId && !matchedItem && status.value !== 'all') {
+      const fallback = await getCourseReviewQueue({
+        page: 1,
+        pageSize: 1,
+        courseId: targetCourseId,
+        status: 'all'
+      })
+      if (sequence !== requestSequence) return
+      const fallbackItems = Array.isArray(fallback?.items) ? fallback.items : []
+      matchedItem =
+        fallbackItems.find((item) => item.course?.id === targetCourseId) || null
+      if (matchedItem) {
+        const matchedStatus = matchedItem.course?.status
+        if (['pending', 'published', 'rejected'].includes(matchedStatus)) {
+          status.value = matchedStatus
+          currentPage.value = 1
+          const tabResult = await getCourseReviewQueue({
+            page: 1,
+            pageSize,
+            status: matchedStatus,
+            search: search.value.trim() || undefined,
+            courseId: targetCourseId
+          })
+          if (sequence !== requestSequence) return
+          items = Array.isArray(tabResult?.items)
+            ? tabResult.items
+            : [matchedItem]
+          totalCount = Number(tabResult?.pagination?.total || items.length)
+          matchedItem =
+            items.find((item) => item.course?.id === targetCourseId) ||
+            matchedItem
+        } else {
+          items = [matchedItem]
+          totalCount = 1
+        }
+      }
     }
+
+    queue.value = items
+    total.value = totalCount
+    if (matchedItem) openDetail(matchedItem)
   } catch (error) {
     if (sequence !== requestSequence) return
     queue.value = []
@@ -268,7 +311,8 @@ watch(
                 <span>
                   <strong>{{ row.course.title }}</strong>
                   <small
-                    >{{ row.course.category }} · {{ row.course.level }}</small
+                    >{{ row.course.category }} ·
+                    {{ levelLabel(row.course.level) }}</small
                   >
                 </span>
               </button>
@@ -344,7 +388,8 @@ watch(
           <header>
             <div>
               <small
-                >{{ item.course.category }} · {{ item.course.level }}</small
+                >{{ item.course.category }} ·
+                {{ levelLabel(item.course.level) }}</small
               >
               <h2>{{ item.course.title }}</h2>
             </div>
@@ -663,6 +708,56 @@ watch(
   background: var(--color-surface);
   box-shadow: var(--shadow-sm);
 }
+.desktop-table :deep(.el-table th.el-table__cell) {
+  color: #475569;
+}
+:deep(.el-tag--warning.el-tag--light) {
+  border-color: #fcd34d;
+  color: #92400e;
+  background-color: #fef3c7;
+}
+:deep(.el-tag--success.el-tag--light) {
+  border-color: #86efac;
+  color: #166534;
+  background-color: #f0fdf4;
+}
+:deep(.el-tag--danger.el-tag--light) {
+  border-color: #fca5a5;
+  color: #991b1b;
+  background-color: #fef2f2;
+}
+:deep(.el-tag--info.el-tag--light) {
+  border-color: #cbd5e1;
+  color: #334155;
+  background-color: #f1f5f9;
+}
+:deep(.el-tag--primary.el-tag--light) {
+  border-color: #93c5fd;
+  color: #1e3a8a;
+  background-color: #eff6ff;
+}
+:deep(.el-button--success.is-plain) {
+  border-color: #86efac;
+  color: #166534;
+  background-color: #f0fdf4;
+}
+:deep(.el-button--success.is-plain:hover),
+:deep(.el-button--success.is-plain:focus-visible) {
+  border-color: #166534;
+  color: #ffffff;
+  background-color: #166534;
+}
+:deep(.el-button--danger.is-plain) {
+  border-color: #fca5a5;
+  color: #991b1b;
+  background-color: #fef2f2;
+}
+:deep(.el-button--danger.is-plain:hover),
+:deep(.el-button--danger.is-plain:focus-visible) {
+  border-color: #991b1b;
+  color: #ffffff;
+  background-color: #991b1b;
+}
 .course-cell {
   display: flex;
   min-height: 44px;
@@ -739,6 +834,9 @@ watch(
   justify-content: flex-end;
   gap: 10px;
   margin-top: 24px;
+}
+.drawer-actions :deep(.el-button) {
+  min-height: 44px;
 }
 .dialog-course {
   margin-top: 0;

@@ -28,6 +28,20 @@ export function createObjectStorage(config = {}) {
       secretAccessKey: config.s3SecretAccessKey
     }
   })
+  const presignerEndpoint = config.s3PublicEndpoint || config.s3Endpoint
+  const presignerClient =
+    presignerEndpoint === config.s3Endpoint
+      ? client
+      : new S3Client({
+          endpoint: presignerEndpoint,
+          region: config.s3Region,
+          forcePathStyle: config.s3ForcePathStyle,
+          requestChecksumCalculation: 'WHEN_REQUIRED',
+          credentials: {
+            accessKeyId: config.s3AccessKeyId,
+            secretAccessKey: config.s3SecretAccessKey
+          }
+        })
   const Bucket = config.s3Bucket
 
   return Object.freeze({
@@ -37,7 +51,7 @@ export function createObjectStorage(config = {}) {
     },
     async createUploadUrl({ key, mimeType, sizeBytes, expiresIn = 600 }) {
       return getSignedUrl(
-        client,
+        presignerClient,
         new PutObjectCommand({
           Bucket,
           Key: key,
@@ -80,7 +94,7 @@ export function createObjectStorage(config = {}) {
       expiresIn = 300
     }) {
       return getSignedUrl(
-        client,
+        presignerClient,
         new GetObjectCommand({
           Bucket,
           Key: key,

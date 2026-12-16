@@ -1,12 +1,14 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Clock, Reading, Refresh, Search, User } from '@element-plus/icons-vue'
+import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
 
 import { getCourse, getCourses } from '@/api/platform'
 
 const router = useRouter()
+const { locale, t } = useI18n()
 const courses = ref([])
 const loading = ref(false)
 const loadError = ref('')
@@ -19,31 +21,37 @@ const detailVisible = ref(false)
 const detailLoading = ref(false)
 const selectedCourse = ref(null)
 
-const categories = [
-  { label: '全部课程', value: '' },
-  { label: '综合汉语', value: '综合汉语' },
-  { label: '文化口语', value: '文化口语' }
-]
+const categories = computed(() => [
+  { label: t('onlineCourses.allCategories'), value: '' },
+  { label: t('courseCreate.categories.general'), value: '综合汉语' },
+  { label: t('courseCreate.categories.daily'), value: '生活口语' },
+  { label: t('courseCreate.categories.culture'), value: '文化口语' },
+  { label: t('courseCreate.categories.grammar'), value: '语法精讲' },
+  { label: t('courseCreate.categories.hsk'), value: 'HSK 备考' }
+])
 
 const totalPages = computed(() =>
   Math.max(1, Math.ceil(total.value / pageSize))
 )
 
-const levelLabels = {
-  beginner: '入门',
-  elementary: '初级',
-  intermediate: '中级',
-  advanced: '高级',
-  all: '全等级'
-}
+const levelLabel = (level) =>
+  ['beginner', 'elementary', 'intermediate', 'advanced', 'all'].includes(level)
+    ? t(`courseCreate.levels.${level}`)
+    : level
 
 const formatPrice = (priceCents) => {
-  if (!priceCents) return '免费体验'
-  return `¥${(priceCents / 100).toFixed(0)}`
+  if (!priceCents) return t('onlineCourses.freeTrial')
+  return new Intl.NumberFormat(locale.value === 'zh' ? 'zh-CN' : 'en-US', {
+    style: 'currency',
+    currency: 'CNY',
+    maximumFractionDigits: 0
+  }).format(Number(priceCents) / 100)
 }
 
-const errorMessage = (error, fallback) =>
-  error?.response?.data?.msg || error?.message || fallback
+const errorMessage = (error, fallbackKey) =>
+  locale.value === 'zh' && error?.response?.data?.msg
+    ? error.response.data.msg
+    : t(fallbackKey)
 
 const loadCourses = async ({ resetPage = false } = {}) => {
   if (resetPage) currentPage.value = 1
@@ -62,7 +70,7 @@ const loadCourses = async ({ resetPage = false } = {}) => {
   } catch (error) {
     courses.value = []
     total.value = 0
-    loadError.value = errorMessage(error, '课程加载失败，请稍后重试')
+    loadError.value = errorMessage(error, 'onlineCourses.loadErrorFallback')
   } finally {
     loading.value = false
   }
@@ -87,7 +95,7 @@ const openCourse = async (courseId) => {
     selectedCourse.value = await getCourse(courseId)
   } catch (error) {
     detailVisible.value = false
-    ElMessage.error(errorMessage(error, '课程详情加载失败'))
+    ElMessage.error(errorMessage(error, 'onlineCourses.detailLoadError'))
   } finally {
     detailLoading.value = false
   }
@@ -112,51 +120,62 @@ onMounted(() => loadCourses())
 </script>
 
 <template>
-  <section class="course-page">
+  <section class="course-page" aria-labelledby="online-courses-title">
     <header class="hero-panel">
       <div>
-        <p class="eyebrow">COURSE LIBRARY</p>
-        <h1>选择一堂真正适合你的中文课</h1>
+        <p class="eyebrow">{{ t('onlineCourses.eyebrow') }}</p>
+        <h1 id="online-courses-title">{{ t('onlineCourses.title') }}</h1>
         <p class="hero-copy">
-          课程均由教师创建并通过平台审核。搜索、状态与内容来自同一套持久化数据。
+          {{ t('onlineCourses.lead') }}
         </p>
       </div>
-      <div class="hero-stat">
+      <div class="hero-stat" aria-live="polite">
         <strong>{{ total }}</strong>
-        <span>门已发布课程</span>
+        <span>{{ t('onlineCourses.publishedCountLabel') }}</span>
       </div>
     </header>
 
     <div class="toolbar">
-      <div class="category-tabs" aria-label="课程分类">
+      <div
+        class="category-tabs"
+        role="group"
+        :aria-label="t('onlineCourses.categoryFilterLabel')"
+      >
         <button
           v-for="category in categories"
           :key="category.value"
           type="button"
           :class="{ active: selectedCategory === category.value }"
+          :aria-pressed="selectedCategory === category.value"
           @click="chooseCategory(category.value)"
         >
           {{ category.label }}
         </button>
       </div>
-      <el-input
-        v-model="search"
-        class="course-search"
-        clearable
-        placeholder="搜索课程、简介或教师"
-        :prefix-icon="Search"
-        @keyup.enter="loadCourses({ resetPage: true })"
-        @clear="loadCourses({ resetPage: true })"
+      <form
+        role="search"
+        class="course-search-form"
+        @submit.prevent="loadCourses({ resetPage: true })"
       >
-        <template #append>
-          <el-button :icon="Search" @click="loadCourses({ resetPage: true })">
-            搜索
-          </el-button>
-        </template>
-      </el-input>
+        <el-input
+          v-model="search"
+          class="course-search"
+          clearable
+          :aria-label="t('onlineCourses.searchLabel')"
+          :placeholder="t('onlineCourses.searchPlaceholder')"
+          :prefix-icon="Search"
+          @clear="loadCourses({ resetPage: true })"
+        >
+          <template #append>
+            <el-button :icon="Search" native-type="submit">
+              {{ t('onlineCourses.searchButton') }}
+            </el-button>
+          </template>
+        </el-input>
+      </form>
     </div>
 
-    <div v-if="loading" class="course-grid" aria-busy="true">
+    <div v-if="loading" class="course-grid" aria-busy="true" aria-live="polite">
       <el-skeleton v-for="item in 6" :key="item" animated class="skeleton-card">
         <template #template>
           <el-skeleton-item variant="image" class="skeleton-cover" />
@@ -172,62 +191,66 @@ onMounted(() => loadCourses())
     <el-result
       v-else-if="loadError"
       icon="error"
-      title="课程暂时无法加载"
+      :title="t('onlineCourses.loadErrorTitle')"
       :sub-title="loadError"
     >
       <template #extra>
         <el-button type="primary" :icon="Refresh" @click="loadCourses()">
-          重新加载
+          {{ t('onlineCourses.reload') }}
         </el-button>
       </template>
     </el-result>
 
     <el-empty
       v-else-if="courses.length === 0"
-      description="没有找到符合条件的已发布课程"
+      :description="t('onlineCourses.emptyDescription')"
     >
-      <el-button type="primary" @click="resetFilters"> 查看全部课程 </el-button>
+      <el-button type="primary" @click="resetFilters">
+        {{ t('onlineCourses.viewAllCourses') }}
+      </el-button>
     </el-empty>
 
     <div v-else class="course-grid">
-      <article
-        v-for="course in courses"
-        :key="course.id"
-        class="course-card"
-        tabindex="0"
-        @click="openCourse(course.id)"
-        @keyup.enter="openCourse(course.id)"
-      >
-        <div class="course-cover">
-          <img
-            v-if="course.coverUrl"
-            :src="course.coverUrl"
-            :alt="course.title"
-          />
-          <div v-else class="cover-fallback">
-            <span>{{ course.category }}</span>
-            <strong>{{ course.title.slice(0, 2) }}</strong>
+      <article v-for="course in courses" :key="course.id" class="course-card">
+        <button
+          type="button"
+          class="course-card-trigger"
+          @click="openCourse(course.id)"
+        >
+          <div class="course-cover">
+            <img
+              v-if="course.coverUrl"
+              :src="course.coverUrl"
+              :alt="course.title"
+              loading="lazy"
+              decoding="async"
+            />
+            <div v-else class="cover-fallback" aria-hidden="true">
+              <span>{{ course.category }}</span>
+              <strong>{{ course.title.slice(0, 2) }}</strong>
+            </div>
+            <span class="level-chip">{{ levelLabel(course.level) }}</span>
           </div>
-          <span class="level-chip">{{
-            levelLabels[course.level] || course.level
-          }}</span>
-        </div>
-        <div class="course-body">
-          <div class="course-heading">
-            <h2>{{ course.title }}</h2>
-            <strong>{{ formatPrice(course.priceCents) }}</strong>
+          <div class="course-body">
+            <div class="course-heading">
+              <h2>{{ course.title }}</h2>
+              <strong>{{ formatPrice(course.priceCents) }}</strong>
+            </div>
+            <p>{{ course.summary || t('onlineCourses.summaryFallback') }}</p>
+            <div class="course-meta">
+              <span
+                ><el-icon aria-hidden="true"><User /></el-icon
+                >{{ course.teacher.displayName }}</span
+              >
+              <span
+                ><el-icon aria-hidden="true"><Clock /></el-icon
+                >{{
+                  t('onlineCourses.minutes', { count: course.durationMinutes })
+                }}</span
+              >
+            </div>
           </div>
-          <p>{{ course.summary || '教师正在完善课程介绍。' }}</p>
-          <div class="course-meta">
-            <span
-              ><el-icon><User /></el-icon>{{ course.teacher.displayName }}</span
-            >
-            <span
-              ><el-icon><Clock /></el-icon
-              >{{ course.durationMinutes }} 分钟</span
-            >
-          </div>
-        </div>
+        </button>
       </article>
     </div>
 
@@ -245,9 +268,11 @@ onMounted(() => loadCourses())
     <el-drawer v-model="detailVisible" size="min(560px, 92vw)" destroy-on-close>
       <template #header>
         <div>
-          <p class="drawer-eyebrow">COURSE DETAILS</p>
+          <p class="drawer-eyebrow">{{ t('onlineCourses.drawerEyebrow') }}</p>
           <h2 class="drawer-title">
-            {{ selectedCourse?.title || '课程详情' }}
+            {{
+              selectedCourse?.title || t('onlineCourses.drawerTitleFallback')
+            }}
           </h2>
         </div>
       </template>
@@ -256,22 +281,29 @@ onMounted(() => loadCourses())
         <template v-if="selectedCourse">
           <div class="detail-banner">
             <span>{{ selectedCourse.category }}</span>
-            <strong>{{
-              levelLabels[selectedCourse.level] || selectedCourse.level
-            }}</strong>
+            <strong>{{ levelLabel(selectedCourse.level) }}</strong>
           </div>
           <p class="detail-summary">{{ selectedCourse.summary }}</p>
           <p class="detail-description">{{ selectedCourse.description }}</p>
 
           <div class="detail-facts">
             <div>
-              <Clock /> <span>{{ selectedCourse.durationMinutes }} 分钟</span>
+              <Clock aria-hidden="true" />
+              <span>{{
+                t('onlineCourses.minutes', {
+                  count: selectedCourse.durationMinutes
+                })
+              }}</span>
             </div>
             <div>
-              <Reading /> <span>{{ selectedCourse.capacity }} 人容量</span>
+              <Reading aria-hidden="true" />
+              <span>{{
+                t('onlineCourses.capacity', { count: selectedCourse.capacity })
+              }}</span>
             </div>
             <div>
-              <User /> <span>{{ selectedCourse.teacher.displayName }}</span>
+              <User aria-hidden="true" />
+              <span>{{ selectedCourse.teacher.displayName }}</span>
             </div>
           </div>
 
@@ -280,16 +312,24 @@ onMounted(() => loadCourses())
             class="teacher-card"
             @click="viewTeacher(selectedCourse.teacher.id)"
           >
-            <span class="teacher-avatar">
-              {{ selectedCourse.teacher.displayName?.slice(0, 1) || '师' }}
+            <span class="teacher-avatar" aria-hidden="true">
+              {{
+                selectedCourse.teacher.displayName?.slice(0, 1) ||
+                t('onlineCourses.teacherSeal')
+              }}
             </span>
             <span>
               <strong>{{ selectedCourse.teacher.displayName }}</strong>
               <small>
-                {{ selectedCourse.teacher.school || '认证国际中文教师' }}
+                {{
+                  selectedCourse.teacher.school ||
+                  t('onlineCourses.teacherTitleFallback')
+                }}
               </small>
             </span>
-            <span class="teacher-link">查看教师 →</span>
+            <span class="teacher-link">{{
+              t('onlineCourses.viewTeacher')
+            }}</span>
           </button>
 
           <div class="drawer-actions">
@@ -301,7 +341,7 @@ onMounted(() => loadCourses())
               size="large"
               @click="startHomework(selectedCourse.id)"
             >
-              进入课程作业
+              {{ t('onlineCourses.startHomework') }}
             </el-button>
           </div>
         </template>
@@ -312,6 +352,7 @@ onMounted(() => loadCourses())
 
 <style scoped>
 .course-page {
+  min-width: 0;
   min-height: calc(100vh - 120px);
   padding: 28px;
   color: #183153;
@@ -388,6 +429,7 @@ onMounted(() => loadCourses())
 
 .category-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   padding: 5px;
   border-radius: 14px;
@@ -395,6 +437,7 @@ onMounted(() => loadCourses())
 }
 
 .category-tabs button {
+  min-height: 44px;
   padding: 9px 16px;
   border: 0;
   border-radius: 10px;
@@ -410,8 +453,30 @@ onMounted(() => loadCourses())
   box-shadow: 0 4px 14px rgba(31, 105, 150, 0.12);
 }
 
-.course-search {
+.category-tabs button:focus-visible,
+.course-card-trigger:focus-visible,
+.teacher-card:focus-visible {
+  outline: 3px solid var(--color-focus, #1769d2);
+  outline-offset: 2px;
+}
+
+.course-search-form {
   width: min(460px, 100%);
+  min-width: 0;
+}
+
+.course-search {
+  width: 100%;
+}
+
+.course-search :deep(.el-input-group__append),
+.course-search :deep(.el-input-group__append .el-button) {
+  color: #3f4b57;
+}
+
+.course-search :deep(.el-input__wrapper),
+.course-search :deep(.el-input-group__append .el-button) {
+  min-height: 44px;
 }
 
 .course-grid {
@@ -422,6 +487,7 @@ onMounted(() => loadCourses())
 
 .course-card,
 .skeleton-card {
+  min-width: 0;
   overflow: hidden;
   border: 1px solid rgba(43, 113, 158, 0.12);
   border-radius: 20px;
@@ -429,17 +495,25 @@ onMounted(() => loadCourses())
 }
 
 .course-card {
-  cursor: pointer;
   transition:
     transform 180ms ease,
     box-shadow 180ms ease;
 }
 
-.course-card:hover,
-.course-card:focus-visible {
-  outline: none;
+.course-card:hover {
   transform: translateY(-4px);
   box-shadow: 0 20px 40px rgba(36, 92, 128, 0.13);
+}
+
+.course-card-trigger {
+  display: block;
+  width: 100%;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  text-align: left;
+  background: transparent;
+  cursor: pointer;
 }
 
 .course-cover,
@@ -507,11 +581,12 @@ onMounted(() => loadCourses())
 .course-heading h2 {
   margin: 0;
   font-size: 18px;
+  overflow-wrap: anywhere;
 }
 
 .course-heading strong {
   flex: none;
-  color: #e8773d;
+  color: #b54708;
   font-size: 14px;
 }
 
@@ -520,7 +595,7 @@ onMounted(() => loadCourses())
   min-height: 44px;
   margin: 10px 0 16px;
   overflow: hidden;
-  color: #687e92;
+  color: #4c6173;
   font-size: 14px;
   line-height: 1.6;
   -webkit-box-orient: vertical;
@@ -531,7 +606,7 @@ onMounted(() => loadCourses())
   display: flex;
   justify-content: space-between;
   gap: 10px;
-  color: #7b90a3;
+  color: #4d6275;
   font-size: 12px;
 }
 
@@ -610,6 +685,7 @@ onMounted(() => loadCourses())
   display: flex;
   align-items: center;
   width: 100%;
+  min-height: 44px;
   padding: 14px;
   border: 1px solid #dcebf3;
   border-radius: 16px;
@@ -657,6 +733,10 @@ onMounted(() => loadCourses())
   border-top: 1px solid #e7eff4;
 }
 
+.drawer-actions :deep(.el-button) {
+  min-height: 44px;
+}
+
 .detail-price {
   color: #e8773d;
   font-size: 24px;
@@ -679,15 +759,26 @@ onMounted(() => loadCourses())
   }
 
   .category-tabs {
+    flex-wrap: nowrap;
     overflow-x: auto;
   }
 
-  .course-search {
+  .category-tabs button {
+    flex: 0 0 auto;
+  }
+
+  .course-search-form {
     width: 100%;
   }
 
   .detail-facts {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .course-card {
+    transition: none;
   }
 }
 </style>

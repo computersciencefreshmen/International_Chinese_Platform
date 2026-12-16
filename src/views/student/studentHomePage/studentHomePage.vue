@@ -37,6 +37,7 @@ const teachersLoading = ref(true)
 const coursesLoading = ref(true)
 const scheduleError = ref('')
 const assignmentsError = ref('')
+const assignmentsPartialError = ref('')
 const teachersError = ref('')
 const coursesError = ref('')
 const cancellingId = ref(null)
@@ -243,38 +244,57 @@ const loadSchedule = async () => {
   }
 }
 
-const loadAssignments = async () => {
+let assignmentsRequestPromise = null
+
+const loadAssignments = () => {
+  if (assignmentsRequestPromise) return assignmentsRequestPromise
+
   assignmentsLoading.value = true
   assignmentsError.value = ''
-  try {
-    const result = await getCourses({ page: 1, pageSize: 8 })
-    const visibleCourses = result?.items ?? []
-    if (!visibleCourses.length) {
+  assignmentsPartialError.value = ''
+
+  assignmentsRequestPromise = (async () => {
+    try {
+      const result = await getCourses({ page: 1, pageSize: 8 })
+      const visibleCourses = result?.items ?? []
+      if (!visibleCourses.length) {
+        assignments.value = []
+        return
+      }
+
+      const results = await Promise.allSettled(
+        visibleCourses.map((course) => getCourseAssignments(course.id))
+      )
+      const fulfilledCount = results.filter(
+        (item) => item.status === 'fulfilled'
+      ).length
+      if (!fulfilledCount) {
+        throw new Error('No assignment source could be loaded')
+      }
+      if (fulfilledCount < results.length) {
+        assignmentsPartialError.value = t(
+          'studentHome.errors.assignmentsPartial'
+        )
+      }
+
+      assignments.value = results.flatMap((item, index) =>
+        item.status === 'fulfilled'
+          ? (item.value?.items ?? []).map((assignment) => ({
+              ...assignment,
+              course: visibleCourses[index]
+            }))
+          : []
+      )
+    } catch {
       assignments.value = []
-      return
+      assignmentsError.value = t('studentHome.errors.assignments')
+    } finally {
+      assignmentsLoading.value = false
+      assignmentsRequestPromise = null
     }
+  })()
 
-    const results = await Promise.allSettled(
-      visibleCourses.map((course) => getCourseAssignments(course.id))
-    )
-    if (!results.some((item) => item.status === 'fulfilled')) {
-      throw new Error('No assignment source could be loaded')
-    }
-
-    assignments.value = results.flatMap((item, index) =>
-      item.status === 'fulfilled'
-        ? (item.value?.items ?? []).map((assignment) => ({
-            ...assignment,
-            course: visibleCourses[index]
-          }))
-        : []
-    )
-  } catch {
-    assignments.value = []
-    assignmentsError.value = t('studentHome.errors.assignments')
-  } finally {
-    assignmentsLoading.value = false
-  }
+  return assignmentsRequestPromise
 }
 
 const loadTeachers = async () => {
@@ -438,7 +458,7 @@ onMounted(loadDashboard)
             @click="bookingsOpen = true"
           >
             <Calendar aria-hidden="true" />
-            {{ locale === 'zh' ? '全部预约' : 'All bookings' }}
+            {{ t('studentHome.appointments.allBookings') }}
           </button>
         </header>
 
@@ -605,6 +625,17 @@ onMounted(loadDashboard)
           </button>
         </div>
         <div v-else-if="pendingAssignments.length" class="assignment-list">
+          <div
+            v-if="assignmentsPartialError"
+            class="resource-state resource-state--partial"
+            role="status"
+          >
+            <p>{{ assignmentsPartialError }}</p>
+            <button type="button" class="text-action" @click="loadAssignments">
+              <Refresh aria-hidden="true" />
+              {{ t('studentHome.actions.retry') }}
+            </button>
+          </div>
           <button
             v-for="assignment in pendingAssignments.slice(0, 3)"
             :key="assignment.id"
@@ -654,9 +685,24 @@ onMounted(loadDashboard)
           </span>
           <div>
             <h3>{{ t('studentHome.assignments.emptyTitle') }}</h3>
-            <p>{{ t('studentHome.assignments.emptyBody') }}</p>
+            <p>
+              {{
+                assignmentsPartialError ||
+                t('studentHome.assignments.emptyBody')
+              }}
+            </p>
           </div>
           <button
+            v-if="assignmentsPartialError"
+            type="button"
+            class="text-action"
+            @click="loadAssignments"
+          >
+            <Refresh aria-hidden="true" />
+            {{ t('studentHome.actions.retry') }}
+          </button>
+          <button
+            v-else
             type="button"
             class="text-action"
             @click="router.push({ name: 'homeWork' })"
@@ -1612,6 +1658,16 @@ onMounted(loadDashboard)
   margin-top: var(--space-3);
 }
 
+.resource-state--partial {
+  min-height: 0;
+  padding: var(--space-3) var(--space-4);
+}
+
+.resource-state--partial p {
+  font-size: 0.84rem;
+  color: var(--color-muted);
+}
+
 .resource-state--empty {
   display: grid;
   min-width: 0;
@@ -1789,6 +1845,16 @@ onMounted(loadDashboard)
     height: 38px;
   }
 
+  .resource-state--partial {
+    min-height: 0;
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .resource-state--partial p {
+    font-size: 0.84rem;
+    color: var(--color-muted);
+  }
+
   .resource-state--empty {
     align-items: start;
     grid-template-columns: auto minmax(0, 1fr);
@@ -1805,6 +1871,24 @@ onMounted(loadDashboard)
   .course-meta strong {
     width: 100%;
     margin-left: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-line,
+  .skeleton-button,
+  .skeleton-avatar,
+  .skeleton-cover {
+    animation: none;
+  }
+
+  .primary-action,
+  .secondary-action,
+  .card-action,
+  .text-action,
+  .quiet-action,
+  .assignment-ticket {
+    transition: none;
   }
 }
 </style>
