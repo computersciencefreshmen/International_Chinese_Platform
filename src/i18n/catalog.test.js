@@ -2,16 +2,27 @@ import { createI18n } from 'vue-i18n'
 import { describe, expect, it } from 'vitest'
 
 import { messages } from '@/i18n'
+import administratorEn from '@/i18n/locales/administrator.en.json'
+import administratorZh from '@/i18n/locales/administrator.zh.json'
+import courseEn from '@/i18n/locales/course.en.json'
+import courseZh from '@/i18n/locales/course.zh.json'
+import enBase from '@/i18n/locales/en.json'
+import teacherEn from '@/i18n/locales/teacher.en.json'
+import teacherZh from '@/i18n/locales/teacher.zh.json'
+import zhBase from '@/i18n/locales/zh.json'
 
 const { en, zh } = messages
 
-const flattenKeys = (value, prefix = '') =>
+const flattenEntries = (value, prefix = '') =>
   Object.entries(value).flatMap(([key, child]) => {
     const path = prefix ? `${prefix}.${key}` : key
     return child && typeof child === 'object'
-      ? flattenKeys(child, path)
-      : [path]
+      ? flattenEntries(child, path)
+      : [[path, child]]
   })
+
+const flattenKeys = (value, prefix = '') =>
+  flattenEntries(value, prefix).map(([path]) => path)
 
 const interpolation = {
   count: 1,
@@ -36,9 +47,31 @@ const interpolation = {
 }
 
 describe('i18n catalogue', () => {
-  it('keeps the English and Chinese catalogue structures identical', () => {
+  it('keeps the English and Chinese catalogue structures identical across all namespaces', () => {
     expect(flattenKeys(en).sort()).toEqual(flattenKeys(zh).sort())
+    expect(flattenKeys(enBase).sort()).toEqual(flattenKeys(zhBase).sort())
+    expect(flattenKeys(teacherEn).sort()).toEqual(flattenKeys(teacherZh).sort())
+    expect(flattenKeys(courseEn).sort()).toEqual(flattenKeys(courseZh).sort())
+    expect(flattenKeys(administratorEn).sort()).toEqual(
+      flattenKeys(administratorZh).sort()
+    )
   })
+
+  it.each([
+    ['en', en],
+    ['zh', zh]
+  ])(
+    'ensures every %s translation value is a non-empty string',
+    (locale, catalogue) => {
+      for (const [key, value] of flattenEntries(catalogue)) {
+        expect(typeof value, `${locale}.${key} type`).toBe('string')
+        expect(
+          value.trim().length,
+          `${locale}.${key} non-empty`
+        ).toBeGreaterThan(0)
+      }
+    }
+  )
 
   it.each([
     ['en', en],

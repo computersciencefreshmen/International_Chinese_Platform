@@ -126,13 +126,14 @@ function expectNoEvent(socket, predicate, timeoutMs = 200) {
   })
 }
 
-async function createTestApp(t) {
+async function createTestApp(t, configOverrides = {}) {
   const database = await createTestDatabase()
   const app = Fastify({ logger: false })
   const sockets = new Set()
   app.decorate('db', database)
   app.decorate('config', {
-    publicWebsocketOrigin: 'wss://api.example.test'
+    publicWebsocketOrigin: 'wss://api.example.test',
+    ...configOverrides
   })
 
   await app.register(cookie)
@@ -154,8 +155,8 @@ async function createTestApp(t) {
   return {
     app,
     database,
-    async connect(path) {
-      const socket = await app.injectWS(path)
+    async connect(path, options) {
+      const socket = await app.injectWS(path, options)
       sockets.add(socket)
       return socket
     }
@@ -435,4 +436,136 @@ test('chat broadcasts and RTC signalling never cross classroom boundaries', asyn
     ).count,
     1
   )
+})
+
+test('WS /ws/classroom rejects untrusted Origin before consuming ticket and allows trusted or omitted Origin', async (t) => {
+  const { app, database, connect } = await createTestApp(t, {
+    appOrigins: ['https://app.example.test']
+  })
+  const student = await addUser(database, {
+    role: 'student',
+    displayName: '来源校验学生'
+  })
+  const teacher = await addUser(database, {
+    role: 'teacher',
+    displayName: '来源校验教师'
+  })
+  const classroomId = await addClassroom(database, student.id, teacher.id)
+
+  const issued = await issueTicket(app, classroomId, student)
+  assert.equal(issued.response.statusCode, 201)
+  const path = issued.body.data.websocketPath
+
+  await assert.rejects(
+    app.injectWS(path, { headers: { origin: 'https://evil.example' } }),
+    /Unexpected server response: 403/
+  )
+
+  // The ticket must remain unconsumed after the 403 Origin rejection.
+  const trustedSocket = await connect(path, {
+    headers: { origin: 'https://app.example.test' }
+  })
+  assert.equal(trustedSocket.readyState, 1)
+
+  const secondTicket = await issueTicket(app, classroomId, teacher)
+  assert.equal(secondTicket.response.statusCode, 201)
+  const omittedOriginSocket = await connect(
+    secondTicket.body.data.websocketPath
+  )
+  assert.equal(omittedOriginSocket.readyState, 1)
+})
+
+test('WS chat handles PostgreSQL 23505 unique conflict deduplication cleanly', async (t) => {
+  const { app, database, connect } = await createTestApp(t)
+  const student = await addUser(database, {
+    role: 'student',
+    displayName: '去重学生'
+  })
+  const teacher = await addUser(database, {
+    role: 'teacher',
+    displayName: '去重教师'
+  })
+  const classroomId = await addClassroom(database, student.id, teacher.id)
+  const studentTicket = await issueTicket(app, classroomId, student)
+  const socket = await connect(studentTicket.body.data.websocketPath)
+
+  const clientMessageId = randomUUID()
+  const firstAck = waitForEvent(
+    socket,
+    (event) =>
+      event.type === 'chat.message' &&
+      event.message?.clientMessageId === clientMessageId
+  )
+  socket.send(
+    JSON.stringify({
+      type: 'chat.message',
+      clientMessageId,
+      content: '第一条去重消息'
+    })
+  )
+  const firstEvent = await firstAck
+  assert.equal(firstEvent.duplicate, false)
+
+  const originalPrepare = database.prepare.bind(database)
+  let skipExistingCheck = true
+  let injectUniqueConflict = true
+  let saw23505Branch = false
+
+  database.prepare = (sql) => {
+    if (
+      skipExistingCheck &&
+      sql.includes(
+        'WHERE message.sender_id = ? AND message.client_message_id = ?'
+      )
+    ) {
+      skipExistingCheck = false
+      return {
+        async get() {
+          return null
+        }
+      }
+    }
+    if (injectUniqueConflict && sql.includes('INSERT INTO chat_messages')) {
+      injectUniqueConflict = false
+      saw23505Branch = true
+      return {
+        async run() {
+          throw Object.assign(
+            new Error('duplicate key value violates unique constraint'),
+            { code: '23505' }
+          )
+        }
+      }
+    }
+    return originalPrepare(sql)
+  }
+
+  try {
+    const noPersistenceError = expectNoEvent(
+      socket,
+      (event) =>
+        event.type === 'error' && event.code === 'MESSAGE_PERSISTENCE_FAILED'
+    )
+    const duplicateAck = waitForEvent(
+      socket,
+      (event) =>
+        event.type === 'chat.message' &&
+        event.message?.clientMessageId === clientMessageId &&
+        event.duplicate === true
+    )
+    socket.send(
+      JSON.stringify({
+        type: 'chat.message',
+        clientMessageId,
+        content: '第一条去重消息'
+      })
+    )
+    const duplicateEvent = await duplicateAck
+    await noPersistenceError
+    assert.equal(saw23505Branch, true)
+    assert.equal(duplicateEvent.message.id, firstEvent.message.id)
+    assert.equal(duplicateEvent.duplicate, true)
+  } finally {
+    database.prepare = originalPrepare
+  }
 })

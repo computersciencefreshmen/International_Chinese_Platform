@@ -454,3 +454,74 @@ test('temporary credentials require a password reset after session restore', asy
   })
   assert.equal(allowed.statusCode, 200)
 })
+
+test('register enforces safe avatarUrl schemes', async (t) => {
+  const { app } = await createAuthTestApp(t)
+
+  for (const unsafeUrl of [
+    'javascript:alert(1)',
+    'data:image/png;base64,AAAA',
+    'vbscript:msgbox(1)',
+    'file:///etc/passwd',
+    '//evil.example/avatar.png'
+  ]) {
+    const rejected = await register(app, {
+      email: `unsafe-${Math.random().toString(16).slice(2)}@example.com`,
+      avatarUrl: unsafeUrl
+    })
+    assert.equal(rejected.statusCode, 400, unsafeUrl)
+  }
+
+  const safeHttps = await register(app, {
+    email: 'safe-https@example.com',
+    avatarUrl: 'https://cdn.example.com/avatar.png'
+  })
+  assert.equal(safeHttps.statusCode, 201)
+
+  const safeRelative = await register(app, {
+    email: 'safe-file@example.com',
+    avatarUrl: '/api/v1/files/00000000-0000-4000-8000-000000000001/content'
+  })
+  assert.equal(safeRelative.statusCode, 201)
+})
+
+test('cookie-authenticated mutations without Origin validate Referer', async (t) => {
+  const { app } = await createAuthTestApp(t)
+  const registration = await register(app)
+  const sessionCookie = cookieHeader(registration)
+
+  const untrustedReferer = await app.inject({
+    method: 'PATCH',
+    url: '/api/v1/me',
+    headers: {
+      cookie: sessionCookie,
+      referer: 'https://attacker.example/csrf.html'
+    },
+    payload: { displayName: '恶意改名' }
+  })
+  assert.equal(untrustedReferer.statusCode, 403)
+  assert.equal(readBody(untrustedReferer).msg, '请求来源不受信任')
+
+  const malformedReferer = await app.inject({
+    method: 'PATCH',
+    url: '/api/v1/me',
+    headers: {
+      cookie: sessionCookie,
+      referer: 'not a valid url'
+    },
+    payload: { displayName: '恶意改名' }
+  })
+  assert.equal(malformedReferer.statusCode, 403)
+
+  const trustedReferer = await app.inject({
+    method: 'PATCH',
+    url: '/api/v1/me',
+    headers: {
+      cookie: sessionCookie,
+      referer: 'http://localhost:5173/student/center/info'
+    },
+    payload: { displayName: '可信来源改名' }
+  })
+  assert.equal(trustedReferer.statusCode, 200)
+  assert.equal(readBody(trustedReferer).data.displayName, '可信来源改名')
+})

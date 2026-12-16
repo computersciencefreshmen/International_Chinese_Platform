@@ -8,6 +8,16 @@ const teacherListQuerySchema = z.object({
   minRating: z.coerce.number().min(0).max(5).optional()
 })
 
+const teacherIdParamsSchema = z
+  .object({
+    id: z.string().trim().uuid('教师 ID 格式不正确')
+  })
+  .strict()
+
+function escapeLike(value) {
+  return value.replace(/[\\%_]/g, '\\$&')
+}
+
 function responseData(reply, data, message = '操作成功', statusCode = 200) {
   return reply.code(statusCode).send({
     code: 0,
@@ -138,21 +148,21 @@ export async function teacherRoutes(app) {
     const parameters = []
 
     if (search) {
-      const pattern = `%${search}%`
+      const pattern = `%${escapeLike(search)}%`
       conditions.push(`(
-        u.display_name LIKE ?
-        OR COALESCE(u.bio, '') LIKE ?
-        OR COALESCE(tp.school, '') LIKE ?
-        OR COALESCE(tp.title, '') LIKE ?
+        u.display_name ILIKE ? ESCAPE '\\'
+        OR COALESCE(u.bio, '') ILIKE ? ESCAPE '\\'
+        OR COALESCE(tp.school, '') ILIKE ? ESCAPE '\\'
+        OR COALESCE(tp.title, '') ILIKE ? ESCAPE '\\'
       )`)
       parameters.push(pattern, pattern, pattern, pattern)
     }
 
     if (specialty) {
       conditions.push(
-        "COALESCE(tp.specialties_json, '[]'::jsonb)::text ILIKE ?"
+        "COALESCE(tp.specialties_json, '[]'::jsonb)::text ILIKE ? ESCAPE '\\'"
       )
-      parameters.push(`%${specialty}%`)
+      parameters.push(`%${escapeLike(specialty)}%`)
     }
 
     if (minRating !== undefined) {
@@ -197,6 +207,11 @@ export async function teacherRoutes(app) {
   })
 
   app.get('/api/v1/teachers/:id', async (request, reply) => {
+    const paramsResult = teacherIdParamsSchema.safeParse(request.params)
+    if (!paramsResult.success) {
+      return validationError(reply, paramsResult)
+    }
+
     const teacher = await db
       .prepare(
         `${teacherSelect}
@@ -206,7 +221,7 @@ export async function teacherRoutes(app) {
            AND tp.verified_at IS NOT NULL
          LIMIT 1`
       )
-      .get(request.params.id)
+      .get(paramsResult.data.id)
 
     if (!teacher) {
       return responseError(reply, 404, '教师不存在')

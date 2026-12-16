@@ -1,99 +1,94 @@
 <script setup>
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import TabSwitch from '@/components/basic/tabSwitch.vue'
-// import { transitionName } from '@/router' // 从路由配置中导入 transitionName
-
 import { useStudentStore } from '@/stores'
+
+const { t } = useI18n()
 const studentStore = useStudentStore()
 
-// 定义路由列表
-const routerList = [
+const routerList = computed(() => [
   {
     id: 1,
-    name: '个人资料',
+    name: t('studentCenter.tabs.info'),
     path: '/student/center/info'
   },
   {
     id: 2,
-    name: '修改密码',
+    name: t('studentCenter.tabs.changePassword'),
     path: '/student/center/changePassword'
   },
   {
     id: 3,
-    name: '消息通知',
+    name: t('studentCenter.tabs.message'),
     path: '/student/center/message'
   }
-]
+])
 </script>
 
 <template>
-  <!-- 布局容器 -->
-  <div class="container mx-auto flex">
-    <!-- 左边导航栏 -->
-    <aside class="w-36">
-      <!-- 引入tab栏组件 -->
+  <div class="student-center">
+    <aside class="student-center__sidebar">
       <TabSwitch
         :tabList="routerList"
         :activeTabIndex="studentStore.isTabActive"
-      ></TabSwitch>
+      />
     </aside>
-    <!-- 右边对应路由内容 -->
-    <main class="flex-1 rounded-b-lg overflow-hidden">
+    <section class="student-center__content">
       <Transition name="slide-down" mode="out-in">
-        <router-view></router-view>
+        <router-view />
       </Transition>
-    </main>
+    </section>
   </div>
 </template>
 
 <style scoped>
-/* 向下滑动 */
+.student-center {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: 180px minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+
+.student-center__sidebar {
+  min-width: 0;
+}
+
+.student-center__content {
+  min-width: 0;
+  overflow: hidden;
+  border-radius: var(--radius-lg, 18px);
+}
+
 .slide-down-enter-active,
 .slide-down-leave-active {
   transition:
-    transform 0.7s ease,
-    opacity 0.7s ease;
+    transform 0.3s ease,
+    opacity 0.3s ease;
 }
 
 .slide-down-enter-from {
-  transform: translateY(-100%);
-  opacity: 0;
-}
-.slide-down-leave-to {
-  transform: translateY(100%);
+  transform: translateY(-12px);
   opacity: 0;
 }
 
-/* @keyframes slideDownTwice {
-  0% {
-    transform: translateY(-100%);
-    opacity: 1;
-  }
-  50% {
-    transform: translateY(100%);
-    opacity: 1;
-  }
-  50.01% {
-    transform: translateY(-100%);
-    opacity: 0;
-  }
-  100% {
-    transform: translateY(0);
-    opacity: 1;
-  }
-} */
-/* 向上滑动
-.slide-up-enter-active,
-.slide-up-leave-active {
-  transition:
-    transform 0.6s ease,
-    opacity 0.6s ease;
-}
-.slide-up-enter-from {
-  transform: translateY(100%);
+.slide-down-leave-to {
+  transform: translateY(12px);
   opacity: 0;
 }
-.slide-up-leave-to {
-  transform: translateY(-100%);
-  opacity: 0;
-} */
+
+@media (max-width: 760px) {
+  .student-center {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slide-down-enter-active,
+  .slide-down-leave-active {
+    transition: none;
+  }
+}
 </style>

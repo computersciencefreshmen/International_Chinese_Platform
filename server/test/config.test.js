@@ -81,3 +81,124 @@ test('valid production mail relay configuration is exposed to the provider', () 
   assert.equal(config.mailRelayUrl, 'https://platform.example/api/mail-relay')
   assert.equal(config.mailRelaySecret, 'x'.repeat(32))
 })
+
+test('partial S3 configuration is rejected on startup', () => {
+  assert.throws(
+    () => loadConfig(productionEnv({ S3_BUCKET: 'platform-files' })),
+    /must be configured together/
+  )
+  assert.throws(
+    () =>
+      loadConfig(
+        productionEnv({ S3_PUBLIC_ENDPOINT: 'https://files.example.com' })
+      ),
+    /must be configured together/
+  )
+  assert.throws(
+    () =>
+      loadConfig(
+        productionEnv({
+          S3_ENDPOINT: 'https://r2.example.com',
+          S3_BUCKET: 'platform-files',
+          S3_ACCESS_KEY_ID: 'key-only'
+        })
+      ),
+    /must be configured together/
+  )
+})
+
+test('production S3 endpoints enforce HTTPS outside loopback', () => {
+  const valid = loadConfig(
+    productionEnv({
+      S3_ENDPOINT: 'https://r2.example.com',
+      S3_PUBLIC_ENDPOINT: 'https://files.example.com',
+      S3_BUCKET: 'platform-files',
+      S3_ACCESS_KEY_ID: 'key',
+      S3_SECRET_ACCESS_KEY: 'secret'
+    })
+  )
+  assert.equal(valid.s3Endpoint, 'https://r2.example.com')
+  assert.equal(valid.s3PublicEndpoint, 'https://files.example.com')
+
+  assert.throws(
+    () =>
+      loadConfig(
+        productionEnv({
+          S3_ENDPOINT: 'http://minio.internal:9000',
+          S3_BUCKET: 'platform-files',
+          S3_ACCESS_KEY_ID: 'key',
+          S3_SECRET_ACCESS_KEY: 'secret'
+        })
+      ),
+    /S3_ENDPOINT must use HTTPS in production/
+  )
+
+  assert.throws(
+    () =>
+      loadConfig(
+        productionEnv({
+          S3_ENDPOINT: 'https://r2.example.com',
+          S3_PUBLIC_ENDPOINT: 'http://minio.example:9000',
+          S3_BUCKET: 'platform-files',
+          S3_ACCESS_KEY_ID: 'key',
+          S3_SECRET_ACCESS_KEY: 'secret'
+        })
+      ),
+    /S3_PUBLIC_ENDPOINT must use HTTPS in production/
+  )
+
+  const loopbackAllowed = loadConfig(
+    productionEnv({
+      APP_ORIGINS: 'http://localhost:7777',
+      PUBLIC_WEBSOCKET_ORIGIN: 'ws://localhost:7777',
+      SECURE_COOKIES: 'false',
+      TRUST_PROXY: 'false',
+      S3_ENDPOINT: 'http://127.0.0.1:9000',
+      S3_PUBLIC_ENDPOINT: 'http://localhost:9000',
+      S3_BUCKET: 'platform-files',
+      S3_ACCESS_KEY_ID: 'key',
+      S3_SECRET_ACCESS_KEY: 'secret'
+    })
+  )
+  assert.equal(loopbackAllowed.s3Endpoint, 'http://127.0.0.1:9000')
+  assert.equal(loopbackAllowed.s3PublicEndpoint, 'http://localhost:9000')
+})
+
+test('IPv6 loopback origin http://[::1]:5173 is accepted in production', () => {
+  const config = loadConfig(
+    productionEnv({
+      APP_ORIGINS: 'http://[::1]:5173',
+      PUBLIC_WEBSOCKET_ORIGIN: 'ws://[::1]:5173',
+      SECURE_COOKIES: 'false',
+      TRUST_PROXY: 'false'
+    })
+  )
+
+  assert.deepEqual(config.appOrigins, ['http://[::1]:5173'])
+  assert.equal(config.publicWebsocketOrigin, 'ws://[::1]:5173')
+})
+
+test('partial AI and TURN configurations fail fast', () => {
+  assert.throws(
+    () => loadConfig(productionEnv({ AI_API_KEY: 'secret-ai-key' })),
+    /AI_API_URL is required/
+  )
+  assert.throws(
+    () => loadConfig(productionEnv({ AI_API_URL: 'http://ai.example/v1' })),
+    /Production AI_API_URL must use HTTPS/
+  )
+  assert.throws(
+    () => loadConfig(productionEnv({ TURN_USERNAME: 'turn-user' })),
+    /TURN_URL is required/
+  )
+  assert.throws(
+    () =>
+      loadConfig(
+        productionEnv({
+          TURN_URL: 'turn:turn.example:3478',
+          TURN_USERNAME: 'turn-user'
+        })
+      ),
+    /TURN_USERNAME and TURN_CREDENTIAL must be configured together/
+  )
+})

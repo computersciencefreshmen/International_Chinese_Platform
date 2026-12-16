@@ -11,14 +11,63 @@ import {
   SESSION_COOKIE_NAME
 } from '../lib/session.js'
 
-const avatarUrlSchema = z
-  .string()
-  .trim()
-  .max(2048)
-  .refine(
-    (value) => value.startsWith('/') || URL.canParse(value),
-    '头像地址格式不正确'
-  )
+const FILE_CONTENT_AVATAR_RE =
+  /^\/api\/v1\/files\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/content$/i
+const LEGACY_UPLOADS_AVATAR_RE = /^\/uploads\/[A-Za-z0-9._/-]+$/
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]'])
+
+function hasWhitespaceOrControlChar(value) {
+  if (/\s/.test(value)) return true
+  for (const character of value) {
+    const codePoint = character.codePointAt(0)
+    if (codePoint <= 0x1f || codePoint === 0x7f) return true
+  }
+  return false
+}
+
+export function isSafeAvatarUrl(value, { isProduction = false } = {}) {
+  if (typeof value !== 'string' || value.length === 0 || value.length > 2048) {
+    return false
+  }
+  if (hasWhitespaceOrControlChar(value) || value.startsWith('//')) {
+    return false
+  }
+  if (value.startsWith('/')) {
+    if (FILE_CONTENT_AVATAR_RE.test(value)) {
+      return true
+    }
+    return LEGACY_UPLOADS_AVATAR_RE.test(value) && !value.includes('..')
+  }
+
+  let parsed
+  try {
+    parsed = new URL(value)
+  } catch {
+    return false
+  }
+
+  if (parsed.username || parsed.password) {
+    return false
+  }
+  if (parsed.protocol === 'https:') {
+    return true
+  }
+  if (parsed.protocol === 'http:') {
+    return !isProduction || LOOPBACK_HOSTS.has(parsed.hostname)
+  }
+  return false
+}
+
+export function createAvatarUrlSchema({ isProduction = false } = {}) {
+  return z
+    .string()
+    .trim()
+    .max(2048)
+    .refine(
+      (value) => isSafeAvatarUrl(value, { isProduction }),
+      '头像地址格式不正确'
+    )
+}
 
 const teacherProfileSchema = z
   .object({
@@ -36,23 +85,28 @@ const teacherProfileSchema = z
     message: '至少需要提供一个教师资料字段'
   })
 
-const profileSchema = z
-  .object({
-    displayName: z.string().trim().min(1, '昵称不能为空').max(80).optional(),
-    avatarUrl: avatarUrlSchema.nullable().optional(),
-    country: z.string().trim().max(80).nullable().optional(),
-    region: z.string().trim().max(120).nullable().optional(),
-    age: z.coerce.number().int().min(6).max(120).nullable().optional(),
-    chineseLevel: z
-      .enum(['beginner', 'HSK1', 'HSK2', 'HSK3', 'HSK4', 'HSK5', 'HSK6'])
-      .nullable()
-      .optional(),
-    bio: z.string().trim().max(500).optional(),
-    teacherProfile: teacherProfileSchema.optional()
-  })
-  .refine((value) => Object.values(value).some((item) => item !== undefined), {
-    message: '至少需要提供一个可修改字段'
-  })
+function createProfileSchema({ isProduction = false } = {}) {
+  return z
+    .object({
+      displayName: z.string().trim().min(1, '昵称不能为空').max(80).optional(),
+      avatarUrl: createAvatarUrlSchema({ isProduction }).nullable().optional(),
+      country: z.string().trim().max(80).nullable().optional(),
+      region: z.string().trim().max(120).nullable().optional(),
+      age: z.coerce.number().int().min(6).max(120).nullable().optional(),
+      chineseLevel: z
+        .enum(['beginner', 'HSK1', 'HSK2', 'HSK3', 'HSK4', 'HSK5', 'HSK6'])
+        .nullable()
+        .optional(),
+      bio: z.string().trim().max(500).optional(),
+      teacherProfile: teacherProfileSchema.optional()
+    })
+    .refine(
+      (value) => Object.values(value).some((item) => item !== undefined),
+      {
+        message: '至少需要提供一个可修改字段'
+      }
+    )
+}
 
 const passwordSchema = z
   .object({
@@ -181,6 +235,10 @@ export async function profileRoutes(app) {
   if (!db) {
     throw new Error('profileRoutes requires app.db')
   }
+
+  const profileSchema = createProfileSchema({
+    isProduction: app.config?.isProduction === true
+  })
 
   app.get(
     '/api/v1/me',

@@ -582,3 +582,112 @@ test('course workflow enforces ownership and closes the reject-revise-approve lo
   assert.equal(metrics.json().data.reviews.total, 2)
   assert.ok(metrics.json().data.recentActivity.length >= 4)
 })
+
+test('public course endpoints ignore stale session cookies, clear them, and support ILIKE + admin status=all lookup', async (t) => {
+  const { app, accounts } = await createCourseTestApp(t)
+
+  const created = await app.inject({
+    method: 'POST',
+    url: '/api/v1/courses',
+    headers: accounts.teacher.headers,
+    payload: {
+      title: 'Business Chinese Mastery',
+      summary: 'Negotiation and workplace communication.',
+      description: 'Practical business Chinese dialogues.',
+      level: 'intermediate',
+      category: '综合汉语',
+      durationMinutes: 60,
+      priceCents: 15000,
+      capacity: 10
+    }
+  })
+  assert.equal(created.statusCode, 201)
+  const courseId = created.json().data.id
+
+  assert.equal(
+    (
+      await app.inject({
+        method: 'POST',
+        url: `/api/v1/courses/${courseId}/submit`,
+        headers: accounts.teacher.headers
+      })
+    ).statusCode,
+    200
+  )
+  assert.equal(
+    (
+      await app.inject({
+        method: 'POST',
+        url: `/api/v1/admin/course-reviews/${courseId}`,
+        headers: accounts.administrator.headers,
+        payload: { action: 'approve', note: 'Approved for catalog' }
+      })
+    ).statusCode,
+    200
+  )
+
+  const staleList = await app.inject({
+    method: 'GET',
+    url: '/api/v1/courses?search=business',
+    headers: { cookie: 'icp_session=invalid-expired-token' }
+  })
+  assert.equal(staleList.statusCode, 200)
+  assert.deepEqual(
+    staleList.json().data.items.map((item) => item.id),
+    [courseId]
+  )
+  const listCookies = [staleList.headers['set-cookie']].flat().filter(Boolean)
+  assert.ok(listCookies.some((header) => header.startsWith('icp_session=;')))
+
+  const staleDetail = await app.inject({
+    method: 'GET',
+    url: `/api/v1/courses/${courseId}`,
+    headers: { cookie: 'icp_session=invalid-expired-token' }
+  })
+  assert.equal(staleDetail.statusCode, 200)
+  assert.equal(staleDetail.json().data.id, courseId)
+  const detailCookies = [staleDetail.headers['set-cookie']]
+    .flat()
+    .filter(Boolean)
+  assert.ok(detailCookies.some((header) => header.startsWith('icp_session=;')))
+
+  const adminDeepLink = await app.inject({
+    method: 'GET',
+    url: `/api/v1/admin/course-reviews?status=all&courseId=${courseId}&search=business`,
+    headers: accounts.administrator.headers
+  })
+  assert.equal(adminDeepLink.statusCode, 200)
+  assert.deepEqual(
+    adminDeepLink.json().data.items.map((item) => item.course.id),
+    [courseId]
+  )
+  assert.equal(adminDeepLink.json().data.items[0].course.status, 'published')
+
+  const draftCreated = await app.inject({
+    method: 'POST',
+    url: '/api/v1/courses',
+    headers: accounts.teacher.headers,
+    payload: {
+      title: 'Draft Course For All Queue',
+      summary: 'Draft summary.',
+      description: 'Draft description.',
+      level: 'beginner',
+      category: '综合汉语',
+      durationMinutes: 45,
+      priceCents: 0,
+      capacity: 8
+    }
+  })
+  assert.equal(draftCreated.statusCode, 201)
+  const draftCourseId = draftCreated.json().data.id
+
+  const allQueue = await app.inject({
+    method: 'GET',
+    url: '/api/v1/admin/course-reviews?status=all',
+    headers: accounts.administrator.headers
+  })
+  assert.equal(allQueue.statusCode, 200)
+  const allIds = allQueue.json().data.items.map((item) => item.course.id)
+  assert.ok(allIds.includes(courseId))
+  assert.ok(allIds.includes(draftCourseId))
+})

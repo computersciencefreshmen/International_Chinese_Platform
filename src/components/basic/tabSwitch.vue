@@ -1,78 +1,107 @@
 <script setup>
-import { ref, nextTick, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useRoute, useRouter } from 'vue-router'
+
+import CustomModal from '@/components/basic/CustomModal.vue'
 import { useStudentStore, useUserStore } from '@/stores'
+
+const { t } = useI18n()
+const route = useRoute()
 const router = useRouter()
 const studentStore = useStudentStore()
 const userStore = useUserStore()
 
-//引入模态框
-import CustomModal from '@/components/basic/CustomModal.vue'
-
-// 接收props的导航栏参数
 const props = defineProps({
-  tabList: Array,
-  activeTabIndex: Number
-})
-
-// 定义动态高亮tab栏下标
-const isTabActive = ref(props.activeTabIndex)
-
-// 定义动态高亮背景横线
-const bgRef = ref(null)
-
-// 定义tab栏
-const tabRef = ref([])
-
-// 设置高亮背景横线位置
-const placeHightLine = (height, width, top) => {
-  bgRef.value.style.height = height + 'px'
-  bgRef.value.style.width = width + 'px'
-  bgRef.value.style.top = top + 'px'
-}
-
-// 鼠标移入事件
-const handleMouseEnter = (event) => {
-  const { height, width } = event.currentTarget.getBoundingClientRect()
-  const top = event.currentTarget.offsetTop
-  // 设置高亮横线位置
-  placeHightLine(height, width, top)
-}
-
-// 鼠标移出事件
-const handleMouseLeave = () => {
-  // 获取高亮tab栏的位置
-  const { height, width } =
-    tabRef.value[isTabActive.value].getBoundingClientRect()
-  const top = tabRef.value[isTabActive.value].offsetTop
-  // 设置高亮横线位置
-  placeHightLine(height, width, top)
-}
-
-// 监听personalStore.isTabActive的变化
-watch(
-  () => props.activeTabIndex,
-  (value) => {
-    isTabActive.value = value
-    handleMouseLeave() // 监听到变化后，为了让横线移动到高亮tab栏的位置
+  tabList: {
+    type: Array,
+    default: () => []
+  },
+  activeTabIndex: {
+    type: Number,
+    default: 0
   }
-)
-
-// 点击tab栏事件
-const handleTabClick = (index, path) => {
-  isTabActive.value = index // 更新状态
-  router.push(path) // 触发路由跳转
-}
-
-// 首次加载页面时，让横线移动到第一个tab栏的位置
-nextTick(() => {
-  handleMouseLeave()
 })
 
-//定义模态框状态
+const isTabActive = ref(props.activeTabIndex)
+const bgRef = ref(null)
+const tabRef = ref([])
 const showModal = ref(false)
 
-//模态框确认事件
+const placeHighlight = (height, width, top, left) => {
+  if (!bgRef.value) return
+  bgRef.value.style.height = `${height}px`
+  bgRef.value.style.width = `${width}px`
+  bgRef.value.style.top = `${top}px`
+  bgRef.value.style.left = `${left}px`
+}
+
+const resolveElement = (index) => {
+  const entry = tabRef.value?.[index]
+  if (!entry) return null
+  return entry.$el instanceof HTMLElement ? entry.$el : entry
+}
+
+const syncIndicatorToActive = () => {
+  const activeElement = resolveElement(isTabActive.value)
+  if (!activeElement || !bgRef.value) return
+  const { height, width } = activeElement.getBoundingClientRect()
+  placeHighlight(
+    height,
+    width,
+    activeElement.offsetTop,
+    activeElement.offsetLeft
+  )
+}
+
+const handleMouseEnter = (event) => {
+  const element = event.currentTarget
+  if (!(element instanceof HTMLElement)) return
+  const { height, width } = element.getBoundingClientRect()
+  placeHighlight(height, width, element.offsetTop, element.offsetLeft)
+}
+
+const handleMouseLeave = () => {
+  syncIndicatorToActive()
+}
+
+const syncActiveFromRoute = () => {
+  if (!Array.isArray(props.tabList) || props.tabList.length === 0) {
+    isTabActive.value = 0
+    return
+  }
+
+  const matchedIndex = props.tabList.findIndex(
+    (item) => route.path === item.path || route.path.startsWith(`${item.path}/`)
+  )
+  const resolvedIndex =
+    matchedIndex >= 0
+      ? matchedIndex
+      : Math.min(
+          Math.max(Number(props.activeTabIndex || 0), 0),
+          props.tabList.length - 1
+        )
+
+  isTabActive.value = resolvedIndex
+  studentStore.isTabActive = resolvedIndex
+  nextTick(syncIndicatorToActive)
+}
+
+watch(() => route.path, syncActiveFromRoute, { immediate: true })
+watch(
+  () => props.activeTabIndex,
+  () => {
+    syncActiveFromRoute()
+  }
+)
+watch(
+  () => props.tabList,
+  () => {
+    nextTick(syncIndicatorToActive)
+  },
+  { deep: true }
+)
+
 const handleExit = async () => {
   try {
     await userStore.logout()
@@ -84,42 +113,134 @@ const handleExit = async () => {
     await router.replace('/login')
   }
 }
+
+onMounted(() => {
+  nextTick(syncIndicatorToActive)
+  if (typeof window !== 'undefined') {
+    window.addEventListener('resize', syncIndicatorToActive)
+  }
+})
+
+onBeforeUnmount(() => {
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('resize', syncIndicatorToActive)
+  }
+})
 </script>
+
 <template>
-  <nav
-    class="flex flex-col relative border-l-2 border-b-2 rounded-bl-lg overflow-hidden"
-  >
-    <!-- 背景颜色切换 -->
-    <div
-      ref="bgRef"
-      class="absolute top-0 left-0 bg-blue-300 transition-all duration-300 ease-out items-center justify-center -z-10 border-l-8 border-blue-500 opacity-50 rounded-r-lg backdrop-blur-lg"
-    ></div>
-    <div
+  <nav class="center-nav" :aria-label="t('studentCenter.navigationLabel')">
+    <div ref="bgRef" class="center-nav__indicator" aria-hidden="true"></div>
+    <RouterLink
       v-for="(item, index) in props.tabList"
       :key="item.id"
       ref="tabRef"
-      @click="handleTabClick(index, item.path)"
+      :to="item.path"
+      class="center-nav__item"
+      :class="{ 'is-active': isTabActive === index }"
+      :aria-current="isTabActive === index ? 'page' : undefined"
       @mouseenter="handleMouseEnter"
       @mouseleave="handleMouseLeave"
-      class="p-4 ease-linear flex items-center justify-center cursor-pointer font-sans"
+      @click="isTabActive = index"
     >
-      <text>{{ item.name }}</text>
-    </div>
-    <div
+      <span>{{ item.name }}</span>
+    </RouterLink>
+    <button
+      type="button"
+      class="center-nav__item center-nav__logout"
       @click="showModal = true"
       @mouseenter="handleMouseEnter"
       @mouseleave="handleMouseLeave"
-      class="p-4 ease-linear flex items-center justify-center cursor-pointer font-sans"
     >
-      <text>退出登录</text>
-    </div>
+      <span>{{ t('studentCenter.logout') }}</span>
+    </button>
   </nav>
+
   <CustomModal
-    :isVisible="showModal"
+    :is-visible="showModal"
+    :cancel-text="t('modal.cancel')"
+    :confirm-text="t('studentCenter.logoutConfirmButton')"
     @close="showModal = false"
     @confirm="handleExit"
   >
-    <template #content>确定要退出登录吗？</template>
+    <template #title>{{ t('studentCenter.logoutTitle') }}</template>
+    <template #content>{{ t('studentCenter.logoutConfirm') }}</template>
   </CustomModal>
 </template>
-<style scoped></style>
+
+<style scoped>
+.center-nav {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--color-line, rgba(16, 42, 47, 0.16));
+  border-radius: var(--radius-md, 14px);
+  background: var(--color-surface, #fffdf7);
+  box-shadow: var(--shadow-sm);
+}
+
+.center-nav__indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  border-left: 5px solid var(--color-jade, #2f746b);
+  background: rgba(47, 116, 107, 0.12);
+  pointer-events: none;
+  transition:
+    top 220ms ease,
+    left 220ms ease,
+    width 220ms ease,
+    height 220ms ease;
+}
+
+.center-nav__item {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  padding: 12px 14px;
+  color: var(--color-ink, #102a2f);
+  background: transparent;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.center-nav__item.is-active {
+  color: var(--color-jade, #2f746b);
+  font-weight: 700;
+}
+
+.center-nav__logout {
+  color: var(--color-cinnabar, #b64738);
+}
+
+.center-nav__item:focus-visible {
+  outline: 3px solid var(--color-focus, #1769d2);
+  outline-offset: -3px;
+}
+
+@media (max-width: 760px) {
+  .center-nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .center-nav__item {
+    flex: 1 1 auto;
+    min-width: 110px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .center-nav__indicator {
+    transition: none;
+  }
+}
+</style>

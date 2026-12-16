@@ -22,9 +22,14 @@ import CourseCoverUploader from '@/components/course/CourseCoverUploader.vue'
 
 const route = useRoute()
 const router = useRouter()
-const { t } = useI18n()
+const { locale, t } = useI18n()
 const courseFormRef = ref(null)
 const coverUploaderRef = ref(null)
+
+const localizedError = (error, fallbackKey) =>
+  locale.value === 'zh' && error?.response?.data?.msg
+    ? error.response.data.msg
+    : t(fallbackKey)
 
 const course = ref(null)
 const isLoading = ref(false)
@@ -89,49 +94,93 @@ const form = ref({
   capacity: 20
 })
 
-const statusMeta = {
+const statusMeta = computed(() => ({
   draft: {
-    label: '草稿',
-    headline: '继续完善后即可提交审核',
+    label: t('courseDetails.statusMeta.draft.label'),
+    headline: t('courseDetails.statusMeta.draft.headline'),
     className: 'status-draft'
   },
   pending: {
-    label: '审核中',
-    headline: '管理员正在检查课程完整性',
+    label: t('courseDetails.statusMeta.pending.label'),
+    headline: t('courseDetails.statusMeta.pending.headline'),
     className: 'status-pending'
   },
   published: {
-    label: '已发布',
-    headline: '学习者已经可以看到这门课程',
+    label: t('courseDetails.statusMeta.published.label'),
+    headline: t('courseDetails.statusMeta.published.headline'),
     className: 'status-published'
   },
   rejected: {
-    label: '已驳回',
-    headline: '根据审核意见修改后可重新提交',
+    label: t('courseDetails.statusMeta.rejected.label'),
+    headline: t('courseDetails.statusMeta.rejected.headline'),
     className: 'status-rejected'
   },
   archived: {
-    label: '已归档',
-    headline: '课程当前不再对外展示',
+    label: t('courseDetails.statusMeta.archived.label'),
+    headline: t('courseDetails.statusMeta.archived.headline'),
     className: 'status-archived'
   }
-}
+}))
 
-const levelLabels = {
-  beginner: '入门',
-  elementary: '初级',
-  intermediate: '中级',
-  advanced: '高级',
-  all: '全级别'
-}
+const categoryOptions = computed(() => [
+  { label: t('courseCreate.categories.general'), value: '综合汉语' },
+  { label: t('courseCreate.categories.daily'), value: '生活口语' },
+  { label: t('courseCreate.categories.culture'), value: '文化口语' },
+  { label: t('courseCreate.categories.grammar'), value: '语法精讲' },
+  { label: t('courseCreate.categories.hsk'), value: 'HSK 备考' }
+])
 
-const rules = {
-  title: [{ required: true, message: '请输入课程名称', trigger: 'blur' }],
-  summary: [{ required: true, message: '请输入课程简介', trigger: 'blur' }],
-  description: [{ required: true, message: '请输入课程详情', trigger: 'blur' }],
-  category: [{ required: true, message: '请选择课程分类', trigger: 'change' }],
-  level: [{ required: true, message: '请选择适用级别', trigger: 'change' }]
-}
+const levelOptions = computed(() =>
+  ['beginner', 'elementary', 'intermediate', 'advanced', 'all'].map(
+    (value) => ({
+      value,
+      label: t(`courseCreate.levels.${value}`)
+    })
+  )
+)
+
+const levelLabel = (level) =>
+  ['beginner', 'elementary', 'intermediate', 'advanced', 'all'].includes(level)
+    ? t(`courseCreate.levels.${level}`)
+    : level
+
+const rules = computed(() => ({
+  title: [
+    {
+      required: true,
+      message: t('courseDetails.rules.titleRequired'),
+      trigger: 'blur'
+    }
+  ],
+  summary: [
+    {
+      required: true,
+      message: t('courseDetails.rules.summaryRequired'),
+      trigger: 'blur'
+    }
+  ],
+  description: [
+    {
+      required: true,
+      message: t('courseDetails.rules.descriptionRequired'),
+      trigger: 'blur'
+    }
+  ],
+  category: [
+    {
+      required: true,
+      message: t('courseDetails.rules.categoryRequired'),
+      trigger: 'change'
+    }
+  ],
+  level: [
+    {
+      required: true,
+      message: t('courseDetails.rules.levelRequired'),
+      trigger: 'change'
+    }
+  ]
+}))
 
 const courseId = computed(() => {
   const id = route.query.id
@@ -149,9 +198,10 @@ const canEdit = computed(() =>
 
 const currentStatus = computed(
   () =>
-    statusMeta[course.value?.status] || {
-      label: course.value?.status || '未知',
-      headline: '请刷新后查看最新状态',
+    statusMeta.value[course.value?.status] || {
+      label:
+        course.value?.status || t('courseDetails.statusMeta.unknown.label'),
+      headline: t('courseDetails.statusMeta.unknown.headline'),
       className: 'status-archived'
     }
 )
@@ -209,8 +259,10 @@ const loadAssignments = async () => {
     }
   } catch (error) {
     assignments.value = []
-    assignmentError.value =
-      error?.response?.data?.msg || '作业列表加载失败，请稍后重试'
+    assignmentError.value = localizedError(
+      error,
+      'courseDetails.errors.loadAssignments'
+    )
   } finally {
     isLoadingAssignments.value = false
   }
@@ -227,15 +279,17 @@ const loadCourse = async () => {
           query: { ...route.query, id: linkedAssignment.courseId }
         })
       } catch (error) {
-        errorMessage.value =
-          error?.response?.data?.msg || '无法定位该作业所属课程'
+        errorMessage.value = localizedError(
+          error,
+          'courseDetails.errors.locateCourse'
+        )
       } finally {
         isLoading.value = false
       }
       return
     }
 
-    errorMessage.value = '缺少课程 ID，请从课程列表重新进入'
+    errorMessage.value = t('courseDetails.errors.missingCourseId')
     return
   }
 
@@ -251,8 +305,10 @@ const loadCourse = async () => {
   } catch (error) {
     course.value = null
     assignments.value = []
-    errorMessage.value =
-      error?.response?.data?.msg || '课程详情加载失败，请稍后重试'
+    errorMessage.value = localizedError(
+      error,
+      'courseDetails.errors.loadCourse'
+    )
   } finally {
     isLoading.value = false
   }
@@ -287,7 +343,7 @@ const buildPayload = () => {
 
 const validateForm = async () => {
   const isValid = await courseFormRef.value?.validate().catch(() => false)
-  if (!isValid) ElMessage.warning('请先完善课程信息')
+  if (!isValid) ElMessage.warning(t('courseDetails.errors.incompleteForm'))
   return isValid
 }
 
@@ -329,7 +385,7 @@ const saveChanges = async ({ quiet = false } = {}) => {
     }
   }
 
-  if (!quiet) ElMessage.success('课程修改已保存')
+  if (!quiet) ElMessage.success(t('courseDetails.messages.courseSaved'))
   return updated
 }
 
@@ -340,7 +396,9 @@ const handleSave = async () => {
     const updated = await saveChanges()
     if (updated) isEditing.value = false
   } catch (error) {
-    if (!error?.messageShown) ElMessage.error('保存失败，请稍后重试')
+    if (!error?.messageShown) {
+      ElMessage.error(t('courseDetails.errors.saveCourse'))
+    }
   } finally {
     isSaving.value = false
   }
@@ -357,10 +415,14 @@ const handleSubmit = async () => {
     fillForm(course.value)
     isEditing.value = false
     ElMessage.success(
-      course.value.status === 'pending' ? '课程已提交审核' : '课程状态已更新'
+      course.value.status === 'pending'
+        ? t('courseDetails.messages.courseSubmitted')
+        : t('courseDetails.messages.courseStatusUpdated')
     )
   } catch (error) {
-    if (!error?.messageShown) ElMessage.error('提交失败，请稍后重试')
+    if (!error?.messageShown) {
+      ElMessage.error(t('courseDetails.errors.submitCourse'))
+    }
   } finally {
     isSaving.value = false
   }
@@ -391,7 +453,7 @@ const formatDate = (value) => {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return value
 
-  return new Intl.DateTimeFormat('zh-CN', {
+  return new Intl.DateTimeFormat(locale.value === 'zh' ? 'zh-CN' : 'en-US', {
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
@@ -401,7 +463,7 @@ const formatDate = (value) => {
 }
 
 const formatPrice = (priceCents) =>
-  new Intl.NumberFormat('zh-CN', {
+  new Intl.NumberFormat(locale.value === 'zh' ? 'zh-CN' : 'en-US', {
     style: 'currency',
     currency: 'CNY',
     maximumFractionDigits: 2
@@ -437,7 +499,7 @@ const openEditAssignment = async (item) => {
     assignmentEditorOpen.value = true
   } catch (error) {
     ElMessage.error(
-      error?.response?.data?.msg || '作业内容加载失败，请稍后重试'
+      localizedError(error, 'courseDetails.errors.loadAssignmentDetail')
     )
   } finally {
     isSavingAssignment.value = false
@@ -463,7 +525,7 @@ const addQuestion = (type = 'single_choice') => {
 
 const removeQuestion = (index) => {
   if (assignmentForm.value.questions.length <= 1) {
-    ElMessage.warning('一份作业至少需要一道题')
+    ElMessage.warning(t('courseDetails.errors.minOneQuestion'))
     return
   }
   assignmentForm.value.questions.splice(index, 1)
@@ -475,7 +537,7 @@ const addOption = (question) => {
 
 const removeOption = (question, index) => {
   if (question.options.length <= 2) {
-    ElMessage.warning('选择题至少需要两个选项')
+    ElMessage.warning(t('courseDetails.errors.minTwoOptions'))
     return
   }
   const removed = question.options[index]
@@ -491,36 +553,46 @@ const removeOption = (question, index) => {
 
 const validateAssignment = () => {
   if (!assignmentForm.value.title.trim()) {
-    ElMessage.warning('请填写作业名称')
+    ElMessage.warning(t('courseDetails.errors.assignmentTitleRequired'))
     return false
   }
   if (!assignmentForm.value.questions.length) {
-    ElMessage.warning('请至少添加一道题')
+    ElMessage.warning(t('courseDetails.errors.assignmentQuestionsRequired'))
     return false
   }
 
   for (const [index, question] of assignmentForm.value.questions.entries()) {
-    const prefix = `第 ${index + 1} 题`
+    const prefix = t('courseDetails.editor.questionPrefix', {
+      index: index + 1
+    })
     if (!question.prompt.trim()) {
-      ElMessage.warning(`${prefix}还没有填写题干`)
+      ElMessage.warning(
+        t('courseDetails.errors.questionPromptRequired', { prefix })
+      )
       return false
     }
     if (
       !Number.isFinite(Number(question.points)) ||
       Number(question.points) <= 0
     ) {
-      ElMessage.warning(`${prefix}的分值必须大于 0`)
+      ElMessage.warning(
+        t('courseDetails.errors.questionPointsPositive', { prefix })
+      )
       return false
     }
     if (question.type === 'text') continue
 
     const options = question.options.map((option) => option.trim())
     if (options.length < 2 || options.some((option) => !option)) {
-      ElMessage.warning(`${prefix}至少需要两个完整选项`)
+      ElMessage.warning(
+        t('courseDetails.errors.questionOptionsIncomplete', { prefix })
+      )
       return false
     }
     if (new Set(options).size !== options.length) {
-      ElMessage.warning(`${prefix}存在重复选项`)
+      ElMessage.warning(
+        t('courseDetails.errors.questionOptionsDuplicate', { prefix })
+      )
       return false
     }
     if (
@@ -531,7 +603,9 @@ const validateAssignment = () => {
           : ''
       )
     ) {
-      ElMessage.warning(`${prefix}还没有选择正确答案`)
+      ElMessage.warning(
+        t('courseDetails.errors.singleChoiceAnswerRequired', { prefix })
+      )
       return false
     }
     if (
@@ -543,13 +617,15 @@ const validateAssignment = () => {
             typeof answer !== 'string' || !options.includes(answer.trim())
         ))
     ) {
-      ElMessage.warning(`${prefix}还没有设置完整的正确答案`)
+      ElMessage.warning(
+        t('courseDetails.errors.multipleChoiceAnswerRequired', { prefix })
+      )
       return false
     }
   }
 
   if (assignmentTotalPoints.value <= 0) {
-    ElMessage.warning('作业满分必须大于 0')
+    ElMessage.warning(t('courseDetails.errors.maxScorePositive'))
     return false
   }
   return true
@@ -589,16 +665,16 @@ const saveAssignment = async () => {
         editingAssignmentId.value,
         buildAssignmentPayload()
       )
-      ElMessage.success('作业草稿已更新')
+      ElMessage.success(t('courseDetails.messages.assignmentUpdated'))
     } else {
       await createAssignment(courseId.value, buildAssignmentPayload())
-      ElMessage.success('作业草稿已创建')
+      ElMessage.success(t('courseDetails.messages.assignmentCreated'))
     }
     assignmentEditorOpen.value = false
     await loadAssignments()
   } catch (error) {
     ElMessage.error(
-      error?.response?.data?.msg || '作业草稿保存失败，请稍后重试'
+      localizedError(error, 'courseDetails.errors.saveAssignment')
     )
   } finally {
     isSavingAssignment.value = false
@@ -608,9 +684,12 @@ const saveAssignment = async () => {
 const handlePublishAssignment = async (item) => {
   try {
     await ElMessageBox.confirm(
-      `发布「${item.title}」后，题目和答案将锁定，学生即可查看。`,
-      '确认发布作业',
-      { confirmButtonText: '确认发布', cancelButtonText: '再检查一下' }
+      t('courseDetails.confirmations.publishBody', { title: item.title }),
+      t('courseDetails.confirmations.publishTitle'),
+      {
+        confirmButtonText: t('courseDetails.confirmations.publishConfirm'),
+        cancelButtonText: t('courseDetails.confirmations.publishCancel')
+      }
     )
   } catch {
     return
@@ -619,10 +698,12 @@ const handlePublishAssignment = async (item) => {
   isSavingAssignment.value = true
   try {
     await publishAssignment(item.id)
-    ElMessage.success('作业已发布，学生端已同步')
+    ElMessage.success(t('courseDetails.messages.assignmentPublished'))
     await loadAssignments()
   } catch (error) {
-    ElMessage.error(error?.response?.data?.msg || '作业发布失败，请稍后重试')
+    ElMessage.error(
+      localizedError(error, 'courseDetails.errors.publishAssignment')
+    )
   } finally {
     isSavingAssignment.value = false
   }
@@ -631,9 +712,12 @@ const handlePublishAssignment = async (item) => {
 const handleCloseAssignment = async (item) => {
   try {
     await ElMessageBox.confirm(
-      `关闭「${item.title}」后，学生不能再保存或提交答案，但已有提交仍可批阅。`,
-      '确认关闭作业',
-      { confirmButtonText: '确认关闭', cancelButtonText: '暂不关闭' }
+      t('courseDetails.confirmations.closeBody', { title: item.title }),
+      t('courseDetails.confirmations.closeTitle'),
+      {
+        confirmButtonText: t('courseDetails.confirmations.closeConfirm'),
+        cancelButtonText: t('courseDetails.confirmations.closeCancel')
+      }
     )
   } catch {
     return
@@ -642,10 +726,12 @@ const handleCloseAssignment = async (item) => {
   isSavingAssignment.value = true
   try {
     await closeAssignment(item.id)
-    ElMessage.success('作业已关闭，已有提交仍保留')
+    ElMessage.success(t('courseDetails.messages.assignmentClosed'))
     await loadAssignments()
   } catch (error) {
-    ElMessage.error(error?.response?.data?.msg || '作业关闭失败，请稍后重试')
+    ElMessage.error(
+      localizedError(error, 'courseDetails.errors.closeAssignment')
+    )
   } finally {
     isSavingAssignment.value = false
   }
@@ -675,8 +761,10 @@ const openSubmissionReview = async (item) => {
       ])
     )
   } catch (error) {
-    submissionError.value =
-      error?.response?.data?.msg || '提交记录加载失败，请稍后重试'
+    submissionError.value = localizedError(
+      error,
+      'courseDetails.errors.loadSubmissions'
+    )
   } finally {
     isLoadingSubmissions.value = false
   }
@@ -687,7 +775,7 @@ const handleGradeSubmission = async (submission) => {
   const score = Number(draft?.score)
   const maxScore = Number(selectedAssignmentDetail.value?.maxScore || 0)
   if (!Number.isFinite(score) || score < 0 || score > maxScore) {
-    ElMessage.warning(`得分应在 0 至 ${maxScore} 之间`)
+    ElMessage.warning(t('courseDetails.errors.scoreRange', { max: maxScore }))
     return
   }
 
@@ -699,34 +787,49 @@ const handleGradeSubmission = async (submission) => {
     })
     const index = submissions.value.findIndex((item) => item.id === graded.id)
     if (index >= 0) submissions.value[index] = graded
-    ElMessage.success('评分与反馈已发送给学生')
+    ElMessage.success(t('courseDetails.messages.gradeSent'))
   } catch (error) {
-    ElMessage.error(error?.response?.data?.msg || '批阅保存失败，请稍后重试')
+    ElMessage.error(
+      localizedError(error, 'courseDetails.errors.gradeSubmission')
+    )
   } finally {
     gradingSubmissionId.value = ''
   }
 }
 
 const assignmentStatusLabel = (status) =>
-  ({ draft: '草稿', published: '已发布', closed: '已关闭' })[status] || status
+  ['draft', 'published', 'closed'].includes(status)
+    ? t(`courseDetails.assignments.statuses.${status}`)
+    : status
 
 const assignmentStatusNote = (item) => {
-  if (item.status === 'draft') return '仅你可见，可继续编辑题目与答案'
-  if (item.status === 'closed') return '停止接收新答案，已有提交仍可继续批阅'
-  if (course.value?.status !== 'published') {
-    return '作业已发布；课程通过审核后学生可见'
+  if (item.status === 'draft') {
+    return t('courseDetails.assignments.notes.draft')
   }
-  return '学生可见，题目内容已锁定'
+  if (item.status === 'closed') {
+    return t('courseDetails.assignments.notes.closed')
+  }
+  if (course.value?.status !== 'published') {
+    return t('courseDetails.assignments.notes.unpublishedCourse')
+  }
+  return t('courseDetails.assignments.notes.published')
 }
 
 const questionTypeLabel = (type) =>
-  ({ single_choice: '单选题', multiple_choice: '多选题', text: '文本题' })[
-    type
-  ] || type
+  ['single_choice', 'multiple_choice', 'text'].includes(type)
+    ? t(`courseDetails.assignments.questionTypes.${type}`)
+    : type
 
 const formatAnswer = (answer) => {
-  if (Array.isArray(answer)) return answer.length ? answer.join('、') : '未作答'
-  return typeof answer === 'string' && answer.trim() ? answer : '未作答'
+  const separator = locale.value === 'zh' ? '、' : ', '
+  if (Array.isArray(answer)) {
+    return answer.length
+      ? answer.join(separator)
+      : t('courseDetails.assignments.unanswered')
+  }
+  return typeof answer === 'string' && answer.trim()
+    ? answer
+    : t('courseDetails.assignments.unanswered')
 }
 
 const disabledDueDate = (date) =>
@@ -737,22 +840,22 @@ watch(courseId, loadCourse)
 </script>
 
 <template>
-  <main class="course-details mt-36 mx-auto overflow-hidden rounded-[28px]">
-    <div v-if="isLoading" class="loading-panel">
+  <section class="course-details mx-auto overflow-hidden rounded-[28px]">
+    <div v-if="isLoading" class="loading-panel" aria-live="polite">
       <el-skeleton animated :rows="9" />
     </div>
 
     <div v-else-if="errorMessage" class="error-panel" role="alert">
       <span aria-hidden="true">!</span>
-      <h1>无法打开课程</h1>
+      <h1>{{ t('courseDetails.header.errorTitle') }}</h1>
       <p>{{ errorMessage }}</p>
       <div>
-        <el-button @click="router.push('/teacher/onlineCourses')"
-          >返回列表</el-button
-        >
-        <el-button v-if="courseId" type="primary" @click="loadCourse"
-          >重新加载</el-button
-        >
+        <el-button @click="router.push('/teacher/onlineCourses')">
+          {{ t('courseDetails.header.backToList') }}
+        </el-button>
+        <el-button v-if="courseId" type="primary" @click="loadCourse">
+          {{ t('courseDetails.header.reload') }}
+        </el-button>
       </div>
     </div>
 
@@ -761,7 +864,7 @@ watch(courseId, loadCourse)
         <button
           type="button"
           class="back-button"
-          aria-label="返回课程列表"
+          :aria-label="t('courseDetails.header.backAria')"
           @click="router.push('/teacher/onlineCourses')"
         >
           ←
@@ -777,14 +880,20 @@ watch(courseId, loadCourse)
       </header>
 
       <section v-if="course.status === 'rejected'" class="review-alert">
-        <div class="review-symbol" aria-hidden="true">审</div>
+        <div class="review-symbol" aria-hidden="true">
+          {{ t('courseDetails.review.seal') }}
+        </div>
         <div>
-          <p>管理员审核意见</p>
+          <p>{{ t('courseDetails.review.title') }}</p>
           <strong>{{
-            reviewNote || '课程被退回，请完善内容后重新提交。'
+            reviewNote || t('courseDetails.review.fallbackNote')
           }}</strong>
           <small v-if="course.latestReview?.createdAt">
-            审核时间：{{ formatDate(course.latestReview.createdAt) }}
+            {{
+              t('courseDetails.review.reviewedAt', {
+                date: formatDate(course.latestReview.createdAt)
+              })
+            }}
           </small>
         </div>
       </section>
@@ -801,41 +910,53 @@ watch(courseId, loadCourse)
               <small>INTERNATIONAL CHINESE COURSE</small>
               <strong>{{ course.title }}</strong>
               <span
-                >{{ course.category }} · {{ levelLabels[course.level] }}</span
+                >{{ course.category }} · {{ levelLabel(course.level) }}</span
               >
             </div>
           </div>
 
           <div v-if="!isEditing" class="content-sheet">
             <p class="section-label">COURSE OVERVIEW</p>
-            <h2>{{ course.summary || '暂未填写课程简介' }}</h2>
+            <h2>
+              {{ course.summary || t('courseDetails.overview.noSummary') }}
+            </h2>
             <p class="description-text">
-              {{ course.description || '暂未填写课程详情。' }}
+              {{
+                course.description || t('courseDetails.overview.noDescription')
+              }}
             </p>
 
             <div class="fact-grid">
               <div>
-                <span>课程分类</span>
+                <span>{{ t('courseDetails.overview.category') }}</span>
                 <strong>{{ course.category }}</strong>
               </div>
               <div>
-                <span>适用级别</span>
-                <strong>{{ levelLabels[course.level] || course.level }}</strong>
+                <span>{{ t('courseDetails.overview.level') }}</span>
+                <strong>{{ levelLabel(course.level) }}</strong>
               </div>
               <div>
-                <span>单课时长</span>
-                <strong>{{ course.durationMinutes }} 分钟</strong>
+                <span>{{ t('courseDetails.overview.duration') }}</span>
+                <strong>{{
+                  t('courseDetails.overview.minutes', {
+                    count: course.durationMinutes
+                  })
+                }}</strong>
               </div>
               <div>
-                <span>班级容量</span>
-                <strong>{{ course.capacity }} 人</strong>
+                <span>{{ t('courseDetails.overview.capacity') }}</span>
+                <strong>{{
+                  t('courseDetails.overview.capacityUnit', {
+                    count: course.capacity
+                  })
+                }}</strong>
               </div>
               <div>
-                <span>课程价格</span>
+                <span>{{ t('courseDetails.overview.price') }}</span>
                 <strong>{{ formatPrice(course.priceCents) }}</strong>
               </div>
               <div>
-                <span>最近更新</span>
+                <span>{{ t('courseDetails.overview.updatedAt') }}</span>
                 <strong>{{ formatDate(course.updatedAt) }}</strong>
               </div>
             </div>
@@ -848,12 +969,14 @@ watch(courseId, loadCourse)
                 <h2>
                   {{
                     course.status === 'rejected'
-                      ? '根据审核意见修改课程'
-                      : '编辑课程草稿'
+                      ? t('courseDetails.edit.reviseTitle')
+                      : t('courseDetails.edit.draftTitle')
                   }}
                 </h2>
               </div>
-              <el-button text @click="cancelEditing">取消编辑</el-button>
+              <el-button text @click="cancelEditing">{{
+                t('courseDetails.edit.cancel')
+              }}</el-button>
             </div>
 
             <el-form
@@ -864,7 +987,11 @@ watch(courseId, loadCourse)
               size="large"
             >
               <div class="edit-grid">
-                <el-form-item class="span-two" label="课程名称" prop="title">
+                <el-form-item
+                  class="span-two"
+                  :label="t('courseDetails.edit.title')"
+                  prop="title"
+                >
                   <el-input
                     v-model="form.title"
                     maxlength="160"
@@ -873,7 +1000,7 @@ watch(courseId, loadCourse)
                 </el-form-item>
                 <el-form-item
                   class="span-two"
-                  label="一句话简介"
+                  :label="t('courseDetails.edit.summary')"
                   prop="summary"
                 >
                   <el-input
@@ -882,30 +1009,38 @@ watch(courseId, loadCourse)
                     show-word-limit
                   />
                 </el-form-item>
-                <el-form-item label="课程分类" prop="category">
+                <el-form-item
+                  :label="t('courseDetails.edit.category')"
+                  prop="category"
+                >
                   <el-select
                     v-model="form.category"
                     class="w-full"
                     allow-create
                     filterable
                   >
-                    <el-option label="综合汉语" value="综合汉语" />
-                    <el-option label="生活口语" value="生活口语" />
-                    <el-option label="文化口语" value="文化口语" />
-                    <el-option label="语法精讲" value="语法精讲" />
-                    <el-option label="HSK 备考" value="HSK 备考" />
+                    <el-option
+                      v-for="option in categoryOptions"
+                      :key="option.value"
+                      :label="option.label"
+                      :value="option.value"
+                    />
                   </el-select>
                 </el-form-item>
-                <el-form-item label="适用级别" prop="level">
+                <el-form-item
+                  :label="t('courseDetails.edit.level')"
+                  prop="level"
+                >
                   <el-select v-model="form.level" class="w-full">
-                    <el-option label="入门" value="beginner" />
-                    <el-option label="初级" value="elementary" />
-                    <el-option label="中级" value="intermediate" />
-                    <el-option label="高级" value="advanced" />
-                    <el-option label="全级别" value="all" />
+                    <el-option
+                      v-for="option in levelOptions"
+                      :key="option.value"
+                      :label="option.label"
+                      :value="option.value"
+                    />
                   </el-select>
                 </el-form-item>
-                <el-form-item label="单课时长（分钟）">
+                <el-form-item :label="t('courseDetails.edit.duration')">
                   <el-input-number
                     v-model="form.durationMinutes"
                     :min="1"
@@ -913,7 +1048,7 @@ watch(courseId, loadCourse)
                     class="number-input"
                   />
                 </el-form-item>
-                <el-form-item label="课程价格（元）">
+                <el-form-item :label="t('courseDetails.edit.price')">
                   <el-input-number
                     v-model="form.priceYuan"
                     :min="0"
@@ -922,7 +1057,7 @@ watch(courseId, loadCourse)
                     class="number-input"
                   />
                 </el-form-item>
-                <el-form-item label="班级容量（人）">
+                <el-form-item :label="t('courseDetails.edit.capacity')">
                   <el-input-number
                     v-model="form.capacity"
                     :min="1"
@@ -942,7 +1077,7 @@ watch(courseId, loadCourse)
                 </div>
                 <el-form-item
                   class="span-two"
-                  label="课程详情"
+                  :label="t('courseDetails.edit.description')"
                   prop="description"
                 >
                   <el-input
@@ -968,25 +1103,45 @@ watch(courseId, loadCourse)
                 :alt="course.teacher.displayName"
               />
               <span v-else class="avatar-fallback" aria-hidden="true">
-                {{ course.teacher?.displayName?.slice(0, 1) || '师' }}
+                {{
+                  course.teacher?.displayName?.slice(0, 1) ||
+                  t('courseDetails.sidebar.avatarFallback')
+                }}
               </span>
               <div>
-                <h2>{{ course.teacher?.displayName || '授课教师' }}</h2>
-                <p>{{ course.teacher?.title || '国际中文教师' }}</p>
+                <h2>
+                  {{
+                    course.teacher?.displayName ||
+                    t('courseDetails.sidebar.teacherFallback')
+                  }}
+                </h2>
+                <p>
+                  {{
+                    course.teacher?.title ||
+                    t('courseDetails.sidebar.titleFallback')
+                  }}
+                </p>
               </div>
             </div>
             <dl>
               <div>
-                <dt>任教院校</dt>
-                <dd>{{ course.teacher?.school || '暂未填写' }}</dd>
+                <dt>{{ t('courseDetails.sidebar.school') }}</dt>
+                <dd>
+                  {{
+                    course.teacher?.school ||
+                    t('courseDetails.sidebar.schoolMissing')
+                  }}
+                </dd>
               </div>
               <div>
-                <dt>综合评分</dt>
+                <dt>{{ t('courseDetails.sidebar.rating') }}</dt>
                 <dd>
                   {{
                     course.teacher?.rating
-                      ? `${course.teacher.rating} / 5.0`
-                      : '暂无评分'
+                      ? t('courseDetails.sidebar.ratingFormat', {
+                          rating: course.teacher.rating
+                        })
+                      : t('courseDetails.sidebar.ratingMissing')
                   }}
                 </dd>
               </div>
@@ -996,9 +1151,9 @@ watch(courseId, loadCourse)
           <section class="timeline-card">
             <p class="section-label">STATUS HISTORY</p>
             <div class="timeline-item active">
-              <span></span>
+              <span aria-hidden="true"></span>
               <div>
-                <strong>创建课程</strong>
+                <strong>{{ t('courseDetails.sidebar.created') }}</strong>
                 <small>{{ formatDate(course.createdAt) }}</small>
               </div>
             </div>
@@ -1006,12 +1161,12 @@ watch(courseId, loadCourse)
               class="timeline-item"
               :class="{ active: course.status !== 'draft' }"
             >
-              <span></span>
+              <span aria-hidden="true"></span>
               <div>
-                <strong>提交审核</strong>
+                <strong>{{ t('courseDetails.sidebar.submitted') }}</strong>
                 <small>{{
                   course.status === 'draft'
-                    ? '尚未提交'
+                    ? t('courseDetails.sidebar.notSubmitted')
                     : formatDate(course.updatedAt)
                 }}</small>
               </div>
@@ -1022,10 +1177,12 @@ watch(courseId, loadCourse)
                 active: ['published', 'rejected'].includes(course.status)
               }"
             >
-              <span></span>
+              <span aria-hidden="true"></span>
               <div>
                 <strong>{{
-                  course.status === 'rejected' ? '退回修改' : '审核发布'
+                  course.status === 'rejected'
+                    ? t('courseDetails.sidebar.returned')
+                    : t('courseDetails.sidebar.reviewed')
                 }}</strong>
                 <small>
                   {{
@@ -1035,7 +1192,7 @@ watch(courseId, loadCourse)
                             course.latestReview?.createdAt ||
                             course.updatedAt
                         )
-                      : '等待审核结果'
+                      : t('courseDetails.sidebar.awaitingReview')
                   }}
                 </small>
               </div>
@@ -1048,19 +1205,17 @@ watch(courseId, loadCourse)
         <header class="studio-heading">
           <div>
             <p class="section-label">ASSIGNMENT WORKFLOW</p>
-            <h2>作业与批阅工作台</h2>
-            <p>
-              课程所有权已由服务端校验；草稿仅你可见，发布后学生端实时同步。
-            </p>
+            <h2>{{ t('courseDetails.assignments.title') }}</h2>
+            <p>{{ t('courseDetails.assignments.subtitle') }}</p>
           </div>
           <div class="studio-actions">
             <div class="assignment-stat">
               <strong>{{ assignments.length }}</strong>
-              <span>全部作业</span>
+              <span>{{ t('courseDetails.assignments.total') }}</span>
             </div>
             <div class="assignment-stat">
               <strong>{{ publishedAssignmentCount }}</strong>
-              <span>已发布</span>
+              <span>{{ t('courseDetails.assignments.published') }}</span>
             </div>
             <el-button
               type="primary"
@@ -1068,35 +1223,43 @@ watch(courseId, loadCourse)
               :disabled="course.status === 'archived'"
               @click="openCreateAssignment"
             >
-              创建作业
+              {{ t('courseDetails.assignments.create') }}
             </el-button>
           </div>
         </header>
 
-        <div v-if="isLoadingAssignments" class="assignment-loading">
+        <div
+          v-if="isLoadingAssignments"
+          class="assignment-loading"
+          aria-live="polite"
+        >
           <el-skeleton animated :rows="4" />
         </div>
 
         <div v-else-if="assignmentError" class="assignment-error" role="alert">
           <div>
-            <strong>作业列表加载失败</strong>
+            <strong>{{ t('courseDetails.assignments.loadError') }}</strong>
             <span>{{ assignmentError }}</span>
           </div>
-          <el-button @click="loadAssignments">重新加载</el-button>
+          <el-button @click="loadAssignments">{{
+            t('courseDetails.assignments.reload')
+          }}</el-button>
         </div>
 
         <div v-else-if="!assignments.length" class="assignment-empty">
-          <span aria-hidden="true">作</span>
+          <span aria-hidden="true">{{
+            t('courseDetails.assignments.emptyMark')
+          }}</span>
           <div>
-            <h3>为这门课程布置第一份真实作业</h3>
-            <p>支持单选、多选与文本题，发布、提交、评分和反馈完整留痕。</p>
+            <h3>{{ t('courseDetails.assignments.emptyTitle') }}</h3>
+            <p>{{ t('courseDetails.assignments.emptyBody') }}</p>
           </div>
           <el-button
             type="primary"
             :disabled="course.status === 'archived'"
             @click="openCreateAssignment"
           >
-            新建作业草稿
+            {{ t('courseDetails.assignments.createDraft') }}
           </el-button>
         </div>
 
@@ -1115,19 +1278,42 @@ watch(courseId, loadCourse)
               </span>
             </div>
             <h3>{{ item.title }}</h3>
-            <p>{{ item.instructions || '暂未填写作业说明。' }}</p>
+            <p>
+              {{
+                item.instructions ||
+                t('courseDetails.assignments.noInstructions')
+              }}
+            </p>
             <dl>
               <div>
-                <dt>题目</dt>
-                <dd>{{ item.questionCount }} 道</dd>
+                <dt>{{ t('courseDetails.assignments.questionsLabel') }}</dt>
+                <dd>
+                  {{
+                    t('courseDetails.assignments.questionsCount', {
+                      count: item.questionCount
+                    })
+                  }}
+                </dd>
               </div>
               <div>
-                <dt>满分</dt>
-                <dd>{{ item.maxScore }} 分</dd>
+                <dt>{{ t('courseDetails.assignments.maxScoreLabel') }}</dt>
+                <dd>
+                  {{
+                    t('courseDetails.assignments.pointsUnit', {
+                      count: item.maxScore
+                    })
+                  }}
+                </dd>
               </div>
               <div>
-                <dt>截止</dt>
-                <dd>{{ item.dueAt ? formatDate(item.dueAt) : '长期有效' }}</dd>
+                <dt>{{ t('courseDetails.assignments.dueLabel') }}</dt>
+                <dd>
+                  {{
+                    item.dueAt
+                      ? formatDate(item.dueAt)
+                      : t('courseDetails.assignments.noDeadline')
+                  }}
+                </dd>
               </div>
             </dl>
             <small>{{ assignmentStatusNote(item) }}</small>
@@ -1137,7 +1323,7 @@ watch(courseId, loadCourse)
                 :disabled="isSavingAssignment"
                 @click="openEditAssignment(item)"
               >
-                编辑题目
+                {{ t('courseDetails.assignments.editQuestions') }}
               </el-button>
               <el-button
                 v-if="item.status === 'draft'"
@@ -1145,7 +1331,7 @@ watch(courseId, loadCourse)
                 :disabled="isSavingAssignment"
                 @click="handlePublishAssignment(item)"
               >
-                发布
+                {{ t('courseDetails.assignments.publish') }}
               </el-button>
               <template v-else>
                 <el-button
@@ -1153,7 +1339,7 @@ watch(courseId, loadCourse)
                   plain
                   @click="openSubmissionReview(item)"
                 >
-                  查看提交与批阅
+                  {{ t('courseDetails.assignments.reviewSubmissions') }}
                 </el-button>
                 <el-button
                   v-if="item.status === 'published'"
@@ -1162,7 +1348,7 @@ watch(courseId, loadCourse)
                   :disabled="isSavingAssignment"
                   @click="handleCloseAssignment(item)"
                 >
-                  关闭作业
+                  {{ t('courseDetails.assignments.close') }}
                 </el-button>
               </template>
             </footer>
@@ -1179,36 +1365,46 @@ watch(courseId, loadCourse)
         <template #header>
           <div class="drawer-heading">
             <p>ASSIGNMENT BUILDER</p>
-            <h2>{{ editingAssignmentId ? '编辑作业草稿' : '创建课程作业' }}</h2>
+            <h2>
+              {{
+                editingAssignmentId
+                  ? t('courseDetails.editor.editTitle')
+                  : t('courseDetails.editor.createTitle')
+              }}
+            </h2>
           </div>
         </template>
 
         <div class="assignment-form">
           <section class="assignment-basics">
             <el-form label-position="top" size="large">
-              <el-form-item label="作业名称（必填）">
+              <el-form-item :label="t('courseDetails.editor.titleLabel')">
                 <el-input
                   v-model="assignmentForm.title"
                   maxlength="160"
                   show-word-limit
-                  placeholder="例如：第一单元 · 初次见面"
+                  :placeholder="t('courseDetails.editor.titlePlaceholder')"
                 />
               </el-form-item>
-              <el-form-item label="作业说明">
+              <el-form-item
+                :label="t('courseDetails.editor.instructionsLabel')"
+              >
                 <el-input
                   v-model="assignmentForm.instructions"
                   type="textarea"
                   :rows="3"
                   maxlength="10000"
                   show-word-limit
-                  placeholder="说明学习目标、完成方式与注意事项"
+                  :placeholder="
+                    t('courseDetails.editor.instructionsPlaceholder')
+                  "
                 />
               </el-form-item>
-              <el-form-item label="截止时间（可选）">
+              <el-form-item :label="t('courseDetails.editor.dueLabel')">
                 <el-date-picker
                   v-model="assignmentForm.dueAt"
                   type="datetime"
-                  placeholder="未设置则长期有效"
+                  :placeholder="t('courseDetails.editor.duePlaceholder')"
                   :disabled-date="disabledDueDate"
                   class="due-date-picker"
                 />
@@ -1220,11 +1416,11 @@ watch(courseId, loadCourse)
             <header>
               <div>
                 <p>QUESTION SET</p>
-                <h3>题目设计</h3>
+                <h3>{{ t('courseDetails.editor.questionSetTitle') }}</h3>
               </div>
               <div class="score-total">
                 <strong>{{ assignmentTotalPoints }}</strong>
-                <span>自动汇总满分</span>
+                <span>{{ t('courseDetails.editor.autoTotal') }}</span>
               </div>
             </header>
 
@@ -1237,27 +1433,44 @@ watch(courseId, loadCourse)
                 <span>Q{{ String(questionIndex + 1).padStart(2, '0') }}</span>
                 <el-select
                   v-model="question.type"
-                  aria-label="题型"
+                  :aria-label="t('courseDetails.editor.typeAria')"
                   @change="setQuestionType(question)"
                 >
-                  <el-option label="单选题" value="single_choice" />
-                  <el-option label="多选题" value="multiple_choice" />
-                  <el-option label="文本题" value="text" />
+                  <el-option
+                    :label="
+                      t('courseDetails.assignments.questionTypes.single_choice')
+                    "
+                    value="single_choice"
+                  />
+                  <el-option
+                    :label="
+                      t(
+                        'courseDetails.assignments.questionTypes.multiple_choice'
+                      )
+                    "
+                    value="multiple_choice"
+                  />
+                  <el-option
+                    :label="t('courseDetails.assignments.questionTypes.text')"
+                    value="text"
+                  />
                 </el-select>
                 <el-input-number
                   v-model="question.points"
                   :min="0.5"
                   :max="10000"
                   :precision="1"
-                  aria-label="题目分值"
+                  :aria-label="t('courseDetails.editor.pointsAria')"
                 />
-                <span class="points-unit">分</span>
+                <span class="points-unit">{{
+                  t('courseDetails.editor.pointsUnit')
+                }}</span>
                 <el-button
                   text
                   type="danger"
                   @click="removeQuestion(questionIndex)"
                 >
-                  删除
+                  {{ t('courseDetails.editor.deleteQuestion') }}
                 </el-button>
               </div>
 
@@ -1267,11 +1480,12 @@ watch(courseId, loadCourse)
                 :rows="3"
                 maxlength="4000"
                 show-word-limit
-                placeholder="输入题干（必填）"
+                :aria-label="t('courseDetails.editor.promptPlaceholder')"
+                :placeholder="t('courseDetails.editor.promptPlaceholder')"
               />
 
               <div v-if="question.type !== 'text'" class="option-editor">
-                <p>选项与正确答案</p>
+                <p>{{ t('courseDetails.editor.optionsTitle') }}</p>
                 <div
                   v-for="(option, optionIndex) in question.options"
                   :key="`${question._key}-option-${optionIndex}`"
@@ -1281,23 +1495,32 @@ watch(courseId, loadCourse)
                   <el-input
                     v-model="question.options[optionIndex]"
                     maxlength="500"
-                    :placeholder="`选项 ${optionIndex + 1}`"
+                    :aria-label="
+                      t('courseDetails.editor.optionPlaceholder', {
+                        index: optionIndex + 1
+                      })
+                    "
+                    :placeholder="
+                      t('courseDetails.editor.optionPlaceholder', {
+                        index: optionIndex + 1
+                      })
+                    "
                   />
                   <el-button
                     text
                     type="danger"
-                    aria-label="删除选项"
+                    :aria-label="t('courseDetails.editor.deleteOptionAria')"
                     @click="removeOption(question, optionIndex)"
                   >
                     ×
                   </el-button>
                 </div>
                 <el-button text type="primary" @click="addOption(question)">
-                  + 添加选项
+                  {{ t('courseDetails.editor.addOption') }}
                 </el-button>
 
                 <div class="correct-answer">
-                  <label>正确答案</label>
+                  <label>{{ t('courseDetails.editor.correctAnswer') }}</label>
                   <el-radio-group
                     v-if="question.type === 'single_choice'"
                     v-model="question.correctAnswer"
@@ -1325,37 +1548,47 @@ watch(courseId, loadCourse)
               </div>
 
               <div v-else class="reference-answer">
-                <label>参考答案（可选，学生端不会显示）</label>
+                <label>{{
+                  t('courseDetails.editor.referenceAnswerLabel')
+                }}</label>
                 <el-input
                   v-model="question.correctAnswer"
                   type="textarea"
                   :rows="3"
                   maxlength="10000"
-                  placeholder="输入教师批阅时使用的参考答案"
+                  :aria-label="t('courseDetails.editor.referenceAnswerLabel')"
+                  :placeholder="
+                    t('courseDetails.editor.referenceAnswerPlaceholder')
+                  "
                 />
               </div>
 
               <div class="explanation-field">
-                <label>答案解析（可选，教师端留档）</label>
+                <label>{{ t('courseDetails.editor.explanationLabel') }}</label>
                 <el-input
                   v-model="question.explanation"
                   type="textarea"
                   :rows="2"
                   maxlength="4000"
-                  placeholder="记录考查重点或讲评要点"
+                  :aria-label="t('courseDetails.editor.explanationLabel')"
+                  :placeholder="
+                    t('courseDetails.editor.explanationPlaceholder')
+                  "
                 />
               </div>
             </article>
 
             <div class="add-question-bar">
-              <span>添加题型</span>
-              <el-button @click="addQuestion('single_choice')"
-                >单选题</el-button
-              >
-              <el-button @click="addQuestion('multiple_choice')"
-                >多选题</el-button
-              >
-              <el-button @click="addQuestion('text')">文本题</el-button>
+              <span>{{ t('courseDetails.editor.addTypeLabel') }}</span>
+              <el-button @click="addQuestion('single_choice')">{{
+                t('courseDetails.assignments.questionTypes.single_choice')
+              }}</el-button>
+              <el-button @click="addQuestion('multiple_choice')">{{
+                t('courseDetails.assignments.questionTypes.multiple_choice')
+              }}</el-button>
+              <el-button @click="addQuestion('text')">{{
+                t('courseDetails.assignments.questionTypes.text')
+              }}</el-button>
             </div>
           </section>
         </div>
@@ -1363,17 +1596,27 @@ watch(courseId, loadCourse)
         <template #footer>
           <div class="drawer-footer">
             <span>
-              {{ assignmentForm.questions.length }} 道题 · 满分
-              {{ assignmentTotalPoints }} 分
+              {{
+                t('courseDetails.editor.summaryFooter', {
+                  count: assignmentForm.questions.length,
+                  points: assignmentTotalPoints
+                })
+              }}
             </span>
             <div>
-              <el-button @click="assignmentEditorOpen = false">取消</el-button>
+              <el-button @click="assignmentEditorOpen = false">{{
+                t('courseDetails.editor.cancel')
+              }}</el-button>
               <el-button
                 type="primary"
                 :loading="isSavingAssignment"
                 @click="saveAssignment"
               >
-                {{ editingAssignmentId ? '保存修改' : '创建草稿' }}
+                {{
+                  editingAssignmentId
+                    ? t('courseDetails.editor.saveChanges')
+                    : t('courseDetails.editor.createDraft')
+                }}
               </el-button>
             </div>
           </div>
@@ -1388,17 +1631,26 @@ watch(courseId, loadCourse)
         <template #header>
           <div class="drawer-heading">
             <p>SUBMISSION REVIEW</p>
-            <h2>{{ selectedAssignmentDetail?.title || '查看提交与批阅' }}</h2>
+            <h2>
+              {{
+                selectedAssignmentDetail?.title ||
+                t('courseDetails.submissions.fallbackTitle')
+              }}
+            </h2>
           </div>
         </template>
 
-        <div v-if="isLoadingSubmissions" class="review-loading">
+        <div
+          v-if="isLoadingSubmissions"
+          class="review-loading"
+          aria-live="polite"
+        >
           <el-skeleton animated :rows="10" />
         </div>
 
         <div v-else-if="submissionError" class="review-state" role="alert">
-          <span>!</span>
-          <h3>提交记录加载失败</h3>
+          <span aria-hidden="true">!</span>
+          <h3>{{ t('courseDetails.submissions.loadErrorTitle') }}</h3>
           <p>{{ submissionError }}</p>
         </div>
 
@@ -1406,25 +1658,25 @@ watch(courseId, loadCourse)
           <section class="review-overview">
             <div>
               <span>{{ submissions.length }}</span>
-              <small>份有效提交</small>
+              <small>{{ t('courseDetails.submissions.validCount') }}</small>
             </div>
             <div>
               <span>{{ selectedAssignmentDetail.questionCount }}</span>
-              <small>道题目</small>
+              <small>{{ t('courseDetails.submissions.questionCount') }}</small>
             </div>
             <div>
               <span>{{ selectedAssignmentDetail.maxScore }}</span>
-              <small>作业满分</small>
+              <small>{{ t('courseDetails.submissions.maxScore') }}</small>
             </div>
-            <p>
-              只显示已正式提交或已批阅的记录；学生云端草稿不会进入教师批阅队列。
-            </p>
+            <p>{{ t('courseDetails.submissions.hint') }}</p>
           </section>
 
           <div v-if="!submissions.length" class="review-state">
-            <span>阅</span>
-            <h3>还没有学生正式提交</h3>
-            <p>学生提交后，你会收到通知并可在这里逐份评分。</p>
+            <span aria-hidden="true">{{
+              t('courseDetails.submissions.emptyMark')
+            }}</span>
+            <h3>{{ t('courseDetails.submissions.emptyTitle') }}</h3>
+            <p>{{ t('courseDetails.submissions.emptyBody') }}</p>
           </div>
 
           <el-collapse v-else class="submission-list" accordion>
@@ -1438,14 +1690,25 @@ watch(courseId, loadCourse)
                   <span>{{ String(index + 1).padStart(2, '0') }}</span>
                   <div>
                     <strong>
-                      {{ submission.student?.displayName || '学习者' }}
+                      {{
+                        submission.student?.displayName ||
+                        t('courseDetails.submissions.learnerFallback')
+                      }}
                     </strong>
                     <small>
-                      提交于 {{ formatDate(submission.submittedAt) }}
+                      {{
+                        t('courseDetails.submissions.submittedAt', {
+                          date: formatDate(submission.submittedAt)
+                        })
+                      }}
                     </small>
                   </div>
                   <em :data-status="submission.status">
-                    {{ submission.status === 'graded' ? '已批阅' : '待批阅' }}
+                    {{
+                      submission.status === 'graded'
+                        ? t('courseDetails.submissions.graded')
+                        : t('courseDetails.submissions.pending')
+                    }}
                   </em>
                   <b v-if="submission.status === 'graded'">
                     {{ submission.score }} /
@@ -1465,23 +1728,35 @@ watch(courseId, loadCourse)
                     <header>
                       <span>Q{{ questionIndex + 1 }}</span>
                       <strong>{{ questionTypeLabel(question.type) }}</strong>
-                      <em>{{ question.points }} 分</em>
+                      <em>{{
+                        t('courseDetails.submissions.pointsUnit', {
+                          points: question.points
+                        })
+                      }}</em>
                     </header>
                     <h4>{{ question.prompt }}</h4>
                     <div class="answer-comparison">
                       <div>
-                        <label>学生回答</label>
+                        <label>{{
+                          t('courseDetails.submissions.studentAnswer')
+                        }}</label>
                         <p>
                           {{ formatAnswer(submission.answers[question.id]) }}
                         </p>
                       </div>
                       <div>
-                        <label>参考答案</label>
+                        <label>{{
+                          t('courseDetails.submissions.referenceAnswer')
+                        }}</label>
                         <p>{{ formatAnswer(question.correctAnswer) }}</p>
                       </div>
                     </div>
                     <small v-if="question.explanation">
-                      讲评要点：{{ question.explanation }}
+                      {{
+                        t('courseDetails.submissions.explanation', {
+                          text: question.explanation
+                        })
+                      }}
                     </small>
                   </article>
                 </div>
@@ -1491,24 +1766,32 @@ watch(courseId, loadCourse)
                   class="grading-panel"
                 >
                   <div>
-                    <label>得分</label>
+                    <label>{{
+                      t('courseDetails.submissions.scoreLabel')
+                    }}</label>
                     <el-input-number
                       v-model="gradingDrafts[submission.id].score"
                       :min="0"
                       :max="selectedAssignmentDetail.maxScore"
                       :precision="1"
+                      :aria-label="t('courseDetails.submissions.scoreLabel')"
                     />
                     <span>/ {{ selectedAssignmentDetail.maxScore }}</span>
                   </div>
                   <div>
-                    <label>教师反馈</label>
+                    <label>{{
+                      t('courseDetails.submissions.feedbackLabel')
+                    }}</label>
                     <el-input
                       v-model="gradingDrafts[submission.id].feedback"
                       type="textarea"
                       :rows="4"
                       maxlength="5000"
                       show-word-limit
-                      placeholder="给出具体、可执行的学习建议"
+                      :aria-label="t('courseDetails.submissions.feedbackLabel')"
+                      :placeholder="
+                        t('courseDetails.submissions.feedbackPlaceholder')
+                      "
                     />
                   </div>
                   <el-button
@@ -1516,19 +1799,32 @@ watch(courseId, loadCourse)
                     :loading="gradingSubmissionId === submission.id"
                     @click="handleGradeSubmission(submission)"
                   >
-                    提交评分与反馈
+                    {{ t('courseDetails.submissions.submitGrade') }}
                   </el-button>
                 </section>
 
                 <section v-else class="graded-result">
-                  <span>✓</span>
+                  <span aria-hidden="true">✓</span>
                   <div>
                     <strong>
-                      已评分 {{ submission.score }} /
-                      {{ selectedAssignmentDetail.maxScore }}
+                      {{
+                        t('courseDetails.submissions.gradedSummary', {
+                          score: submission.score,
+                          max: selectedAssignmentDetail.maxScore
+                        })
+                      }}
                     </strong>
-                    <p>{{ submission.feedback || '未填写文字反馈。' }}</p>
-                    <small>批阅于 {{ formatDate(submission.gradedAt) }}</small>
+                    <p>
+                      {{
+                        submission.feedback ||
+                        t('courseDetails.submissions.noFeedback')
+                      }}
+                    </p>
+                    <small>{{
+                      t('courseDetails.submissions.gradedAt', {
+                        date: formatDate(submission.gradedAt)
+                      })
+                    }}</small>
                   </div>
                 </section>
               </div>
@@ -1541,44 +1837,51 @@ watch(courseId, loadCourse)
         <div>
           <strong>{{
             course.status === 'rejected'
-              ? '修改完成后重新进入审核队列'
-              : '这门课程仍可继续编辑'
+              ? t('courseDetails.footer.rejectedTitle')
+              : t('courseDetails.footer.draftTitle')
           }}</strong>
           <span>{{
             isEditing
-              ? '请保存修改，或直接保存并提交审核。'
-              : '提交审核后，审核期间不可修改。'
+              ? t('courseDetails.footer.editingHint')
+              : t('courseDetails.footer.viewHint')
           }}</span>
         </div>
         <div>
-          <el-button v-if="!isEditing" size="large" @click="startEditing"
-            >编辑课程</el-button
-          >
+          <el-button v-if="!isEditing" size="large" @click="startEditing">
+            {{ t('courseDetails.footer.editCourse') }}
+          </el-button>
           <el-button
             v-else
             size="large"
             :disabled="isSaving"
             @click="handleSave"
-            >保存修改</el-button
           >
+            {{ t('courseDetails.footer.saveChanges') }}
+          </el-button>
           <el-button
             type="primary"
             size="large"
             :loading="isSaving"
             @click="handleSubmit"
           >
-            {{ course.status === 'rejected' ? '保存并重新提交' : '提交审核' }}
+            {{
+              course.status === 'rejected'
+                ? t('courseDetails.footer.saveAndResubmit')
+                : t('courseDetails.footer.submitForReview')
+            }}
           </el-button>
         </div>
       </footer>
     </template>
-  </main>
+  </section>
 </template>
 
 <style lang="scss" scoped>
 .course-details {
   --ink: #173247;
   --muted: #687e8c;
+  width: 100%;
+  min-width: 0;
   max-width: 1720px;
   color: var(--ink);
   background: #edf8fb;
@@ -2741,7 +3044,29 @@ watch(courseId, loadCourse)
   }
   .sticky-actions > div:last-child {
     display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
     justify-content: flex-end;
+  }
+}
+
+.back-button:focus-visible {
+  outline: 3px solid var(--color-focus, #1769d2);
+  outline-offset: 2px;
+}
+
+.assignment-card footer :deep(.el-button),
+.sticky-actions :deep(.el-button),
+.studio-actions :deep(.el-button),
+.drawer-footer :deep(.el-button),
+.grading-panel :deep(.el-button) {
+  min-height: 44px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .back-button,
+  .assignment-card {
+    transition: none;
   }
 }
 </style>

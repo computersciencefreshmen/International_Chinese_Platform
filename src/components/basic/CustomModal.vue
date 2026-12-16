@@ -1,5 +1,8 @@
 <script setup>
-import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+const { t } = useI18n()
 
 const props = defineProps({
   isVisible: {
@@ -12,13 +15,18 @@ const props = defineProps({
   },
   cancelText: {
     type: String,
-    default: '取消'
+    default: ''
   },
   confirmText: {
     type: String,
-    default: '确认'
+    default: ''
   }
 })
+
+const resolvedCancelText = computed(() => props.cancelText || t('modal.cancel'))
+const resolvedConfirmText = computed(
+  () => props.confirmText || t('modal.confirm')
+)
 
 const emit = defineEmits(['close', 'confirm'])
 const dialogRef = ref(null)
@@ -114,7 +122,7 @@ onBeforeUnmount(() => {
         @keydown="handleKeydown"
       >
         <h2 :id="titleId" class="modal-title">
-          <slot name="title">系统提示</slot>
+          <slot name="title">{{ t('modal.defaultTitle') }}</slot>
         </h2>
         <div class="modal-content">
           <slot name="content"></slot>
@@ -125,14 +133,14 @@ onBeforeUnmount(() => {
             class="modal-button modal-button--secondary"
             @click="close"
           >
-            {{ cancelText }}
+            {{ resolvedCancelText }}
           </button>
           <button
             type="button"
             class="modal-button modal-button--danger"
             @click="emit('confirm')"
           >
-            {{ confirmText }}
+            {{ resolvedConfirmText }}
           </button>
         </div>
       </section>

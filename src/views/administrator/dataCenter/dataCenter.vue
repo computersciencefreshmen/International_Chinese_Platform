@@ -130,12 +130,32 @@ const actionKeys = {
   'course.approved': 'courseApproved',
   'course.rejected': 'courseRejected',
   'appointment.created': 'appointmentCreated',
+  'appointment.requested': 'appointmentRequested',
   'appointment.accepted': 'appointmentAccepted',
   'appointment.rejected': 'appointmentRejected',
   'appointment.cancelled': 'appointmentCancelled',
+  'appointment.completed': 'appointmentCompleted',
+  'assignment.created': 'assignmentCreated',
+  'assignment.updated': 'assignmentUpdated',
+  'assignment.published': 'assignmentPublished',
+  'assignment.closed': 'assignmentClosed',
+  'submission.submitted': 'submissionSubmitted',
+  'submission.graded': 'submissionGraded',
+  'teacher.verification.approved': 'teacherVerificationApproved',
+  'teacher.verification.revoked': 'teacherVerificationRevoked',
+  'teacher.verification.reset': 'teacherVerificationReset',
+  'administrator.bootstrapped': 'administratorBootstrapped',
   'profile.updated': 'profileUpdated',
   'password.updated': 'passwordUpdated'
 }
+const entityKeys = [
+  'course',
+  'appointment',
+  'assignment',
+  'submission',
+  'teacher',
+  'user'
+]
 const getActionLabel = (action) => {
   const key = actionKeys[action]
   return key
@@ -165,7 +185,10 @@ const getActivityDetail = (activity) => {
     })
   }
   if (activity.entityType && activity.entityId) {
-    return activity.entityType + ' · ' + String(activity.entityId).slice(0, 8)
+    const entityLabel = entityKeys.includes(activity.entityType)
+      ? t('administratorOperations.data.entities.' + activity.entityType)
+      : activity.entityType
+    return entityLabel + ' · ' + String(activity.entityId).slice(0, 8)
   }
   return t('administratorOperations.data.activityFallback')
 }
@@ -174,7 +197,7 @@ loadMetrics()
 </script>
 
 <template>
-  <main class="data-center">
+  <section class="data-center">
     <header class="dashboard-header">
       <div>
         <p class="eyebrow">{{ t('administratorOperations.data.eyebrow') }}</p>
@@ -385,7 +408,7 @@ loadMetrics()
         </div>
       </section>
     </template>
-  </main>
+  </section>
 </template>
 
 <style scoped>

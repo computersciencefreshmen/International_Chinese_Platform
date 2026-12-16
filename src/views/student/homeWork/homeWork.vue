@@ -1,6 +1,7 @@
 <script setup>
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
 import {
@@ -13,6 +14,7 @@ import {
 
 const route = useRoute()
 const router = useRouter()
+const { locale, t } = useI18n()
 
 const courses = ref([])
 const assignments = ref([])
@@ -32,8 +34,12 @@ const assignmentError = ref('')
 
 const routeValue = (value) => (Array.isArray(value) ? value[0] : value)
 
-const getErrorMessage = (error, fallback) =>
-  error?.response?.data?.msg || error?.message || fallback
+const getErrorMessage = (error, fallbackKey) =>
+  locale.value === 'zh' && error?.response?.data?.msg
+    ? error.response.data.msg
+    : error?.message && locale.value === 'zh'
+      ? error.message
+      : t(fallbackKey)
 
 const selectedCourse = computed(() =>
   courses.value.find((item) => item.id === selectedCourseId.value)
@@ -53,15 +59,31 @@ const isLocked = computed(() =>
 const statusMeta = computed(() => {
   const status = submission.value?.status
   if (status === 'graded') {
-    return { label: '已批阅', tone: 'graded', note: '教师已完成评分与反馈' }
+    return {
+      label: t('homeWork.statuses.graded.label'),
+      tone: 'graded',
+      note: t('homeWork.statuses.graded.note')
+    }
   }
   if (status === 'submitted') {
-    return { label: '待批阅', tone: 'submitted', note: '作业已正式提交' }
+    return {
+      label: t('homeWork.statuses.submitted.label'),
+      tone: 'submitted',
+      note: t('homeWork.statuses.submitted.note')
+    }
   }
   if (status === 'draft') {
-    return { label: '云端草稿', tone: 'draft', note: '答案已保存至服务器' }
+    return {
+      label: t('homeWork.statuses.draft.label'),
+      tone: 'draft',
+      note: t('homeWork.statuses.draft.note')
+    }
   }
-  return { label: '未开始', tone: 'new', note: '完成后可保存草稿或提交' }
+  return {
+    label: t('homeWork.statuses.new.label'),
+    tone: 'new',
+    note: t('homeWork.statuses.new.note')
+  }
 })
 
 const isAnswered = (question) => {
@@ -80,7 +102,7 @@ const completionPercent = computed(() => {
 })
 
 const dueLabel = computed(() => {
-  if (!assignment.value?.dueAt) return '长期有效'
+  if (!assignment.value?.dueAt) return t('homeWork.noDeadline')
   return formatDate(assignment.value.dueAt)
 })
 
@@ -133,7 +155,7 @@ const loadAssignment = async (assignmentId, { sync = true } = {}) => {
     assignment.value = null
     assignmentError.value = getErrorMessage(
       error,
-      '作业详情加载失败，请稍后重试'
+      'homeWork.detailErrorFallback'
     )
   } finally {
     isLoadingAssignment.value = false
@@ -176,7 +198,7 @@ const loadAssignments = async (
     assignment.value = null
     assignmentError.value = getErrorMessage(
       error,
-      '课程作业加载失败，请稍后重试'
+      'homeWork.assignmentsErrorFallback'
     )
   } finally {
     isLoadingAssignments.value = false
@@ -219,7 +241,7 @@ const initialize = async () => {
 
     await loadAssignments(selectedCourseId.value)
   } catch (error) {
-    pageError.value = getErrorMessage(error, '学习任务加载失败，请稍后重试')
+    pageError.value = getErrorMessage(error, 'homeWork.bootErrorFallback')
   } finally {
     isBooting.value = false
   }
@@ -277,9 +299,9 @@ const handleSave = async () => {
       (item) => item.id === assignment.value.id
     )
     if (summary) summary.submission = saved
-    ElMessage.success('草稿已安全保存到服务器')
+    ElMessage.success(t('homeWork.messages.draftSaved'))
   } catch (error) {
-    ElMessage.error(getErrorMessage(error, '草稿保存失败，请稍后重试'))
+    ElMessage.error(getErrorMessage(error, 'homeWork.messages.saveFailed'))
   } finally {
     isSaving.value = false
   }
@@ -288,15 +310,18 @@ const handleSave = async () => {
 const handleSubmit = async () => {
   if (!assignment.value || isLocked.value) return
   if (completedCount.value !== assignment.value.questions.length) {
-    ElMessage.warning('正式提交前，请完成全部题目')
+    ElMessage.warning(t('homeWork.messages.completeAllWarning'))
     return
   }
 
   try {
     await ElMessageBox.confirm(
-      '提交后答案将锁定，不能再次修改。确认提交这份作业吗？',
-      '确认正式提交',
-      { confirmButtonText: '确认提交', cancelButtonText: '继续检查' }
+      t('homeWork.messages.submitConfirmBody'),
+      t('homeWork.messages.submitConfirmTitle'),
+      {
+        confirmButtonText: t('homeWork.messages.submitConfirmButton'),
+        cancelButtonText: t('homeWork.messages.submitCancelButton')
+      }
     )
   } catch {
     return
@@ -313,9 +338,9 @@ const handleSubmit = async () => {
       (item) => item.id === assignment.value.id
     )
     if (summary) summary.submission = saved
-    ElMessage.success('作业已提交，教师将收到批阅通知')
+    ElMessage.success(t('homeWork.messages.submitted'))
   } catch (error) {
-    ElMessage.error(getErrorMessage(error, '作业提交失败，请稍后重试'))
+    ElMessage.error(getErrorMessage(error, 'homeWork.messages.submitFailed'))
   } finally {
     isSubmitting.value = false
   }
@@ -325,7 +350,7 @@ const formatDate = (value) => {
   if (!value) return '—'
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return value
-  return new Intl.DateTimeFormat('zh-CN', {
+  return new Intl.DateTimeFormat(locale.value === 'zh' ? 'zh-CN' : 'en-US', {
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
@@ -335,42 +360,48 @@ const formatDate = (value) => {
 }
 
 const assignmentStateLabel = (item) => {
-  if (item.submission?.status === 'graded') return '已批阅'
-  if (item.submission?.status === 'submitted') return '待批阅'
-  if (item.submission?.status === 'draft') return '草稿'
-  return '未开始'
+  if (item.submission?.status === 'graded') {
+    return t('homeWork.statuses.graded.label')
+  }
+  if (item.submission?.status === 'submitted') {
+    return t('homeWork.statuses.submitted.label')
+  }
+  if (item.submission?.status === 'draft') {
+    return t('homeWork.statuses.draft.short')
+  }
+  return t('homeWork.statuses.new.label')
 }
 
 const questionTypeLabel = (type) =>
-  ({ single_choice: '单选题', multiple_choice: '多选题', text: '文本题' })[
-    type
-  ] || '题目'
+  ['single_choice', 'multiple_choice', 'text'].includes(type)
+    ? t(`homeWork.questionTypes.${type}`)
+    : t('homeWork.questionTypes.fallback')
 
 onMounted(initialize)
 </script>
 
 <template>
-  <main class="homework-desk">
-    <section class="desk-header">
+  <section class="homework-desk" aria-labelledby="homework-page-title">
+    <header class="desk-header">
       <button
         type="button"
         class="back-button"
-        aria-label="返回上一页"
+        :aria-label="t('homeWork.backAria')"
         @click="router.go(-1)"
       >
         ←
       </button>
       <div class="header-copy">
-        <p>STUDY DESK · 云端作业本</p>
-        <h1>把每一道回答，写进真实学习记录</h1>
+        <p>{{ t('homeWork.eyebrow') }}</p>
+        <h1 id="homework-page-title">{{ t('homeWork.title') }}</h1>
       </div>
       <div class="course-picker">
-        <label for="homework-course">当前课程</label>
+        <label for="homework-course">{{ t('homeWork.currentCourse') }}</label>
         <el-select
           id="homework-course"
           v-model="selectedCourseId"
           :disabled="isBooting || !courses.length"
-          placeholder="选择一门课程"
+          :placeholder="t('homeWork.selectCoursePlaceholder')"
           @change="handleCourseChange"
         >
           <el-option
@@ -381,25 +412,27 @@ onMounted(initialize)
           />
         </el-select>
       </div>
-    </section>
+    </header>
 
-    <section v-if="isBooting" class="state-card">
+    <section v-if="isBooting" class="state-card" aria-live="polite">
       <el-skeleton animated :rows="8" />
     </section>
 
     <section v-else-if="pageError" class="state-card error-state" role="alert">
-      <span>!</span>
-      <h2>学习任务暂时没有打开</h2>
+      <span aria-hidden="true">!</span>
+      <h2>{{ t('homeWork.bootErrorTitle') }}</h2>
       <p>{{ pageError }}</p>
-      <el-button type="primary" @click="initialize">重新加载</el-button>
+      <el-button type="primary" @click="initialize">{{
+        t('homeWork.reload')
+      }}</el-button>
     </section>
 
     <section v-else-if="!courses.length" class="state-card empty-state">
-      <span>课</span>
-      <h2>还没有可学习的课程</h2>
-      <p>课程通过审核并发布后，对应作业会出现在这里。</p>
+      <span aria-hidden="true">{{ t('homeWork.emptyCoursesMark') }}</span>
+      <h2>{{ t('homeWork.emptyCoursesTitle') }}</h2>
+      <p>{{ t('homeWork.emptyCoursesBody') }}</p>
       <el-button type="primary" @click="router.push({ name: 'onlineCourse' })">
-        浏览在线课程
+        {{ t('homeWork.browseCourses') }}
       </el-button>
     </section>
 
@@ -407,29 +440,36 @@ onMounted(initialize)
       <aside class="assignment-rail">
         <div class="rail-heading">
           <div>
-            <p>ASSIGNMENTS</p>
-            <h2>{{ selectedCourse?.title || '课程作业' }}</h2>
+            <p>{{ t('homeWork.railEyebrow') }}</p>
+            <h2>
+              {{ selectedCourse?.title || t('homeWork.railTitleFallback') }}
+            </h2>
           </div>
           <span>{{ assignments.length }}</span>
         </div>
 
-        <div v-if="isLoadingAssignments" class="rail-loading">
+        <div
+          v-if="isLoadingAssignments"
+          class="rail-loading"
+          aria-live="polite"
+        >
           <el-skeleton animated :rows="5" />
         </div>
 
         <div
           v-else-if="assignmentError && !assignments.length"
           class="rail-error"
+          role="alert"
         >
           <p>{{ assignmentError }}</p>
           <el-button text @click="loadAssignments(selectedCourseId)">
-            重试
+            {{ t('homeWork.retry') }}
           </el-button>
         </div>
 
         <div v-else-if="!assignments.length" class="rail-empty">
-          <strong>本课程暂无作业</strong>
-          <span>教师发布学习任务后会自动同步。</span>
+          <strong>{{ t('homeWork.railEmptyTitle') }}</strong>
+          <span>{{ t('homeWork.railEmptyBody') }}</span>
         </div>
 
         <button
@@ -438,6 +478,7 @@ onMounted(initialize)
           type="button"
           class="assignment-ticket"
           :class="{ active: item.id === selectedAssignmentId }"
+          :aria-current="item.id === selectedAssignmentId ? 'true' : undefined"
           @click="selectAssignment(item)"
         >
           <span class="ticket-index">
@@ -446,7 +487,12 @@ onMounted(initialize)
           <span class="ticket-copy">
             <strong>{{ item.title }}</strong>
             <small>
-              {{ item.questionCount }} 题 · {{ item.maxScore }} 分
+              {{
+                t('homeWork.questionMeta', {
+                  questions: item.questionCount,
+                  points: item.maxScore
+                })
+              }}
             </small>
           </span>
           <span class="ticket-state" :data-status="item.submission?.status">
@@ -456,27 +502,31 @@ onMounted(initialize)
       </aside>
 
       <section class="workbook">
-        <div v-if="isLoadingAssignment" class="workbook-loading">
+        <div
+          v-if="isLoadingAssignment"
+          class="workbook-loading"
+          aria-live="polite"
+        >
           <el-skeleton animated :rows="11" />
         </div>
 
         <div v-else-if="assignmentError" class="workbook-state" role="alert">
-          <span>!</span>
-          <h2>作业详情加载失败</h2>
+          <span aria-hidden="true">!</span>
+          <h2>{{ t('homeWork.detailErrorTitle') }}</h2>
           <p>{{ assignmentError }}</p>
           <el-button
             v-if="selectedAssignmentId"
             type="primary"
             @click="loadAssignment(selectedAssignmentId)"
           >
-            重新加载
+            {{ t('homeWork.reload') }}
           </el-button>
         </div>
 
         <div v-else-if="!assignment" class="workbook-state">
-          <span>习</span>
-          <h2>选择一份作业开始学习</h2>
-          <p>你的云端草稿、正式提交和教师反馈都会保留在这里。</p>
+          <span aria-hidden="true">{{ t('homeWork.noSelectionMark') }}</span>
+          <h2>{{ t('homeWork.noSelectionTitle') }}</h2>
+          <p>{{ t('homeWork.noSelectionBody') }}</p>
         </div>
 
         <template v-else>
@@ -486,18 +536,31 @@ onMounted(initialize)
                 <span class="submission-chip" :data-tone="statusMeta.tone">
                   {{ statusMeta.label }}
                 </span>
-                <span>{{ assignment.questionCount }} 道题</span>
-                <span>满分 {{ assignment.maxScore }}</span>
-                <span>截止 {{ dueLabel }}</span>
+                <span>{{
+                  t('homeWork.questionCount', {
+                    count: assignment.questionCount
+                  })
+                }}</span>
+                <span>{{
+                  t('homeWork.maxScore', { score: assignment.maxScore })
+                }}</span>
+                <span>{{ t('homeWork.due', { date: dueLabel }) }}</span>
               </div>
               <h2>{{ assignment.title }}</h2>
-              <p>{{ assignment.instructions || '请认真完成所有题目。' }}</p>
+              <p>
+                {{
+                  assignment.instructions || t('homeWork.defaultInstructions')
+                }}
+              </p>
             </div>
             <div class="progress-seal">
               <strong>{{ completionPercent }}%</strong>
-              <span
-                >{{ completedCount }}/{{ assignment.questionCount }} 完成</span
-              >
+              <span>{{
+                t('homeWork.completedProgress', {
+                  done: completedCount,
+                  total: assignment.questionCount
+                })
+              }}</span>
             </div>
           </header>
 
@@ -507,23 +570,30 @@ onMounted(initialize)
               <span>/ {{ assignment.maxScore }}</span>
             </div>
             <div>
-              <p>TEACHER FEEDBACK · 教师反馈</p>
-              <h3>{{ submission.feedback || '教师暂未留下文字反馈。' }}</h3>
-              <small>批阅于 {{ formatDate(submission.gradedAt) }}</small>
+              <p>{{ t('homeWork.feedbackEyebrow') }}</p>
+              <h3>{{ submission.feedback || t('homeWork.noFeedback') }}</h3>
+              <small>{{
+                t('homeWork.gradedAt', {
+                  date: formatDate(submission.gradedAt)
+                })
+              }}</small>
             </div>
           </section>
 
           <section v-else-if="isLocked" class="locked-note">
             <span aria-hidden="true">✓</span>
             <div>
-              <strong>这份作业已正式提交</strong>
-              <p>答案已锁定，教师批阅后会在此显示分数与反馈。</p>
+              <strong>{{ t('homeWork.lockedTitle') }}</strong>
+              <p>{{ t('homeWork.lockedBody') }}</p>
             </div>
           </section>
 
           <section class="answer-layout">
-            <nav class="question-map" aria-label="题目导航">
-              <p>答题卡</p>
+            <nav
+              class="question-map"
+              :aria-label="t('homeWork.questionNavAria')"
+            >
+              <p>{{ t('homeWork.answerCardTitle') }}</p>
               <button
                 v-for="(question, index) in assignment.questions"
                 :key="question.id"
@@ -532,14 +602,24 @@ onMounted(initialize)
                   active: question.id === activeQuestionId,
                   answered: isAnswered(question)
                 }"
-                :aria-label="`第 ${index + 1} 题${isAnswered(question) ? '，已作答' : ''}`"
+                :aria-current="
+                  question.id === activeQuestionId ? 'true' : undefined
+                "
+                :aria-label="
+                  t('homeWork.questionItemAria', {
+                    index: index + 1,
+                    answered: isAnswered(question)
+                      ? t('homeWork.questionAnsweredSuffix')
+                      : ''
+                  })
+                "
                 @click="selectQuestion(question.id)"
               >
                 {{ index + 1 }}
               </button>
               <div class="map-legend">
-                <span><i></i> 已作答</span>
-                <span><i></i> 当前题</span>
+                <span><i></i> {{ t('homeWork.legendAnswered') }}</span>
+                <span><i></i> {{ t('homeWork.legendCurrent') }}</span>
               </div>
             </nav>
 
@@ -547,12 +627,20 @@ onMounted(initialize)
               <div class="question-heading">
                 <div>
                   <span>
-                    QUESTION
-                    {{ String(activeQuestion.position || 1).padStart(2, '0') }}
+                    {{
+                      t('homeWork.questionEyebrow', {
+                        number: String(activeQuestion.position || 1).padStart(
+                          2,
+                          '0'
+                        )
+                      })
+                    }}
                   </span>
                   <em>{{ questionTypeLabel(activeQuestion.type) }}</em>
                 </div>
-                <strong>{{ activeQuestion.points }} 分</strong>
+                <strong>{{
+                  t('homeWork.points', { points: activeQuestion.points })
+                }}</strong>
               </div>
               <h3>{{ activeQuestion.prompt }}</h3>
 
@@ -598,7 +686,8 @@ onMounted(initialize)
                   maxlength="10000"
                   show-word-limit
                   :disabled="isLocked"
-                  placeholder="在这里组织你的中文表达……"
+                  :aria-label="activeQuestion.prompt"
+                  :placeholder="t('homeWork.textPlaceholder')"
                 />
               </div>
 
@@ -607,7 +696,7 @@ onMounted(initialize)
                   :disabled="activeQuestion.position <= 1"
                   @click="moveQuestion(-1)"
                 >
-                  上一题
+                  {{ t('homeWork.previousQuestion') }}
                 </el-button>
                 <span>{{ statusMeta.note }}</span>
                 <el-button
@@ -616,7 +705,7 @@ onMounted(initialize)
                   "
                   @click="moveQuestion(1)"
                 >
-                  下一题
+                  {{ t('homeWork.nextQuestion') }}
                 </el-button>
               </footer>
             </article>
@@ -625,13 +714,19 @@ onMounted(initialize)
           <footer class="submit-bar">
             <div>
               <strong>
-                {{ isLocked ? '答案已锁定' : '完成后记得正式提交' }}
+                {{
+                  isLocked
+                    ? t('homeWork.lockedSummary')
+                    : t('homeWork.unlockedSummary')
+                }}
               </strong>
               <span>
                 {{
                   isLocked
-                    ? `提交时间：${formatDate(submission.submittedAt)}`
-                    : '保存草稿可跨设备继续；正式提交后不可修改。'
+                    ? t('homeWork.submittedAt', {
+                        date: formatDate(submission.submittedAt)
+                      })
+                    : t('homeWork.draftHint')
                 }}
               </span>
             </div>
@@ -642,7 +737,7 @@ onMounted(initialize)
                 :disabled="isSubmitting"
                 @click="handleSave"
               >
-                保存云端草稿
+                {{ t('homeWork.saveDraft') }}
               </el-button>
               <el-button
                 type="primary"
@@ -651,22 +746,23 @@ onMounted(initialize)
                 :disabled="isSaving"
                 @click="handleSubmit"
               >
-                正式提交作业
+                {{ t('homeWork.submitHomework') }}
               </el-button>
             </div>
           </footer>
         </template>
       </section>
     </section>
-  </main>
+  </section>
 </template>
 
 <style lang="scss" scoped>
 .homework-desk {
   --ink: #153a4b;
-  --muted: #6c8189;
+  --muted: #4f636b;
+  min-width: 0;
   min-height: calc(100vh - 120px);
-  margin: 120px auto 36px;
+  margin: 0 auto;
   overflow: hidden;
   border: 1px solid rgba(21, 58, 75, 0.08);
   border-radius: 30px;
@@ -860,7 +956,7 @@ onMounted(initialize)
     0 12px 24px rgba(44, 98, 105, 0.1);
 }
 .ticket-index {
-  color: #7aa5a5;
+  color: #2d6a6a;
   font-family: Georgia, serif;
   font-size: 13px;
 }
@@ -881,7 +977,7 @@ onMounted(initialize)
   justify-self: start;
   padding: 3px 8px;
   border-radius: 999px;
-  color: #657d84;
+  color: #475d64;
   background: #eef4f4;
   font-size: 10px;
   font-weight: 800;
@@ -970,7 +1066,7 @@ onMounted(initialize)
   font-size: 25px;
 }
 .progress-seal span {
-  color: var(--muted);
+  color: #4a5e66;
   font-size: 10px;
 }
 
@@ -1049,7 +1145,7 @@ onMounted(initialize)
 .question-map {
   align-self: start;
   display: grid;
-  grid-template-columns: repeat(3, 36px);
+  grid-template-columns: repeat(3, 44px);
   gap: 8px;
 }
 .question-map > p {
@@ -1061,14 +1157,21 @@ onMounted(initialize)
   letter-spacing: 0.08em;
 }
 .question-map > button {
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   border: 1px solid #d7e3e2;
   border-radius: 10px;
   color: #60777e;
   background: #fff;
   font-size: 12px;
+  cursor: pointer;
   transition: 150ms ease;
+}
+.question-map > button:focus-visible,
+.assignment-ticket:focus-visible,
+.back-button:focus-visible {
+  outline: 3px solid var(--color-focus, #1769d2);
+  outline-offset: 2px;
 }
 .question-map > button.answered {
   color: #1a665b;
@@ -1116,7 +1219,7 @@ onMounted(initialize)
   justify-content: space-between;
 }
 .question-heading span {
-  color: #5e9797;
+  color: #2d6a6a;
   font-family: Georgia, serif;
   font-size: 11px;
   font-weight: 900;
@@ -1126,7 +1229,7 @@ onMounted(initialize)
   margin-left: 10px;
   padding: 4px 8px;
   border-radius: 999px;
-  color: #6f8288;
+  color: #4a5d63;
   background: #eef4f4;
   font-size: 10px;
   font-style: normal;
@@ -1220,7 +1323,7 @@ onMounted(initialize)
     grid-template-columns: 1fr;
   }
   .question-map {
-    grid-template-columns: repeat(10, 36px);
+    grid-template-columns: repeat(auto-fill, 44px);
   }
   .map-legend {
     display: none;
@@ -1229,7 +1332,6 @@ onMounted(initialize)
 
 @media (max-width: 760px) {
   .homework-desk {
-    margin-top: 92px;
     border-radius: 20px;
   }
   .desk-header {
@@ -1261,11 +1363,11 @@ onMounted(initialize)
     padding: 24px 20px 30px;
   }
   .question-map {
-    grid-template-columns: repeat(7, 34px);
+    grid-template-columns: repeat(auto-fill, 44px);
   }
   .question-map > button {
-    width: 34px;
-    height: 34px;
+    width: 44px;
+    height: 44px;
   }
   .question-paper {
     padding: 26px 20px;
@@ -1277,7 +1379,23 @@ onMounted(initialize)
   }
   .submit-bar > div:last-child {
     display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
     justify-content: flex-end;
+  }
+}
+
+.question-actions :deep(.el-button),
+.submit-bar :deep(.el-button),
+.rail-error :deep(.el-button) {
+  min-height: 44px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .back-button,
+  .assignment-ticket,
+  .question-map > button {
+    transition: none;
   }
 }
 </style>

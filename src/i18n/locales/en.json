@@ -49,7 +49,52 @@
     "notifications": "Notifications",
     "profile": "Profile",
     "logout": "Sign out",
-    "loggingOut": "Signing out…"
+    "loggingOut": "Signing out…",
+    "layouts": {
+      "student": {
+        "roleLabel": "LEARNER SPACE",
+        "navigationLabel": "Learner workspace navigation",
+        "fallbackName": "Learner",
+        "nav": {
+          "home": "Overview",
+          "teachers": "Find teachers",
+          "courses": "Courses",
+          "conversation": "Conversation",
+          "homework": "Assignments"
+        }
+      },
+      "teacher": {
+        "roleLabel": "TEACHING STUDIO",
+        "navigationLabel": "Teacher workspace navigation",
+        "fallbackName": "Teacher",
+        "nav": {
+          "home": "Overview",
+          "requests": "Teaching requests",
+          "courses": "Courses"
+        }
+      },
+      "administrator": {
+        "roleLabel": "PLATFORM ADMIN",
+        "navigationLabel": "Administrator navigation",
+        "fallbackName": "Platform administrator",
+        "nav": {
+          "operations": "Course operations",
+          "reviews": "Review center",
+          "data": "Data center"
+        }
+      }
+    }
+  },
+  "modal": {
+    "defaultTitle": "Notice",
+    "cancel": "Cancel",
+    "confirm": "Confirm"
+  },
+  "input": {
+    "emailDomain": "Email domain",
+    "sendCode": "Send code",
+    "sendingCode": "Sending…",
+    "countdown": "Retry in {seconds}s"
   },
   "roles": {
     "student": {
@@ -658,6 +703,7 @@
       "viewCourse": "View course"
     },
     "appointments": {
+      "allBookings": "All bookings",
       "eyebrow": "Next confirmed lesson",
       "title": "Your next live class",
       "minutes": "{count} min",
@@ -726,9 +772,276 @@
     "errors": {
       "schedule": "Your schedule could not be loaded. Other learning tools are still available.",
       "assignments": "Assignments could not be loaded. Try this section again.",
+      "assignmentsPartial": "Some course assignments could not be loaded. Showing available tasks only.",
       "teachers": "Teacher recommendations could not be loaded. Course discovery still works.",
       "courses": "Course recommendations could not be loaded. Teacher discovery still works.",
       "cancel": "The booking could not be cancelled. Please try again."
+    }
+  },
+  "studentCenter": {
+    "navigationLabel": "Account centre navigation",
+    "tabs": {
+      "info": "Profile",
+      "changePassword": "Change password",
+      "message": "Notifications"
+    },
+    "logout": "Sign out",
+    "logoutConfirm": "Are you sure you want to sign out?",
+    "logoutTitle": "Sign out",
+    "logoutConfirmButton": "Sign out"
+  },
+  "onlineCourses": {
+    "eyebrow": "COURSE LIBRARY",
+    "title": "Choose a Chinese course that fits you",
+    "lead": "Courses are created by verified teachers and approved through platform review. Search and status use live persisted data.",
+    "publishedCountLabel": "Published courses",
+    "categoryFilterLabel": "Course categories",
+    "allCategories": "All courses",
+    "searchPlaceholder": "Search courses, summaries or teachers",
+    "searchLabel": "Search courses",
+    "searchButton": "Search",
+    "loadErrorTitle": "Courses could not be loaded",
+    "loadErrorFallback": "Courses could not be loaded. Please try again.",
+    "detailLoadError": "Course details could not be loaded",
+    "reload": "Try again",
+    "emptyDescription": "No published courses match these filters",
+    "viewAllCourses": "View all courses",
+    "freeTrial": "Free trial",
+    "summaryFallback": "The teacher is preparing the course introduction.",
+    "minutes": "{count} min",
+    "capacity": "Up to {count} learners",
+    "drawerEyebrow": "COURSE DETAILS",
+    "drawerTitleFallback": "Course details",
+    "teacherSeal": "T",
+    "teacherTitleFallback": "Verified Chinese teacher",
+    "viewTeacher": "View teacher →",
+    "startHomework": "Open course assignments"
+  },
+  "homeWork": {
+    "backAria": "Go back",
+    "eyebrow": "STUDY DESK · WORKBOOK",
+    "title": "Turn every answer into real learning progress",
+    "currentCourse": "Current course",
+    "selectCoursePlaceholder": "Choose a course",
+    "bootErrorTitle": "Assignments could not be opened",
+    "bootErrorFallback": "Learning tasks could not be loaded. Please try again.",
+    "reload": "Try again",
+    "emptyCoursesMark": "C",
+    "emptyCoursesTitle": "No courses available yet",
+    "emptyCoursesBody": "Published courses and their assignments will appear here once approved.",
+    "browseCourses": "Browse courses",
+    "railEyebrow": "ASSIGNMENTS",
+    "railTitleFallback": "Course assignments",
+    "retry": "Retry",
+    "railEmptyTitle": "No assignments yet",
+    "railEmptyBody": "Tasks will sync automatically once the teacher publishes them.",
+    "questionMeta": "{questions} Qs · {points} pts",
+    "detailErrorTitle": "Assignment details could not be loaded",
+    "detailErrorFallback": "Assignment details could not be loaded. Please try again.",
+    "assignmentsErrorFallback": "Course assignments could not be loaded. Please try again.",
+    "noSelectionMark": "W",
+    "noSelectionTitle": "Choose an assignment to begin",
+    "noSelectionBody": "Your saved drafts, submissions and teacher feedback stay together here.",
+    "questionCount": "{count} questions",
+    "maxScore": "Max {score}",
+    "due": "Due {date}",
+    "noDeadline": "No deadline",
+    "defaultInstructions": "Complete every question carefully.",
+    "completedProgress": "{done}/{total} done",
+    "feedbackEyebrow": "TEACHER FEEDBACK",
+    "noFeedback": "No written feedback yet.",
+    "gradedAt": "Graded {date}",
+    "lockedTitle": "This assignment has been submitted",
+    "lockedBody": "Answers are locked. Your score and feedback will appear here once graded.",
+    "questionNavAria": "Question navigation",
+    "answerCardTitle": "Questions",
+    "questionItemAria": "Question {index}{answered}",
+    "questionAnsweredSuffix": ", answered",
+    "legendAnswered": "Answered",
+    "legendCurrent": "Current",
+    "questionEyebrow": "QUESTION {number}",
+    "points": "{points} pts",
+    "textPlaceholder": "Write your Chinese response here…",
+    "previousQuestion": "Previous",
+    "nextQuestion": "Next",
+    "lockedSummary": "Answers locked",
+    "unlockedSummary": "Submit when you are ready",
+    "submittedAt": "Submitted {date}",
+    "draftHint": "Save a draft to continue across devices; once submitted, answers cannot be edited.",
+    "saveDraft": "Save draft",
+    "submitHomework": "Submit assignment",
+    "statuses": {
+      "graded": {
+        "label": "Graded",
+        "note": "Teacher has graded and reviewed"
+      },
+      "submitted": { "label": "Submitted", "note": "Assignment submitted" },
+      "draft": {
+        "label": "Saved draft",
+        "short": "Draft",
+        "note": "Answers saved to server"
+      },
+      "new": {
+        "label": "Not started",
+        "note": "Save a draft or submit when done"
+      }
+    },
+    "questionTypes": {
+      "single_choice": "Single choice",
+      "multiple_choice": "Multiple choice",
+      "text": "Text",
+      "fallback": "Question"
+    },
+    "messages": {
+      "draftSaved": "Draft saved securely",
+      "saveFailed": "Could not save draft. Please try again.",
+      "completeAllWarning": "Answer every question before submitting",
+      "submitConfirmTitle": "Confirm submission",
+      "submitConfirmBody": "Answers will be locked after submission and cannot be edited again. Submit now?",
+      "submitConfirmButton": "Submit",
+      "submitCancelButton": "Keep checking",
+      "submitted": "Assignment submitted. Your teacher has been notified.",
+      "submitFailed": "Could not submit assignment. Please try again."
+    }
+  },
+  "chatTurn": {
+    "labTitle": "Chinese Dialogue Lab",
+    "labEyebrow": "Dialogue Lab / 01",
+    "retry": "Retry",
+    "emptyRail": "No practice sessions yet. Create your first dialogue on the right.",
+    "generatorEyebrow": "CREATE A SCENE",
+    "generatorTitle": "Open a Chinese scene with three words",
+    "generatorDescription": "Works locally without external AI; automatically upgrades with fallback when an AI endpoint is configured.",
+    "titleLabel": "Practice title (optional)",
+    "titlePlaceholder": "Practice title (optional)",
+    "keywordPlaceholder": "Keyword {index}",
+    "generateButton": "Create scene",
+    "providerExternal": "AI ONLINE",
+    "providerLocal": "LOCAL READY",
+    "openImmersion": "Immersive mode",
+    "emptyConversation": "Enter keywords to create your first dialogue",
+    "speakers": {
+      "student": "Me",
+      "tutor": "ICE",
+      "system": "Tip"
+    },
+    "speakButton": "Read aloud ↗",
+    "typing": "ICE is preparing feedback…",
+    "composerLabel": "Message input",
+    "composerPlaceholder": "Continue the conversation in Chinese…",
+    "sendButton": "Send",
+    "messages": {
+      "loadDialogueError": "Dialogue could not be loaded",
+      "loadHistoryError": "Session history could not be loaded",
+      "keywordRequired": "Enter at least one practice keyword",
+      "keywordDuplicate": "Keywords must be unique",
+      "created": "New Chinese scene created",
+      "createFailed": "Could not create scene. Please try again.",
+      "sendFailed": "Message could not be sent",
+      "speechUnsupported": "Speech synthesis is not supported in this browser"
+    }
+  },
+  "digitalHuman": {
+    "backToLab": "← Back to Dialogue Lab",
+    "assistantName": "ICE Digital Tutor",
+    "assistantAlt": "ICE Digital Tutor",
+    "assistantSubtitle": "ICE / International Chinese Tutor",
+    "providerExternal": "AI ONLINE",
+    "providerLocal": "LOCAL MODE",
+    "autoSpeak": "Auto read aloud",
+    "reenter": "Re-enter",
+    "livePracticeEyebrow": "LIVE PRACTICE",
+    "practiceTitle": "Chinese speaking practice",
+    "tapToSpeakHint": "Click an ICE reply to hear it again",
+    "speakers": {
+      "student": "Me",
+      "tutor": "ICE",
+      "system": "Practice tip"
+    },
+    "speakAgainLabel": "Read this reply aloud",
+    "thinking": "ICE is analysing your response…",
+    "micTitleSupported": "Voice input",
+    "micTitleUnsupported": "Speech recognition is not supported in this browser",
+    "micRecording": "REC",
+    "micIdle": "MIC",
+    "composerLabel": "Speaking practice input",
+    "composerPlaceholder": "Say something in Chinese and ICE will respond…",
+    "sendButton": "Send",
+    "defaultSessionTitle": "Restaurant ordering practice",
+    "defaultKeywords": ["Ordering", "Restaurant", "Price"],
+    "messages": {
+      "loadFailed": "Immersive session could not be loaded",
+      "sendFailed": "Message could not be sent",
+      "speechUnrecognized": "No speech detected. Try again or type instead."
+    }
+  },
+  "liveClass": {
+    "title": "Live interactive classroom",
+    "roomCodePrefix": "ROOM",
+    "onlineCount": "{count}/2 online",
+    "leave": "Leave for now",
+    "finish": "End classroom",
+    "connectionLostTitle": "Classroom connection interrupted",
+    "reconnectingTitle": "Restoring classroom connection",
+    "reconnectAdvice": "Switch to a stable network or disable proxies that may block WebSockets, then try reconnecting.",
+    "manualReconnect": "Reconnect",
+    "reload": "Reload",
+    "otherOnlineHint": "Online · ready for audio/video",
+    "otherWaitingHint": "Waiting for participant to join",
+    "handRaisedBadge": "Hand raised",
+    "roles": {
+      "teacher": "Teacher",
+      "student": "Learner"
+    },
+    "meLabel": "Me · {name}",
+    "mediaControlsAria": "Classroom media controls",
+    "micOn": "Unmute mic",
+    "micOff": "Mute mic",
+    "camOn": "Turn camera on",
+    "camOff": "Turn camera off",
+    "startCall": "Start audio & video",
+    "raiseHand": "Raise hand",
+    "lowerHand": "Lower hand",
+    "chatEyebrow": "CLASSROOM CHAT",
+    "chatTitle": "Classroom messages",
+    "loadEarlier": "Load earlier messages",
+    "loadingEarlier": "Loading…",
+    "systemSender": "System",
+    "emptyMessages": "Send the first classroom message",
+    "chatInputLabel": "Classroom message input",
+    "chatPlaceholder": "Type a classroom message…",
+    "sendButton": "Send",
+    "incomingCallTitle": "Incoming audio & video call",
+    "incomingCallBody": "{name} invited you to start classroom audio & video.",
+    "declineCall": "Decline",
+    "acceptCall": "Allow & join",
+    "statuses": {
+      "connecting": "Connecting",
+      "open": "Connected",
+      "reconnecting": "Reconnecting",
+      "closed": "Disconnected"
+    },
+    "messages": {
+      "mediaUnsupported": "Audio and video capture is not supported in this browser",
+      "otherNotOnline": "The other participant is not online yet",
+      "mediaFailed": "Could not start audio or video",
+      "acceptFailed": "Could not join the call",
+      "rtcFailed": "Audio/video signalling failed",
+      "eventFailed": "Classroom event failed",
+      "reconnectExhausted": "Automatic reconnect limit reached. Check your network and reconnect manually.",
+      "connectionInterrupted": "Connection lost. Reconnecting…",
+      "unparseableEvent": "Received an unreadable classroom event",
+      "ticketFailed": "Could not authorise classroom connection",
+      "missingClassroomId": "Missing classroom ID. Enter from a confirmed booking.",
+      "loadFailed": "Classroom could not be loaded",
+      "loadEarlierFailed": "Could not load earlier messages",
+      "socketNotReady": "Classroom connection is not ready yet",
+      "finishConfirmBody": "Once ended, neither participant can re-enter this classroom. Chat history and audit logs remain available.",
+      "finishConfirmTitle": "End classroom?",
+      "finishConfirmButton": "End classroom",
+      "finishCancelButton": "Stay in class",
+      "finished": "Classroom completed and archived",
+      "finishFailed": "Could not end classroom. Please try again."
     }
   }
 }

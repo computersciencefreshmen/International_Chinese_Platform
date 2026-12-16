@@ -35,7 +35,7 @@
       <img alt="CI" src="https://github.com/computersciencefreshmen/International_Chinese_Platform/actions/workflows/ci.yml/badge.svg?branch=main" />
     </a>
     <img alt="Status: public beta" src="https://img.shields.io/badge/status-public%20beta-2563eb" />
-    <img alt="71 Node tests" src="https://img.shields.io/badge/Node_tests-71-2f855a" />
+    <img alt="Vitest and Node API tests" src="https://img.shields.io/badge/tests-Vitest%20%2B%20Node%20API-2f855a" />
     <img alt="4 cross-role browser workflows" src="https://img.shields.io/badge/E2E-4%20cross--role%20workflows-7c3aed" />
     <img alt="Vue 3" src="https://img.shields.io/badge/Vue-3.5-42b883?logo=vuedotjs&logoColor=white" />
     <img alt="Fastify 5" src="https://img.shields.io/badge/Fastify-5-202020?logo=fastify&logoColor=white" />
@@ -239,7 +239,7 @@ pnpm test:unit           # Vitest：语言选择、文案目录与前端单元�
 pnpm test:api            # Node：API / PostgreSQL / 安全集成测试
 pnpm test:e2e            # Playwright：公开发现、Auth、预约、可访问性与响应式验收
 python e2e/test_workflows.py # Python Playwright：四条跨角色生产构建工作流
-pnpm check               # ESLint + Prettier + unit/API 测试 + 生产构建
+pnpm check               # ESLint + Prettier + 配置/unit/API 测试 + 生产构建
 pnpm backup:create       # 生产备份配置完成后，创建加密 PostgreSQL 备份
 pnpm backup:restore      # 生产恢复配置完成后，受 CONFIRM_RESTORE 保护地恢复
 ```
@@ -297,7 +297,7 @@ flowchart LR
 
 ### CI 实际验证什么
 
-<code>pnpm check</code> 会运行 ESLint、Prettier、Vitest 单元测试、完整 Node API/数据库/安全测试与 Vite 生产构建。本仓库当前包含 <strong>71 个 Node API 测试</strong>；GitHub Actions 另设两套互补的浏览器门禁：
+<code>pnpm check</code> 会运行 ESLint、Prettier、Vercel 部署配置测试、Vitest 前端单元测试、完整 Node API/数据库/安全集成测试与 Vite 生产构建。GitHub Actions 另包含生产依赖审计（<code>pnpm audit --prod --audit-level=high</code>）与两套互补的浏览器门禁：
 
 - <code>pnpm test:e2e -- e2e/playwright/public-conversion.spec.js --grep-invert @visual</code> 验证公开首页、匿名教师/课程发现、登录后预约意图恢复、409 冲突恢复、注册草稿不保存密码或验证码、键盘/触控目标、axe 与多断点无横向滚动。
 - <code>python e2e/test_workflows.py</code> 在 PostgreSQL、MinIO 和生产构建上验证以下四条跨角色业务流程：

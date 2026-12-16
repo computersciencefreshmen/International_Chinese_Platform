@@ -2,7 +2,8 @@ import { randomBytes, randomUUID } from 'node:crypto'
 
 import { z } from 'zod'
 
-const identifierSchema = z.string().trim().min(1).max(128)
+const identifierSchema = z.string().trim().uuid('ID 格式不正确')
+const idParamsSchema = z.object({ id: identifierSchema }).strict()
 const CLASSROOM_JOIN_EARLY_MS = 30 * 60 * 1000
 const CLASSROOM_JOIN_GRACE_MS = 2 * 60 * 60 * 1000
 const dateTimeSchema = z
@@ -529,15 +530,22 @@ export async function appointmentRoutes(app) {
     '/api/v1/appointments/:id/respond',
     { preHandler: app.requireRole('teacher') },
     async (request, reply) => {
+      const paramsResult = idParamsSchema.safeParse(request.params)
+      if (!paramsResult.success) {
+        return validationError(reply, paramsResult)
+      }
+
       const result = respondSchema.safeParse(unwrapBody(request.body))
       if (!result.success) {
         return validationError(reply, result)
       }
 
+      const appointmentId = paramsResult.data.id
+
       const respond = db.transaction(async () => {
         const appointment = await db
           .prepare('SELECT * FROM appointments WHERE id = ? LIMIT 1')
-          .get(request.params.id)
+          .get(appointmentId)
 
         if (!appointment) {
           return { error: 'NOT_FOUND' }
@@ -668,10 +676,7 @@ export async function appointmentRoutes(app) {
       } catch (error) {
         if (!conflictError(error)) throw error
 
-        const conflict = await findAcceptedScheduleConflict(
-          db,
-          request.params.id
-        )
+        const conflict = await findAcceptedScheduleConflict(db, appointmentId)
         if (conflict) {
           return responseError(reply, 409, '该时间段与已接受的课堂冲突', {
             conflictingAppointmentId: conflict.id,
@@ -728,6 +733,11 @@ export async function appointmentRoutes(app) {
     '/api/v1/appointments/:id/cancel',
     { preHandler: app.authenticate },
     async (request, reply) => {
+      const paramsResult = idParamsSchema.safeParse(request.params)
+      if (!paramsResult.success) {
+        return validationError(reply, paramsResult)
+      }
+
       const result = cancelSchema.safeParse(unwrapBody(request.body))
       if (!result.success) {
         return validationError(reply, result)
@@ -736,7 +746,7 @@ export async function appointmentRoutes(app) {
       const cancel = db.transaction(async () => {
         const appointment = await db
           .prepare('SELECT * FROM appointments WHERE id = ? LIMIT 1')
-          .get(request.params.id)
+          .get(paramsResult.data.id)
         if (!appointment) {
           return { error: 'NOT_FOUND' }
         }
@@ -825,6 +835,11 @@ export async function appointmentRoutes(app) {
     '/api/v1/classrooms/:id/complete',
     { preHandler: app.authenticate },
     async (request, reply) => {
+      const paramsResult = idParamsSchema.safeParse(request.params)
+      if (!paramsResult.success) {
+        return validationError(reply, paramsResult)
+      }
+
       const complete = db.transaction(async () => {
         const classroom = await db
           .prepare(
@@ -837,7 +852,7 @@ export async function appointmentRoutes(app) {
             WHERE classroom.id = ?
             LIMIT 1`
           )
-          .get(request.params.id)
+          .get(paramsResult.data.id)
 
         if (!classroom) return { error: 'NOT_FOUND' }
 
@@ -948,6 +963,11 @@ export async function appointmentRoutes(app) {
     '/api/v1/classrooms/:id/join-info',
     { preHandler: app.authenticate },
     async (request, reply) => {
+      const paramsResult = idParamsSchema.safeParse(request.params)
+      if (!paramsResult.success) {
+        return validationError(reply, paramsResult)
+      }
+
       const classroom = await db
         .prepare(
           `SELECT
@@ -970,7 +990,7 @@ export async function appointmentRoutes(app) {
           WHERE classroom.id = ?
           LIMIT 1`
         )
-        .get(request.params.id)
+        .get(paramsResult.data.id)
 
       if (!classroom) {
         return responseError(reply, 404, '课堂不存在')

@@ -65,7 +65,9 @@ function httpOrigin(value, name, { production = false } = {}) {
   ) {
     throw new TypeError(`${name} must contain only an HTTP(S) origin`)
   }
-  const loopback = ['localhost', '127.0.0.1', '::1'].includes(parsed.hostname)
+  const loopback = ['localhost', '127.0.0.1', '::1', '[::1]'].includes(
+    parsed.hostname
+  )
   if (production && parsed.protocol !== 'https:' && !loopback) {
     throw new TypeError(`${name} must use HTTPS in production`)
   }
@@ -92,7 +94,9 @@ function websocketOrigin(value, { production = false } = {}) {
       'PUBLIC_WEBSOCKET_ORIGIN must contain only a WS(S) origin'
     )
   }
-  const loopback = ['localhost', '127.0.0.1', '::1'].includes(parsed.hostname)
+  const loopback = ['localhost', '127.0.0.1', '::1', '[::1]'].includes(
+    parsed.hostname
+  )
   if (production && parsed.protocol !== 'wss:' && !loopback) {
     throw new TypeError('PUBLIC_WEBSOCKET_ORIGIN must use WSS in production')
   }
@@ -126,7 +130,7 @@ export function loadConfig(env = process.env) {
   }
   const loopbackOrigin = appOrigins.every((origin) => {
     const hostname = new URL(origin).hostname
-    return ['localhost', '127.0.0.1', '::1'].includes(hostname)
+    return ['localhost', '127.0.0.1', '::1', '[::1]'].includes(hostname)
   })
 
   const publicWebsocketOrigin = websocketOrigin(
@@ -162,7 +166,11 @@ export function loadConfig(env = process.env) {
     throw new TypeError('ALLOW_BEARER_AUTH must be disabled in production')
   }
 
-  const aiApiUrl = env.AI_API_URL || ''
+  const aiApiUrl = String(env.AI_API_URL ?? '').trim()
+  const aiApiKey = String(env.AI_API_KEY ?? '').trim()
+  if (aiApiKey && !aiApiUrl) {
+    throw new TypeError('AI_API_URL is required when AI_API_KEY is configured')
+  }
   if (isProduction && aiApiUrl) {
     let parsedAiUrl
     try {
@@ -173,6 +181,51 @@ export function loadConfig(env = process.env) {
     if (parsedAiUrl.protocol !== 'https:') {
       throw new TypeError('Production AI_API_URL must use HTTPS')
     }
+  }
+
+  const s3EndpointRaw = String(env.S3_ENDPOINT ?? '').trim()
+  const s3PublicEndpointRaw = String(env.S3_PUBLIC_ENDPOINT ?? '').trim()
+  const s3Bucket = String(env.S3_BUCKET ?? '').trim()
+  const s3AccessKeyId = String(env.S3_ACCESS_KEY_ID ?? '').trim()
+  const s3SecretAccessKey = String(env.S3_SECRET_ACCESS_KEY ?? '').trim()
+  const anyS3Configured = Boolean(
+    s3EndpointRaw ||
+    s3PublicEndpointRaw ||
+    s3Bucket ||
+    s3AccessKeyId ||
+    s3SecretAccessKey
+  )
+  if (
+    anyS3Configured &&
+    (!s3EndpointRaw || !s3Bucket || !s3AccessKeyId || !s3SecretAccessKey)
+  ) {
+    throw new TypeError(
+      'S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY_ID, and S3_SECRET_ACCESS_KEY must be configured together'
+    )
+  }
+  const s3Endpoint = s3EndpointRaw
+    ? httpOrigin(s3EndpointRaw, 'S3_ENDPOINT', {
+        production: isProduction && !loopbackOrigin
+      })
+    : ''
+  const s3PublicEndpoint = s3PublicEndpointRaw
+    ? httpOrigin(s3PublicEndpointRaw, 'S3_PUBLIC_ENDPOINT', {
+        production: isProduction
+      })
+    : ''
+
+  const turnUrl = String(env.TURN_URL ?? '').trim()
+  const turnUsername = String(env.TURN_USERNAME ?? '').trim()
+  const turnCredential = String(env.TURN_CREDENTIAL ?? '').trim()
+  if ((turnUsername || turnCredential) && !turnUrl) {
+    throw new TypeError(
+      'TURN_URL is required when TURN_USERNAME or TURN_CREDENTIAL is configured'
+    )
+  }
+  if (Boolean(turnUsername) !== Boolean(turnCredential)) {
+    throw new TypeError(
+      'TURN_USERNAME and TURN_CREDENTIAL must be configured together'
+    )
   }
 
   const mailRelayUrl = String(env.MAIL_RELAY_URL ?? '').trim()
@@ -302,21 +355,22 @@ export function loadConfig(env = process.env) {
     smtpPass: env.SMTP_PASS || '',
     mailFrom:
       env.MAIL_FROM || 'International Chinese Platform <no-reply@localhost>',
-    s3Endpoint: env.S3_ENDPOINT || '',
+    s3Endpoint,
+    s3PublicEndpoint,
     s3Region: env.S3_REGION || 'auto',
-    s3Bucket: env.S3_BUCKET || '',
-    s3AccessKeyId: env.S3_ACCESS_KEY_ID || '',
-    s3SecretAccessKey: env.S3_SECRET_ACCESS_KEY || '',
+    s3Bucket,
+    s3AccessKeyId,
+    s3SecretAccessKey,
     s3ForcePathStyle: boolean(
       env.S3_FORCE_PATH_STYLE,
       !isProduction,
       'S3_FORCE_PATH_STYLE'
     ),
     aiApiUrl,
-    aiApiKey: env.AI_API_KEY || '',
-    turnUrl: env.TURN_URL || '',
-    turnUsername: env.TURN_USERNAME || '',
-    turnCredential: env.TURN_CREDENTIAL || ''
+    aiApiKey,
+    turnUrl,
+    turnUsername,
+    turnCredential
   })
 }
 

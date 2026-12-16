@@ -49,13 +49,13 @@ const avatar = computed(
 )
 
 function joinTags(values) {
-  const separator = locale.value === 'zh' ? '?' : ', '
+  const separator = locale.value === 'zh' ? '、' : ', '
   return Array.isArray(values) ? values.join(separator) : ''
 }
 
 function splitTags(value) {
   return String(value || '')
-    .split(/[?,?\n]/)
+    .split(/[、，,\n]/)
     .map((item) => item.trim())
     .filter(Boolean)
     .filter((item, index, values) => values.indexOf(item) === index)
@@ -235,6 +235,7 @@ onBeforeUnmount(() => {
             class="visually-hidden"
             type="file"
             accept="image/jpeg,image/png,image/webp"
+            :aria-label="t('accountOperations.profile.changeAvatar')"
             @change="selectAvatar"
           />
           <p>{{ form.email }}</p>

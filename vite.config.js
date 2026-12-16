@@ -37,13 +37,17 @@ export default defineConfig(({ mode }) => ({
       output: {
         manualChunks(id) {
           if (!id.includes('node_modules')) return undefined
+          const normalized = id.replace(/\\/g, '/')
           if (
-            id.includes('/vue/') ||
-            id.includes('vue-router') ||
-            id.includes('pinia') ||
-            id.includes('vue-i18n')
+            normalized.includes('/vue/') ||
+            normalized.includes('vue-router') ||
+            normalized.includes('/pinia/') ||
+            normalized.includes('vue-i18n')
           ) {
             return 'vue-vendor'
+          }
+          if (normalized.includes('/axios/')) {
+            return 'http-vendor'
           }
           return undefined
         }

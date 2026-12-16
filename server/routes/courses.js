@@ -177,6 +177,10 @@ function hasAuthenticationCredential(request) {
 
 function optionalAuthentication(app) {
   return async (request, reply) => {
+    if (typeof app.resolveOptionalAuth === 'function') {
+      await app.resolveOptionalAuth(request, reply)
+      return
+    }
     if (hasAuthenticationCredential(request)) {
       await app.authenticate(request, reply)
     }
@@ -265,7 +269,7 @@ export async function courseRoutes(app) {
       if (search) {
         const pattern = `%${escapeLike(search)}%`
         where.push(
-          "(c.title LIKE ? ESCAPE '\\' OR c.summary LIKE ? ESCAPE '\\' OR u.display_name LIKE ? ESCAPE '\\')"
+          "(c.title ILIKE ? ESCAPE '\\' OR c.summary ILIKE ? ESCAPE '\\' OR u.display_name ILIKE ? ESCAPE '\\')"
         )
         parameters.push(pattern, pattern, pattern)
       }

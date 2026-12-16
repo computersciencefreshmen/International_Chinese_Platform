@@ -1,6 +1,7 @@
 <script setup>
 import { nextTick, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import {
   createDialogue,
@@ -11,6 +12,7 @@ import {
 
 const route = useRoute()
 const router = useRouter()
+const { locale, t } = useI18n()
 const sessions = ref([])
 const activeSession = ref(null)
 const loading = ref(true)
@@ -22,9 +24,14 @@ const input = ref('')
 const dialogueBody = ref(null)
 const createForm = reactive({ title: '', keywords: ['', '', ''] })
 
+const localizedError = (error, fallbackKey) =>
+  locale.value === 'zh' && error?.response?.data?.msg
+    ? error.response.data.msg
+    : t(fallbackKey)
+
 function formatDate(value) {
   if (!value) return ''
-  return new Intl.DateTimeFormat('zh-CN', {
+  return new Intl.DateTimeFormat(locale.value === 'zh' ? 'zh-CN' : 'en-US', {
     month: 'short',
     day: 'numeric',
     hour: '2-digit',
@@ -48,7 +55,9 @@ async function loadSession(sessionId) {
     await router.replace({ query: { ...route.query, dialogueId: sessionId } })
     await scrollToBottom()
   } catch (error) {
-    ElMessage.error(error?.response?.data?.msg || '对话加载失败')
+    ElMessage.error(
+      localizedError(error, 'chatTurn.messages.loadDialogueError')
+    )
   } finally {
     dialogueLoading.value = false
   }
@@ -65,7 +74,10 @@ async function loadSessions() {
       sessions.value.find((item) => item.id === requested) || sessions.value[0]
     if (initial) await loadSession(initial.id)
   } catch (error) {
-    errorMessage.value = error?.response?.data?.msg || '历史对话加载失败'
+    errorMessage.value = localizedError(
+      error,
+      'chatTurn.messages.loadHistoryError'
+    )
   } finally {
     loading.value = false
   }
@@ -76,11 +88,11 @@ async function generateDialogue() {
     .map((item) => item.trim())
     .filter(Boolean)
   if (keywords.length < 1) {
-    ElMessage.warning('请至少填写一个练习关键词')
+    ElMessage.warning(t('chatTurn.messages.keywordRequired'))
     return
   }
   if (new Set(keywords).size !== keywords.length) {
-    ElMessage.warning('关键词不能重复')
+    ElMessage.warning(t('chatTurn.messages.keywordDuplicate'))
     return
   }
 
@@ -96,9 +108,9 @@ async function generateDialogue() {
     createForm.keywords = ['', '', '']
     await router.replace({ query: { dialogueId: session.id } })
     await scrollToBottom()
-    ElMessage.success('新的中文情境已生成')
+    ElMessage.success(t('chatTurn.messages.created'))
   } catch (error) {
-    ElMessage.error(error?.response?.data?.msg || '生成失败，请稍后重试')
+    ElMessage.error(localizedError(error, 'chatTurn.messages.createFailed'))
   } finally {
     generating.value = false
   }
@@ -124,7 +136,7 @@ async function sendMessage() {
     await scrollToBottom()
   } catch (error) {
     input.value = message
-    ElMessage.error(error?.response?.data?.msg || '消息发送失败')
+    ElMessage.error(localizedError(error, 'chatTurn.messages.sendFailed'))
   } finally {
     sending.value = false
   }
@@ -132,7 +144,7 @@ async function sendMessage() {
 
 function speak(content) {
   if (!('speechSynthesis' in window)) {
-    ElMessage.info('当前浏览器不支持语音朗读')
+    ElMessage.info(t('chatTurn.messages.speechUnsupported'))
     return
   }
   window.speechSynthesis.cancel()
@@ -154,16 +166,18 @@ onMounted(loadSessions)
 
 <template>
   <div class="dialogue-studio">
-    <aside class="session-rail">
+    <aside class="session-rail" :aria-label="t('chatTurn.labTitle')">
       <header>
-        <p>中文情境实验室</p>
-        <span>Dialogue Lab / 01</span>
+        <p>{{ t('chatTurn.labTitle') }}</p>
+        <span>{{ t('chatTurn.labEyebrow') }}</span>
       </header>
 
       <el-skeleton v-if="loading" :rows="5" animated />
       <el-result v-else-if="errorMessage" icon="error" :title="errorMessage">
         <template #extra>
-          <el-button link @click="loadSessions">重试</el-button>
+          <el-button link @click="loadSessions">{{
+            t('chatTurn.retry')
+          }}</el-button>
         </template>
       </el-result>
       <div v-else class="session-list">
@@ -172,6 +186,7 @@ onMounted(loadSessions)
           :key="session.id"
           type="button"
           :class="{ active: activeSession?.id === session.id }"
+          :aria-current="activeSession?.id === session.id ? 'true' : undefined"
           @click="loadSession(session.id)"
         >
           <span>{{ formatDate(session.updatedAt) }}</span>
@@ -179,33 +194,36 @@ onMounted(loadSessions)
           <small>{{ session.keywords.join(' · ') }}</small>
         </button>
         <p v-if="sessions.length === 0" class="rail-empty">
-          还没有练习记录。<br />从右侧创建第一段中文对话。
+          {{ t('chatTurn.emptyRail') }}
         </p>
       </div>
     </aside>
 
-    <main class="studio-main">
+    <section class="studio-main" aria-labelledby="chat-turn-title">
       <section class="generator-panel">
         <div class="generator-copy">
-          <span>CREATE A SCENE</span>
-          <h1>用三个词，打开一段中文</h1>
-          <p>
-            本地模式无需外部 AI 也可完整运行；配置 AI
-            接口后会自动切换并保留降级能力。
-          </p>
+          <span>{{ t('chatTurn.generatorEyebrow') }}</span>
+          <h1 id="chat-turn-title">{{ t('chatTurn.generatorTitle') }}</h1>
+          <p>{{ t('chatTurn.generatorDescription') }}</p>
         </div>
         <div class="generator-form">
           <el-input
             v-model="createForm.title"
             maxlength="160"
-            placeholder="练习标题（可选）"
+            :aria-label="t('chatTurn.titleLabel')"
+            :placeholder="t('chatTurn.titlePlaceholder')"
           />
           <div class="keyword-row">
             <el-input
               v-for="(_, index) in createForm.keywords"
               :key="index"
               v-model="createForm.keywords[index]"
-              :placeholder="`关键词 ${index + 1}`"
+              :aria-label="
+                t('chatTurn.keywordPlaceholder', { index: index + 1 })
+              "
+              :placeholder="
+                t('chatTurn.keywordPlaceholder', { index: index + 1 })
+              "
               maxlength="40"
               @keyup.enter="generateDialogue"
             />
@@ -215,7 +233,7 @@ onMounted(loadSessions)
             :loading="generating"
             @click="generateDialogue"
           >
-            生成情境
+            {{ t('chatTurn.generateButton') }}
           </el-button>
         </div>
       </section>
@@ -230,21 +248,27 @@ onMounted(loadSessions)
             <span :class="['provider-badge', activeSession.provider]">
               {{
                 activeSession.provider === 'external'
-                  ? 'AI ONLINE'
-                  : 'LOCAL READY'
+                  ? t('chatTurn.providerExternal')
+                  : t('chatTurn.providerLocal')
               }}
             </span>
-            <el-button plain @click="openDigitalHuman">沉浸练习</el-button>
+            <el-button plain @click="openDigitalHuman">{{
+              t('chatTurn.openImmersion')
+            }}</el-button>
           </div>
         </header>
 
-        <div v-if="dialogueLoading" class="conversation-state">
+        <div
+          v-if="dialogueLoading"
+          class="conversation-state"
+          aria-live="polite"
+        >
           <el-skeleton :rows="6" animated />
         </div>
         <el-empty
           v-else-if="!activeSession"
           class="conversation-state"
-          description="输入关键词，创建第一段对话"
+          :description="t('chatTurn.emptyConversation')"
         />
         <template v-else>
           <div ref="dialogueBody" class="dialogue-body" aria-live="polite">
@@ -256,10 +280,10 @@ onMounted(loadSessions)
               <span class="speaker-index">
                 {{
                   turn.speaker === 'student'
-                    ? '我'
+                    ? t('chatTurn.speakers.student')
                     : turn.speaker === 'tutor'
-                      ? 'ICE'
-                      : '提示'
+                      ? t('chatTurn.speakers.tutor')
+                      : t('chatTurn.speakers.system')
                 }}
               </span>
               <div>
@@ -270,11 +294,13 @@ onMounted(loadSessions)
                   class="speak-button"
                   @click="speak(turn.content)"
                 >
-                  朗读 ↗
+                  {{ t('chatTurn.speakButton') }}
                 </button>
               </div>
             </article>
-            <div v-if="sending" class="typing-indicator">ICE 正在组织反馈…</div>
+            <div v-if="sending" class="typing-indicator">
+              {{ t('chatTurn.typing') }}
+            </div>
           </div>
           <form class="composer" @submit.prevent="sendMessage">
             <el-input
@@ -282,16 +308,17 @@ onMounted(loadSessions)
               type="textarea"
               :autosize="{ minRows: 1, maxRows: 4 }"
               maxlength="2000"
-              placeholder="用中文继续这段对话…"
+              :aria-label="t('chatTurn.composerLabel')"
+              :placeholder="t('chatTurn.composerPlaceholder')"
               @keydown.enter.exact.prevent="sendMessage"
             />
             <el-button type="primary" native-type="submit" :loading="sending">
-              发送
+              {{ t('chatTurn.sendButton') }}
             </el-button>
           </form>
         </template>
       </section>
-    </main>
+    </section>
   </div>
 </template>
 
@@ -300,16 +327,18 @@ onMounted(loadSessions)
   --ink: #10282d;
   --paper: #f5f0e4;
   --jade: #1d6d63;
-  --cinnabar: #c74935;
+  --cinnabar: #9e3322;
   display: grid;
+  min-width: 0;
   min-height: calc(100vh - 76px);
-  grid-template-columns: minmax(220px, 280px) 1fr;
+  grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
   color: var(--ink);
   background: var(--paper);
   font-family: 'Noto Serif SC', 'Source Han Serif SC', serif;
 }
 
 .session-rail {
+  min-width: 0;
   min-height: 0;
   border-right: 1px solid rgba(16, 40, 45, 0.22);
   padding: 30px 18px;
@@ -346,6 +375,7 @@ onMounted(loadSessions)
 
 .session-list button {
   display: grid;
+  min-height: 44px;
   gap: 5px;
   border: 0;
   border-left: 3px solid transparent;
@@ -363,9 +393,15 @@ onMounted(loadSessions)
   background: rgba(255, 253, 247, 0.66);
 }
 
+.session-list button:focus-visible,
+.speak-button:focus-visible {
+  outline: 3px solid var(--color-focus, #1769d2);
+  outline-offset: 2px;
+}
+
 .session-list button span,
 .session-list button small {
-  color: #6d7979;
+  color: #525e5e;
   font:
     10px ui-monospace,
     monospace;
@@ -385,12 +421,12 @@ onMounted(loadSessions)
 
 .studio-main {
   min-width: 0;
-  padding: clamp(22px, 4vw, 54px);
+  padding: clamp(20px, 4vw, 54px);
 }
 
 .generator-panel {
   display: grid;
-  grid-template-columns: minmax(230px, 0.8fr) minmax(320px, 1.2fr);
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
   gap: clamp(24px, 5vw, 72px);
   margin-bottom: 32px;
   border-bottom: 1px solid rgba(16, 40, 45, 0.2);
@@ -407,20 +443,27 @@ onMounted(loadSessions)
 .generator-copy p {
   max-width: 620px;
   margin: 0;
-  color: #667572;
+  color: #4f5d5a;
   line-height: 1.8;
 }
 
 .generator-form {
   display: grid;
+  min-width: 0;
   align-content: center;
   gap: 12px;
 }
 
 .keyword-row {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
+}
+
+.generator-form :deep(.el-button--primary),
+.composer :deep(.el-button--primary),
+.conversation-tools :deep(.el-button) {
+  min-height: 44px;
 }
 
 .generator-form :deep(.el-button--primary),
@@ -431,6 +474,7 @@ onMounted(loadSessions)
 }
 
 .conversation-panel {
+  min-width: 0;
   min-height: 520px;
   border: 1px solid rgba(16, 40, 45, 0.35);
   background: rgba(255, 253, 247, 0.72);
@@ -458,6 +502,7 @@ onMounted(loadSessions)
 .conversation-header h2 {
   margin: 4px 0 0;
   font-size: 22px;
+  overflow-wrap: anywhere;
 }
 
 .conversation-tools {
@@ -531,11 +576,16 @@ onMounted(loadSessions)
 .turn p {
   margin: 0;
   line-height: 1.85;
+  overflow-wrap: anywhere;
 }
 
 .speak-button {
+  display: inline-flex;
+  min-width: 44px;
+  min-height: 44px;
+  align-items: center;
   border: 0;
-  padding: 5px 0;
+  padding: 6px 8px 6px 0;
   color: var(--jade);
   background: transparent;
   cursor: pointer;
@@ -550,7 +600,7 @@ onMounted(loadSessions)
 
 .composer {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 10px;
   border-top: 1px solid rgba(16, 40, 45, 0.18);
   padding: 14px;
@@ -604,6 +654,16 @@ onMounted(loadSessions)
 
   .turn {
     max-width: 96%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .session-list button {
+    transition: none;
+  }
+
+  .typing-indicator {
+    animation: none;
   }
 }
 </style>

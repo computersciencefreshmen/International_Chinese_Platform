@@ -35,7 +35,7 @@
       <img alt="CI" src="https://github.com/computersciencefreshmen/International_Chinese_Platform/actions/workflows/ci.yml/badge.svg?branch=main" />
     </a>
     <img alt="Status: public beta" src="https://img.shields.io/badge/status-public%20beta-2563eb" />
-    <img alt="71 Node tests" src="https://img.shields.io/badge/Node_tests-71-2f855a" />
+    <img alt="Vitest and Node API tests" src="https://img.shields.io/badge/tests-Vitest%20%2B%20Node%20API-2f855a" />
     <img alt="4 cross-role browser workflows" src="https://img.shields.io/badge/E2E-4%20cross--role%20workflows-7c3aed" />
     <img alt="Vue 3" src="https://img.shields.io/badge/Vue-3.5-42b883?logo=vuedotjs&logoColor=white" />
     <img alt="Fastify 5" src="https://img.shields.io/badge/Fastify-5-202020?logo=fastify&logoColor=white" />
@@ -239,7 +239,7 @@ pnpm test:unit           # Vitest locale selection, message catalog, and client 
 pnpm test:api            # Node API, database, and security tests
 pnpm test:e2e            # Playwright public discovery, auth, booking, accessibility, and responsive checks
 python e2e/test_workflows.py # Python Playwright cross-role workflows against a production build
-pnpm check               # ESLint + Prettier + unit/API tests + production build
+pnpm check               # ESLint + Prettier + config/unit/API tests + production build
 pnpm backup:create       # after production backup setup, create an encrypted PostgreSQL backup
 pnpm backup:restore      # after production restore setup, restore only with explicit CONFIRM_RESTORE
 ```
@@ -297,7 +297,7 @@ For local development, Vite, Fastify, PostgreSQL, and MinIO replace Vercel, Rail
 
 ### What CI actually proves
 
-<code>pnpm check</code> runs ESLint, Prettier, Vitest unit tests, the complete Node API/database/security suite, and a Vite production build. The repository currently contains <strong>71 Node API tests</strong>. GitHub Actions adds two complementary browser gates:
+<code>pnpm check</code> runs ESLint, Prettier, Vercel deployment config tests, Vitest unit tests, the complete Node API/database/security suite, and a Vite production build. GitHub Actions adds a production dependency audit (<code>pnpm audit --prod --audit-level=high</code>) and two complementary browser gates:
 
 - <code>pnpm test:e2e -- e2e/playwright/public-conversion.spec.js --grep-invert @visual</code> verifies the public homepage, anonymous teacher and course discovery, booking-intent recovery after authentication, recoverable 409 conflicts, registration drafts that never persist passwords or verification codes, keyboard and touch targets, axe results, and horizontal-overflow behavior across breakpoints.
 - <code>python e2e/test_workflows.py</code> runs against PostgreSQL, MinIO, and the production build to verify four cross-role workflows:

@@ -220,3 +220,48 @@ test('the built SPA is served only in production', async () => {
   assert.equal(firstApiResponse.statusCode, 200)
   assert.equal(rateLimitedApiResponse.statusCode, 429)
 })
+
+test('Helmet CSP includes s3Endpoint, s3PublicEndpoint, publicWebsocketOrigin, and hardening directives', async () => {
+  const app = await createApp({
+    config: {
+      nodeEnv: 'production',
+      s3Endpoint: 'http://minio:9000',
+      s3PublicEndpoint: 'https://files.example.com',
+      publicWebsocketOrigin: 'wss://ws.example.com'
+    }
+  })
+
+  const response = await app.inject({
+    method: 'GET',
+    url: '/api/v1/health'
+  })
+
+  assert.equal(response.statusCode, 200)
+  const csp = response.headers['content-security-policy']
+  assert.ok(csp)
+
+  const directives = Object.fromEntries(
+    csp
+      .split(';')
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .map((part) => {
+        const [name, ...values] = part.split(/\s+/)
+        return [name, values]
+      })
+  )
+
+  assert.deepEqual(directives['default-src'], ["'self'"])
+  assert.deepEqual(directives['object-src'], ["'none'"])
+  assert.deepEqual(directives['base-uri'], ["'self'"])
+  assert.deepEqual(directives['frame-ancestors'], ["'none'"])
+  assert.deepEqual(directives['form-action'], ["'self'"])
+  assert.ok(directives['connect-src'].includes('wss://ws.example.com'))
+  assert.ok(directives['connect-src'].includes('http://minio:9000'))
+  assert.ok(directives['connect-src'].includes('https://files.example.com'))
+  assert.ok(directives['img-src'].includes('http://minio:9000'))
+  assert.ok(directives['img-src'].includes('https://files.example.com'))
+  assert.ok(directives['media-src'].includes('http://minio:9000'))
+  assert.ok(directives['media-src'].includes('https://files.example.com'))
+  assert.ok(directives['media-src'].includes('https:'))
+})

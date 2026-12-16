@@ -1,4 +1,5 @@
 import axios from 'axios'
+import 'element-plus/theme-chalk/el-message.css'
 import { API_BASE_URL } from '@/config/runtime'
 import i18n from '@/i18n'
 
@@ -10,15 +11,47 @@ const AUTH_ENDPOINTS = new Set([
   '/auth/verification-code'
 ])
 
+const PUBLIC_DIRECTORY_GET_PATTERN =
+  /^\/(?:courses|teachers)(?:\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$/i
+
 let unauthorizedEventPending = false
 let messageComponentPromise = null
 
+export function extractErrorMessage(
+  error,
+  fallback = i18n.global.t('common.requestFailed')
+) {
+  const responseData = error?.response?.data ?? error?.data
+  const message = responseData?.msg || error?.message
+  return typeof message === 'string' && message.trim()
+    ? message.trim()
+    : fallback
+}
+
+function isPublicDirectoryRequest(config, requestPath) {
+  const method = String(config?.method || 'GET').toUpperCase()
+  if (method !== 'GET' || !PUBLIC_DIRECTORY_GET_PATTERN.test(requestPath)) {
+    return false
+  }
+  let inlineStatus = null
+  try {
+    inlineStatus = new URL(
+      String(config?.url || ''),
+      'http://localhost'
+    ).searchParams.get('status')
+  } catch {
+    inlineStatus = null
+  }
+  const statusParam = config?.params?.status ?? inlineStatus
+  return !statusParam || statusParam === 'published'
+}
+
 function showErrorMessage(message) {
   if (!messageComponentPromise) {
-    messageComponentPromise = Promise.all([
-      import('element-plus/es/components/message/index'),
-      import('element-plus/theme-chalk/el-message.css')
-    ]).then(([module]) => module.ElMessage)
+    messageComponentPromise =
+      import('element-plus/es/components/message/index').then(
+        (module) => module.ElMessage
+      )
   }
 
   messageComponentPromise
@@ -76,6 +109,7 @@ function handleErrorResponse(error) {
   if (
     Number(errorCode) === 401 &&
     !AUTH_ENDPOINTS.has(requestPath) &&
+    !isPublicDirectoryRequest(error?.config, requestPath) &&
     !unauthorizedEventPending &&
     typeof window !== 'undefined'
   ) {

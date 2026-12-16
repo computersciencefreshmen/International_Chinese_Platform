@@ -189,11 +189,31 @@
         "courseApproved": "Approved a course",
         "courseRejected": "Requested course changes",
         "appointmentCreated": "Created an appointment",
+        "appointmentRequested": "Requested an appointment",
         "appointmentAccepted": "Accepted an appointment",
         "appointmentRejected": "Declined an appointment",
         "appointmentCancelled": "Cancelled an appointment",
+        "appointmentCompleted": "Completed a lesson",
+        "assignmentCreated": "Created an assignment",
+        "assignmentUpdated": "Updated an assignment",
+        "assignmentPublished": "Published an assignment",
+        "assignmentClosed": "Closed an assignment",
+        "submissionSubmitted": "Submitted an assignment",
+        "submissionGraded": "Graded a submission",
+        "teacherVerificationApproved": "Approved teacher verification",
+        "teacherVerificationRevoked": "Revoked teacher verification",
+        "teacherVerificationReset": "Reset teacher verification after profile update",
+        "administratorBootstrapped": "Bootstrapped administrator account",
         "profileUpdated": "Updated a profile",
         "passwordUpdated": "Changed a password"
+      },
+      "entities": {
+        "course": "Course",
+        "appointment": "Appointment",
+        "assignment": "Assignment",
+        "submission": "Submission",
+        "teacher": "Teacher",
+        "user": "User"
       }
     },
     "account": {

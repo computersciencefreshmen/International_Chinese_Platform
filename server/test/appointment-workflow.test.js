@@ -1012,3 +1012,96 @@ test('appointment ownership prevents response, listing and classroom access leak
   )
   assert.equal(invalidRequest.statusCode, 400)
 })
+
+test('non-UUID :id params return 400 and teacher search escapes wildcards case-insensitively', async (t) => {
+  const { app, database } = await createTestApp(t)
+  const student = await addUser(database, {
+    role: 'student',
+    displayName: '搜索测试学生'
+  })
+  const matchingTeacher = await addUser(database, {
+    role: 'teacher',
+    displayName: 'Alice Chen 100%_Expert'
+  })
+  const otherTeacher = await addUser(database, {
+    role: 'teacher',
+    displayName: 'Bob Lin'
+  })
+  await addTeacherProfile(database, matchingTeacher.id, {
+    school: 'Business Chinese Academy',
+    specialties: ['Business Chinese', 'HSK6']
+  })
+  await addTeacherProfile(database, otherTeacher.id, {
+    school: 'Everyday Institute',
+    specialties: ['Travel']
+  })
+
+  for (const [method, url, headers, payload] of [
+    ['GET', '/api/v1/teachers/not-a-uuid', undefined, undefined],
+    [
+      'PATCH',
+      '/api/v1/appointments/not-a-uuid/respond',
+      bearer(matchingTeacher.token),
+      { action: 'accept' }
+    ],
+    [
+      'PATCH',
+      '/api/v1/appointments/not-a-uuid/cancel',
+      bearer(student.token),
+      {}
+    ],
+    [
+      'POST',
+      '/api/v1/classrooms/not-a-uuid/complete',
+      bearer(student.token),
+      undefined
+    ],
+    [
+      'GET',
+      '/api/v1/classrooms/not-a-uuid/join-info',
+      bearer(student.token),
+      undefined
+    ]
+  ]) {
+    const response = await app.inject({ method, url, headers, payload })
+    assert.equal(response.statusCode, 400, `${method} ${url}`)
+    assert.equal(readBody(response).msg, '请求参数不正确')
+  }
+
+  const caseInsensitive = await app.inject({
+    method: 'GET',
+    url: '/api/v1/teachers?search=business'
+  })
+  assert.equal(caseInsensitive.statusCode, 200)
+  assert.deepEqual(
+    readBody(caseInsensitive).data.items.map((item) => item.id),
+    [matchingTeacher.id]
+  )
+
+  const wildcardLiteral = await app.inject({
+    method: 'GET',
+    url: `/api/v1/teachers?search=${encodeURIComponent('100%_')}`
+  })
+  assert.equal(wildcardLiteral.statusCode, 200)
+  assert.deepEqual(
+    readBody(wildcardLiteral).data.items.map((item) => item.id),
+    [matchingTeacher.id]
+  )
+
+  const bareWildcard = await app.inject({
+    method: 'GET',
+    url: `/api/v1/teachers?search=${encodeURIComponent('___')}`
+  })
+  assert.equal(bareWildcard.statusCode, 200)
+  assert.deepEqual(bareWildcard.json().data.items, [])
+
+  const specialtyMatch = await app.inject({
+    method: 'GET',
+    url: '/api/v1/teachers?specialty=hsk6'
+  })
+  assert.equal(specialtyMatch.statusCode, 200)
+  assert.deepEqual(
+    readBody(specialtyMatch).data.items.map((item) => item.id),
+    [matchingTeacher.id]
+  )
+})

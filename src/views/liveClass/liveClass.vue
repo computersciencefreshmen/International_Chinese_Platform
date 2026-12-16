@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import defaultAvatar from '@/assets/student/avatar-default.svg'
 import {
@@ -14,11 +15,15 @@ import { useUserStore } from '@/stores'
 const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
+const { locale, t } = useI18n()
 const classroomId = computed(() =>
   String(route.query.classroomId || route.params.classroomId || '')
 )
 const joinInfo = ref(null)
 const messages = ref([])
+const hasMoreHistory = ref(false)
+const nextBefore = ref(null)
+const loadingEarlier = ref(false)
 const loading = ref(true)
 const errorMessage = ref('')
 const connectionError = ref('')
@@ -47,6 +52,11 @@ let reconnectAttempts = 0
 let intentionalClose = false
 let pendingCandidates = []
 
+const localizedError = (error, fallbackKey) =>
+  locale.value === 'zh' && error?.response?.data?.msg
+    ? error.response.data.msg
+    : t(fallbackKey)
+
 const me = computed(() => userStore.profile || {})
 const otherParticipant = computed(() =>
   joinInfo.value?.participants.find(
@@ -56,14 +66,12 @@ const otherParticipant = computed(() =>
 const otherOnline = computed(() =>
   onlineUserIds.value.includes(otherParticipant.value?.id)
 )
-const connectionLabel = computed(
-  () =>
-    ({
-      connecting: '正在连接',
-      open: '课堂在线',
-      reconnecting: '正在重连',
-      closed: '连接已断开'
-    })[connectionStatus.value] || connectionStatus.value
+const connectionLabel = computed(() =>
+  ['connecting', 'open', 'reconnecting', 'closed'].includes(
+    connectionStatus.value
+  )
+    ? t(`liveClass.statuses.${connectionStatus.value}`)
+    : connectionStatus.value
 )
 const canSend = computed(
   () => socket?.readyState === WebSocket.OPEN && chatInput.value.trim()
@@ -71,7 +79,7 @@ const canSend = computed(
 
 function formatTime(value) {
   if (!value) return ''
-  return new Intl.DateTimeFormat('zh-CN', {
+  return new Intl.DateTimeFormat(locale.value === 'zh' ? 'zh-CN' : 'en-US', {
     hour: '2-digit',
     minute: '2-digit'
   }).format(new Date(value))
@@ -108,8 +116,9 @@ function upsertMessage(message) {
 
 async function syncHistory() {
   const history = await getClassroomMessages(classroomId.value, { limit: 100 })
+  const hadMessages = messages.value.length > 0
   const merged = new Map(
-    [...messages.value, ...history.items].map((message) => [
+    [...messages.value, ...(history.items || [])].map((message) => [
       message.id,
       message
     ])
@@ -117,7 +126,45 @@ async function syncHistory() {
   messages.value = [...merged.values()].sort((left, right) =>
     String(left.createdAt).localeCompare(String(right.createdAt))
   )
+  if (!hadMessages) {
+    hasMoreHistory.value = Boolean(history.hasMore)
+    nextBefore.value = history.nextBefore || null
+  }
   await scrollChat()
+}
+
+async function loadEarlierMessages() {
+  if (!hasMoreHistory.value || !nextBefore.value || loadingEarlier.value) return
+  loadingEarlier.value = true
+  const container = chatBody.value
+  const previousScrollHeight = container?.scrollHeight || 0
+  try {
+    const history = await getClassroomMessages(classroomId.value, {
+      limit: 100,
+      before: nextBefore.value
+    })
+    const merged = new Map(
+      [...(history.items || []), ...messages.value].map((message) => [
+        message.id,
+        message
+      ])
+    )
+    messages.value = [...merged.values()].sort((left, right) =>
+      String(left.createdAt).localeCompare(String(right.createdAt))
+    )
+    hasMoreHistory.value = Boolean(history.hasMore)
+    nextBefore.value = history.nextBefore || null
+    await nextTick()
+    if (container) {
+      container.scrollTop += container.scrollHeight - previousScrollHeight
+    }
+  } catch (error) {
+    ElMessage.error(
+      localizedError(error, 'liveClass.messages.loadEarlierFailed')
+    )
+  } finally {
+    loadingEarlier.value = false
+  }
 }
 
 async function flushCandidates() {
@@ -162,7 +209,7 @@ async function ensurePeer() {
 async function startMedia() {
   if (localStream.value) return localStream.value
   if (!navigator.mediaDevices?.getUserMedia) {
-    throw new Error('当前浏览器不支持音视频采集')
+    throw new Error(t('liveClass.messages.mediaUnsupported'))
   }
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: true,
@@ -179,7 +226,7 @@ async function startMedia() {
 
 async function startCall() {
   if (!otherOnline.value) {
-    ElMessage.info('另一位课堂参与者还未上线')
+    ElMessage.info(t('liveClass.messages.otherNotOnline'))
     return
   }
   try {
@@ -193,7 +240,7 @@ async function startCall() {
       description: peer.localDescription.toJSON()
     })
   } catch (error) {
-    ElMessage.error(error?.message || '无法开启音视频')
+    ElMessage.error(localizedError(error, 'liveClass.messages.mediaFailed'))
   }
 }
 
@@ -214,7 +261,7 @@ async function acceptCall() {
     incomingCallVisible.value = false
     pendingOffer.value = null
   } catch (error) {
-    ElMessage.error(error?.message || '接听失败')
+    ElMessage.error(localizedError(error, 'liveClass.messages.acceptFailed'))
   }
 }
 
@@ -269,11 +316,17 @@ function handleSocketEvent(event) {
   }
   if (event.type.startsWith('rtc.')) {
     handleRtcEvent(event).catch(() => {
-      ElMessage.error('音视频信令处理失败')
+      ElMessage.error(t('liveClass.messages.rtcFailed'))
     })
     return
   }
-  if (event.type === 'error') ElMessage.warning(event.message || '课堂事件失败')
+  if (event.type === 'error') {
+    ElMessage.warning(
+      locale.value === 'zh' && event.message
+        ? event.message
+        : t('liveClass.messages.eventFailed')
+    )
+  }
 }
 
 function scheduleReconnect() {
@@ -281,14 +334,13 @@ function scheduleReconnect() {
   if (reconnectAttempts >= 5) {
     connectionStatus.value = 'closed'
     reconnectExhausted.value = true
-    connectionError.value =
-      '自动重连已达到上限。请检查网络或代理设置后手动重连。'
+    connectionError.value = t('liveClass.messages.reconnectExhausted')
     return
   }
   reconnectExhausted.value = false
   connectionStatus.value = 'reconnecting'
   if (!connectionError.value) {
-    connectionError.value = '课堂连接中断，正在自动重连…'
+    connectionError.value = t('liveClass.messages.connectionInterrupted')
   }
   const delay = Math.min(1000 * 2 ** reconnectAttempts, 10_000)
   reconnectAttempts += 1
@@ -321,7 +373,7 @@ async function connectSocket() {
       try {
         handleSocketEvent(JSON.parse(data))
       } catch {
-        ElMessage.warning('收到无法解析的课堂事件')
+        ElMessage.warning(t('liveClass.messages.unparseableEvent'))
       }
     })
     socket.addEventListener('close', () => {
@@ -333,8 +385,10 @@ async function connectSocket() {
       connectionStatus.value = 'reconnecting'
     })
   } catch (error) {
-    connectionError.value =
-      error?.response?.data?.msg || error?.message || '课堂连接授权失败'
+    connectionError.value = localizedError(
+      error,
+      'liveClass.messages.ticketFailed'
+    )
     scheduleReconnect()
   }
 }
@@ -351,7 +405,7 @@ async function reconnectManually() {
 
 async function initialize() {
   if (!classroomId.value) {
-    errorMessage.value = '缺少课堂 ID，请从已确认预约进入课堂'
+    errorMessage.value = t('liveClass.messages.missingClassroomId')
     loading.value = false
     return
   }
@@ -367,11 +421,13 @@ async function initialize() {
       getClassroomMessages(classroomId.value, { limit: 100 })
     ])
     joinInfo.value = info
-    messages.value = history.items
+    messages.value = history.items || []
+    hasMoreHistory.value = Boolean(history.hasMore)
+    nextBefore.value = history.nextBefore || null
     await connectSocket()
     await scrollChat()
   } catch (error) {
-    errorMessage.value = error?.response?.data?.msg || '课堂加载失败'
+    errorMessage.value = localizedError(error, 'liveClass.messages.loadFailed')
   } finally {
     loading.value = false
   }
@@ -386,7 +442,7 @@ function sendChat() {
     content
   })
   if (sent) chatInput.value = ''
-  else ElMessage.warning('课堂连接尚未就绪')
+  else ElMessage.warning(t('liveClass.messages.socketNotReady'))
 }
 
 function toggleHand() {
@@ -420,9 +476,12 @@ async function finishClassroom() {
 
   try {
     await ElMessageBox.confirm(
-      '结束后双方都不能再次进入本课堂，聊天记录和课堂审计仍会保留。',
-      '确认结束课堂',
-      { confirmButtonText: '结束课堂', cancelButtonText: '继续上课' }
+      t('liveClass.messages.finishConfirmBody'),
+      t('liveClass.messages.finishConfirmTitle'),
+      {
+        confirmButtonText: t('liveClass.messages.finishConfirmButton'),
+        cancelButtonText: t('liveClass.messages.finishCancelButton')
+      }
     )
   } catch {
     return
@@ -431,10 +490,10 @@ async function finishClassroom() {
   completing.value = true
   try {
     await completeClassroom(classroomId.value)
-    ElMessage.success('课堂已完成并安全归档')
+    ElMessage.success(t('liveClass.messages.finished'))
     leaveClassroom()
   } catch (error) {
-    ElMessage.error(error?.response?.data?.msg || '课堂结束失败，请稍后重试')
+    ElMessage.error(localizedError(error, 'liveClass.messages.finishFailed'))
   } finally {
     completing.value = false
   }
@@ -455,21 +514,27 @@ onBeforeUnmount(() => {
   <div class="classroom-shell">
     <header class="classroom-header">
       <div>
-        <span class="room-code">ROOM {{ joinInfo?.roomCode || '------' }}</span>
-        <h1>实时互动课堂</h1>
+        <span class="room-code"
+          >{{ t('liveClass.roomCodePrefix') }}
+          {{ joinInfo?.roomCode || '------' }}</span
+        >
+        <h1>{{ t('liveClass.title') }}</h1>
       </div>
-      <div class="connection-pill" :class="connectionStatus">
-        <i></i>{{ connectionLabel }} · {{ onlineUserIds.length }}/2 在线
+      <div class="connection-pill" :class="connectionStatus" aria-live="polite">
+        <i aria-hidden="true"></i>{{ connectionLabel }} ·
+        {{ t('liveClass.onlineCount', { count: onlineUserIds.length }) }}
       </div>
       <div class="header-actions">
-        <el-button plain @click="leaveClassroom">暂时离开</el-button>
+        <el-button plain @click="leaveClassroom">{{
+          t('liveClass.leave')
+        }}</el-button>
         <el-button
           type="danger"
           :disabled="!classroomReady"
           :loading="completing"
           @click="finishClassroom"
         >
-          结束课堂
+          {{ t('liveClass.finish') }}
         </el-button>
       </div>
     </header>
@@ -484,11 +549,15 @@ onBeforeUnmount(() => {
       <span class="connection-alert__mark" aria-hidden="true">!</span>
       <div>
         <strong>
-          {{ reconnectExhausted ? '课堂连接暂时中断' : '正在恢复课堂连接' }}
+          {{
+            reconnectExhausted
+              ? t('liveClass.connectionLostTitle')
+              : t('liveClass.reconnectingTitle')
+          }}
         </strong>
         <p>{{ connectionError }}</p>
         <p v-if="reconnectExhausted" class="connection-alert__advice">
-          建议切换稳定网络、关闭可能拦截 WebSocket 的代理，再尝试重新连接。
+          {{ t('liveClass.reconnectAdvice') }}
         </p>
       </div>
       <button
@@ -496,18 +565,20 @@ onBeforeUnmount(() => {
         type="button"
         @click="reconnectManually"
       >
-        手动重连
+        {{ t('liveClass.manualReconnect') }}
       </button>
     </section>
 
     <el-skeleton v-if="loading" class="page-state" :rows="12" animated />
     <el-result v-else-if="errorMessage" icon="error" :title="errorMessage">
       <template #extra>
-        <el-button type="primary" @click="initialize">重新加载</el-button>
+        <el-button type="primary" @click="initialize">{{
+          t('liveClass.reload')
+        }}</el-button>
       </template>
     </el-result>
 
-    <main v-else class="classroom-grid">
+    <div v-else class="classroom-grid">
       <section class="video-workspace">
         <div class="remote-stage">
           <video ref="remoteVideo" autoplay playsinline></video>
@@ -515,17 +586,24 @@ onBeforeUnmount(() => {
             <img :src="otherParticipant?.avatarUrl || defaultAvatar" alt="" />
             <strong>{{ otherParticipant?.displayName }}</strong>
             <span>{{
-              otherOnline ? '已上线，等待开启音视频' : '等待对方进入课堂'
+              otherOnline
+                ? t('liveClass.otherOnlineHint')
+                : t('liveClass.otherWaitingHint')
             }}</span>
           </div>
           <div
             v-if="raisedHands.includes(otherParticipant?.id)"
             class="hand-badge"
+            role="status"
           >
-            对方正在举手
+            {{ t('liveClass.handRaisedBadge') }}
           </div>
           <span class="participant-label">
-            {{ otherParticipant?.role === 'teacher' ? '授课教师' : '学习者' }}
+            {{
+              otherParticipant?.role === 'teacher'
+                ? t('liveClass.roles.teacher')
+                : t('liveClass.roles.student')
+            }}
           </span>
         </div>
 
@@ -534,25 +612,37 @@ onBeforeUnmount(() => {
           <div v-if="!localStream" class="local-placeholder">
             <img :src="me.avatarUrl || defaultAvatar" alt="" />
           </div>
-          <span>我 · {{ me.displayName }}</span>
+          <span>{{
+            t('liveClass.meLabel', { name: me.displayName || '' })
+          }}</span>
         </div>
 
-        <nav class="media-controls" aria-label="课堂媒体控制">
+        <nav
+          class="media-controls"
+          :aria-label="t('liveClass.mediaControlsAria')"
+        >
           <button type="button" @click="toggleTrack('audio')">
-            {{ microphoneEnabled ? '关闭麦克风' : '开启麦克风' }}
+            {{
+              microphoneEnabled ? t('liveClass.micOff') : t('liveClass.micOn')
+            }}
           </button>
           <button type="button" @click="toggleTrack('video')">
-            {{ cameraEnabled ? '关闭摄像头' : '开启摄像头' }}
+            {{ cameraEnabled ? t('liveClass.camOff') : t('liveClass.camOn') }}
           </button>
           <button type="button" :disabled="!otherOnline" @click="startCall">
-            发起音视频
+            {{ t('liveClass.startCall') }}
           </button>
           <button
             type="button"
             :class="{ active: raisedHands.includes(me.id) }"
+            :aria-pressed="raisedHands.includes(me.id)"
             @click="toggleHand"
           >
-            {{ raisedHands.includes(me.id) ? '放下手' : '举手' }}
+            {{
+              raisedHands.includes(me.id)
+                ? t('liveClass.lowerHand')
+                : t('liveClass.raiseHand')
+            }}
           </button>
         </nav>
       </section>
@@ -560,19 +650,35 @@ onBeforeUnmount(() => {
       <aside class="chat-panel">
         <header>
           <div>
-            <span>CLASSROOM CHAT</span>
-            <h2>课堂消息</h2>
+            <span>{{ t('liveClass.chatEyebrow') }}</span>
+            <h2>{{ t('liveClass.chatTitle') }}</h2>
           </div>
           <b>{{ messages.length }}</b>
         </header>
         <div ref="chatBody" class="message-list" aria-live="polite">
+          <button
+            v-if="hasMoreHistory"
+            type="button"
+            class="load-earlier-btn"
+            :disabled="loadingEarlier"
+            data-testid="load-earlier-messages"
+            @click="loadEarlierMessages"
+          >
+            {{
+              loadingEarlier
+                ? t('liveClass.loadingEarlier')
+                : t('liveClass.loadEarlier')
+            }}
+          </button>
           <article
             v-for="messageItem in messages"
             :key="messageItem.id"
             :class="{ mine: messageItem.senderId === me.id }"
           >
             <div class="message-meta">
-              <strong>{{ messageItem.sender?.displayName || '系统' }}</strong>
+              <strong>{{
+                messageItem.sender?.displayName || t('liveClass.systemSender')
+              }}</strong>
               <time :datetime="messageItem.createdAt">
                 {{ formatTime(messageItem.createdAt) }}
               </time>
@@ -581,7 +687,7 @@ onBeforeUnmount(() => {
           </article>
           <el-empty
             v-if="messages.length === 0"
-            description="发送第一条课堂消息"
+            :description="t('liveClass.emptyMessages')"
           />
         </div>
         <form class="chat-composer" @submit.prevent="sendChat">
@@ -591,27 +697,38 @@ onBeforeUnmount(() => {
             :autosize="{ minRows: 2, maxRows: 5 }"
             maxlength="4000"
             show-word-limit
-            placeholder="输入课堂消息…"
+            :aria-label="t('liveClass.chatInputLabel')"
+            :placeholder="t('liveClass.chatPlaceholder')"
             @keydown.enter.exact.prevent="sendChat"
           />
           <el-button type="primary" native-type="submit" :disabled="!canSend">
-            发送
+            {{ t('liveClass.sendButton') }}
           </el-button>
         </form>
       </aside>
-    </main>
+    </div>
 
     <el-dialog
       v-model="incomingCallVisible"
-      width="420px"
+      width="min(420px, calc(100vw - 24px))"
       align-center
       :close-on-click-modal="false"
-      title="收到音视频邀请"
+      :title="t('liveClass.incomingCallTitle')"
     >
-      <p>{{ otherParticipant?.displayName }} 邀请你开启课堂音视频。</p>
+      <p>
+        {{
+          t('liveClass.incomingCallBody', {
+            name: otherParticipant?.displayName || ''
+          })
+        }}
+      </p>
       <template #footer>
-        <el-button @click="declineCall">暂不接听</el-button>
-        <el-button type="primary" @click="acceptCall">授权设备并接听</el-button>
+        <el-button @click="declineCall">{{
+          t('liveClass.declineCall')
+        }}</el-button>
+        <el-button type="primary" @click="acceptCall">{{
+          t('liveClass.acceptCall')
+        }}</el-button>
       </template>
     </el-dialog>
   </div>
@@ -622,6 +739,7 @@ onBeforeUnmount(() => {
   --night: #0c2630;
   --cyan: #71d8d4;
   --amber: #eab768;
+  min-width: 0;
   min-height: 100vh;
   padding: clamp(14px, 2.5vw, 34px);
   color: #eef8f8;
@@ -664,6 +782,7 @@ onBeforeUnmount(() => {
 
 .classroom-header :deep(.el-button) {
   justify-self: end;
+  min-height: 44px;
 }
 
 .header-actions {
@@ -758,20 +877,24 @@ onBeforeUnmount(() => {
   cursor: pointer;
 }
 
-.connection-alert button:focus-visible {
+.connection-alert button:focus-visible,
+.media-controls button:focus-visible,
+.load-earlier-btn:focus-visible {
   outline: 3px solid #71d8d4;
-  outline-offset: 3px;
+  outline-offset: 2px;
 }
 
 .classroom-grid {
   display: grid;
+  min-width: 0;
   min-height: calc(100vh - 120px);
-  grid-template-columns: minmax(0, 1fr) minmax(310px, 380px);
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
   gap: 16px;
 }
 
 .video-workspace {
   position: relative;
+  min-width: 0;
   min-height: 600px;
   overflow: hidden;
   border: 1px solid rgba(238, 248, 248, 0.13);
@@ -889,6 +1012,7 @@ onBeforeUnmount(() => {
 }
 
 .media-controls button {
+  min-height: 44px;
   border: 1px solid rgba(238, 248, 248, 0.25);
   padding: 9px 13px;
   color: #e6f3f2;
@@ -910,6 +1034,7 @@ onBeforeUnmount(() => {
 
 .chat-panel {
   display: grid;
+  min-width: 0;
   min-height: 0;
   grid-template-rows: auto 1fr auto;
   border: 1px solid rgba(238, 248, 248, 0.13);
@@ -948,6 +1073,25 @@ onBeforeUnmount(() => {
   max-height: calc(100vh - 300px);
   overflow-y: auto;
   padding: 18px;
+}
+
+.load-earlier-btn {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-bottom: 14px;
+  border: 1px dashed rgba(113, 216, 212, 0.38);
+  padding: 8px 12px;
+  color: var(--cyan);
+  background: rgba(113, 216, 212, 0.06);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.load-earlier-btn:disabled {
+  cursor: wait;
+  opacity: 0.6;
 }
 
 .message-list article {
@@ -993,6 +1137,7 @@ onBeforeUnmount(() => {
 }
 
 .chat-composer :deep(.el-button--primary) {
+  min-height: 44px;
   border-color: var(--cyan);
   background: var(--cyan);
   color: var(--night);
@@ -1056,6 +1201,13 @@ onBeforeUnmount(() => {
 
   .media-controls {
     flex-wrap: wrap;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .connection-pill.reconnecting i,
+  .connection-pill.connecting i {
+    animation: none;
   }
 }
 </style>

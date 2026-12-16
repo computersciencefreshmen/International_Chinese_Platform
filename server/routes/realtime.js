@@ -13,6 +13,7 @@ const MAX_CHAT_LENGTH = 4000
 const MAX_CONNECTIONS_PER_USER = 3
 const EVENT_RATE_WINDOW_MS = 10_000
 const MAX_EVENTS_PER_WINDOW = 120
+const RTC_CANDIDATE_VERIFY_INTERVAL_MS = 5_000
 
 const classroomParamsSchema = z
   .object({ id: z.string().uuid('课堂 ID 格式不正确') })
@@ -472,7 +473,9 @@ export async function realtimeRoutes(app) {
         )
     } catch (error) {
       const isUniqueConflict =
+        error?.code === '23505' ||
         error?.code === 'SQLITE_CONSTRAINT_UNIQUE' ||
+        error?.code === 'SQLITE_CONSTRAINT_PRIMARYKEY' ||
         /UNIQUE constraint failed/i.test(error?.message ?? '')
       if (!isUniqueConflict) throw error
 
@@ -513,31 +516,7 @@ export async function realtimeRoutes(app) {
     }
   }
 
-  async function handleEvent(socket, claim, rawData, isBinary) {
-    if (isBinary) {
-      socket.close(1003, 'Binary events are not supported')
-      return
-    }
-
-    const size = Buffer.byteLength(rawData)
-    if (size > MAX_EVENT_BYTES) {
-      socket.close(1009, 'Event exceeds size limit')
-      return
-    }
-
-    let event
-    try {
-      event = JSON.parse(rawData.toString('utf8'))
-    } catch {
-      protocolError(socket, 'INVALID_JSON', '消息必须是有效的 JSON')
-      return
-    }
-
-    if (!event || typeof event !== 'object' || Array.isArray(event)) {
-      protocolError(socket, 'INVALID_EVENT', '消息事件格式不正确')
-      return
-    }
-
+  async function handleEvent(socket, claim, event) {
     if (event.type === 'chat.message') {
       const result = chatEventSchema.safeParse(event)
       if (!result.success) {
@@ -795,6 +774,18 @@ export async function realtimeRoutes(app) {
     {
       websocket: true,
       preValidation: async (request, reply) => {
+        const appOrigins = new Set(
+          (app.config?.appOrigins ?? [app.config?.appOrigin]).filter(Boolean)
+        )
+        const origin = request.headers.origin
+        if (
+          origin !== undefined &&
+          appOrigins.size > 0 &&
+          !appOrigins.has(origin)
+        ) {
+          return responseError(reply, 403, '请求来源不受信任')
+        }
+
         const query = ticketQuerySchema.safeParse(request.query ?? {})
         if (!query.success) {
           return responseError(reply, 401, '课堂连接票据无效')
@@ -821,6 +812,7 @@ export async function realtimeRoutes(app) {
 
         claim.user = participantFor(classroom, claim.user.id)
         claim.participantIds = [classroom.student_id, classroom.teacher_id]
+        claim.lastAccessCheckAt = Date.now()
         request[ticketClaim] = claim
       }
     },
@@ -851,16 +843,52 @@ export async function realtimeRoutes(app) {
           socket.close(1008, 'Event rate limit exceeded')
           return
         }
-        if (!(await claimCanAccessClassroom(claim))) {
-          protocolError(
-            socket,
-            'CLASSROOM_ACCESS_REVOKED',
-            '课堂访问权限已失效'
-          )
-          socket.close(1008, 'Classroom access revoked')
+
+        if (isBinary) {
+          socket.close(1003, 'Binary events are not supported')
           return
         }
-        await handleEvent(socket, claim, data, isBinary)
+
+        const size = Buffer.byteLength(data)
+        if (size > MAX_EVENT_BYTES) {
+          socket.close(1009, 'Event exceeds size limit')
+          return
+        }
+
+        let event
+        try {
+          event = JSON.parse(data.toString('utf8'))
+        } catch {
+          protocolError(socket, 'INVALID_JSON', '消息必须是有效的 JSON')
+          return
+        }
+
+        if (!event || typeof event !== 'object' || Array.isArray(event)) {
+          protocolError(socket, 'INVALID_EVENT', '消息事件格式不正确')
+          return
+        }
+
+        const shouldVerifyAccess =
+          event.type === 'rtc.candidate'
+            ? now - (claim.lastAccessCheckAt ?? 0) >=
+              RTC_CANDIDATE_VERIFY_INTERVAL_MS
+            : true
+
+        if (shouldVerifyAccess) {
+          const allowed = await claimCanAccessClassroom(claim)
+          if (!allowed) {
+            protocolError(
+              socket,
+              'CLASSROOM_ACCESS_REVOKED',
+              '课堂访问权限已失效'
+            )
+            socket.close(1008, 'Classroom access revoked')
+            return
+          }
+          claim.lastAccessCheckAt = now
+        }
+
+        await handleEvent(socket, claim, event)
       })
 
       const cleanup = () => {

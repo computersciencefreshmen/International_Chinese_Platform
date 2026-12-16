@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -13,47 +13,37 @@ import { useUserStore } from '@/stores'
 const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
-const { locale } = useI18n()
+const { t } = useI18n()
 const isLoggingOut = ref(false)
 const unread = ref(0)
 
-const isEnglish = computed(() => locale.value === 'en')
-const navigation = computed(() => {
-  const labels = isEnglish.value
-    ? ['Course operations', 'Review center', 'Data center']
-    : ['课程对接', '审核中心', '数据中心']
-
-  return [
-    {
-      label: labels[0],
-      path: '/administrator/courseDocking',
-      matches: '/administrator/courseDocking'
-    },
-    {
-      label: labels[1],
-      path: '/administrator/auditCenter',
-      matches: '/administrator/auditCenter'
-    },
-    {
-      label: labels[2],
-      path: '/administrator/dataCenter',
-      matches: '/administrator/dataCenter'
-    }
-  ]
-})
+const navigation = computed(() => [
+  {
+    label: t('shell.layouts.administrator.nav.operations'),
+    path: '/administrator/courseDocking',
+    matches: '/administrator/courseDocking'
+  },
+  {
+    label: t('shell.layouts.administrator.nav.reviews'),
+    path: '/administrator/auditCenter',
+    matches: '/administrator/auditCenter'
+  },
+  {
+    label: t('shell.layouts.administrator.nav.data'),
+    path: '/administrator/dataCenter',
+    matches: '/administrator/dataCenter'
+  }
+])
 
 const profile = computed(() => userStore.profile || {})
 const displayName = computed(
   () =>
-    profile.value.displayName ||
-    (isEnglish.value ? 'Platform administrator' : '平台管理员')
+    profile.value.displayName || t('shell.layouts.administrator.fallbackName')
 )
 const avatarUrl = computed(() => profile.value.avatarUrl || defaultAvatar)
-const roleLabel = computed(() =>
-  isEnglish.value ? 'PLATFORM ADMIN' : '平台管理'
-)
+const roleLabel = computed(() => t('shell.layouts.administrator.roleLabel'))
 const navigationLabel = computed(() =>
-  isEnglish.value ? 'Administrator navigation' : '管理员工作台主导航'
+  t('shell.layouts.administrator.navigationLabel')
 )
 
 const refreshUnread = async () => {
@@ -70,8 +60,15 @@ const refreshUnread = async () => {
   }
 }
 
+const handleNotificationsUpdated = (event) => {
+  if (typeof event?.detail?.unreadCount === 'number') {
+    unread.value = Math.max(0, event.detail.unreadCount)
+    return
+  }
+  void refreshUnread()
+}
+
 const openNotifications = () => {
-  unread.value = 0
   router.push('/administrator/center/AdminMessage')
 }
 
@@ -92,11 +89,24 @@ const handleLogout = async () => {
   }
 }
 
-onMounted(refreshUnread)
+onMounted(() => {
+  refreshUnread()
+  if (typeof window !== 'undefined') {
+    window.addEventListener('notifications:updated', handleNotificationsUpdated)
+  }
+})
+onBeforeUnmount(() => {
+  if (typeof window !== 'undefined') {
+    window.removeEventListener(
+      'notifications:updated',
+      handleNotificationsUpdated
+    )
+  }
+})
 watch(
   () => route.fullPath,
-  (path) => {
-    if (!path.endsWith('/AdminMessage')) refreshUnread()
+  () => {
+    refreshUnread()
   }
 )
 </script>
@@ -125,37 +135,3 @@ watch(
     </PageContainer>
   </AppShell>
 </template>
-
-<style scoped>
-.logo-button,
-.nav-item,
-.icon-button {
-  border-style: solid;
-  cursor: pointer;
-}
-
-.logo-button,
-.nav-item {
-  border-color: transparent;
-  background-color: transparent;
-}
-
-.nav-item {
-  position: relative;
-}
-
-.nav-item.active {
-  background-color: rgb(147 197 253);
-}
-
-.nav-item.active::after {
-  position: absolute;
-  right: 12px;
-  bottom: -5px;
-  left: 12px;
-  height: 4px;
-  border-radius: 9999px;
-  background: rgb(147 197 253);
-  content: '';
-}
-</style>

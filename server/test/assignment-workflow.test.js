@@ -721,3 +721,50 @@ test('closing and archiving block writes while keeping assignment details readab
     0
   )
 })
+
+test('PostgreSQL 23505 unique conflict on submission save returns 409', async (t) => {
+  const { app, database } = await createAssignmentTestApp(t)
+  const teacher = await addUser(database, 'teacher', '并发测试教师')
+  const student = await addUser(database, 'student', '并发测试学生')
+  const courseId = await addCourse(database, teacher.id)
+
+  const created = await app.inject({
+    method: 'POST',
+    url: `/api/v1/courses/${courseId}/assignments`,
+    headers: teacher.headers,
+    payload: assignmentPayload('唯一约束测试作业')
+  })
+  assert.equal(created.statusCode, 201)
+  const assignmentId = body(created).data.id
+  assert.equal(
+    (
+      await app.inject({
+        method: 'POST',
+        url: `/api/v1/assignments/${assignmentId}/publish`,
+        headers: teacher.headers
+      })
+    ).statusCode,
+    200
+  )
+
+  const originalTransaction = database.transaction
+  database.transaction = () => async () => {
+    throw Object.assign(
+      new Error('duplicate key value violates unique constraint'),
+      { code: '23505' }
+    )
+  }
+
+  try {
+    const conflictResponse = await app.inject({
+      method: 'POST',
+      url: `/api/v1/assignments/${assignmentId}/submissions`,
+      headers: student.headers,
+      payload: { action: 'save', answers: {} }
+    })
+    assert.equal(conflictResponse.statusCode, 409)
+    assert.equal(body(conflictResponse).msg, '提交状态已变化，请刷新后重试')
+  } finally {
+    database.transaction = originalTransaction
+  }
+})

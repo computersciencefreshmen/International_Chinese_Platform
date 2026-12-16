@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import teacherAvatar from '@/assets/icon/teacher.png'
 import studentAvatar from '@/assets/student/avatar-default.svg'
@@ -13,6 +14,7 @@ import {
 
 const route = useRoute()
 const router = useRouter()
+const { locale, t } = useI18n()
 const session = ref(null)
 const loading = ref(true)
 const sending = ref(false)
@@ -28,6 +30,11 @@ const SpeechRecognition =
     ? null
     : window.SpeechRecognition || window.webkitSpeechRecognition
 const canListen = computed(() => Boolean(SpeechRecognition))
+
+const localizedError = (error, fallbackKey) =>
+  locale.value === 'zh' && error?.response?.data?.msg
+    ? error.response.data.msg
+    : t(fallbackKey)
 
 async function scrollToBottom() {
   await nextTick()
@@ -55,8 +62,12 @@ async function loadSession() {
     }
     if (!sessionId) {
       const created = await createDialogue({
-        title: '餐厅点餐沉浸练习',
-        keywords: ['点餐', '餐厅', '价格']
+        title: t('digitalHuman.defaultSessionTitle'),
+        keywords: [
+          t('digitalHuman.defaultKeywords.0'),
+          t('digitalHuman.defaultKeywords.1'),
+          t('digitalHuman.defaultKeywords.2')
+        ]
       })
       sessionId = created.id
     }
@@ -64,7 +75,10 @@ async function loadSession() {
     await router.replace({ query: { dialogueId: sessionId } })
     await scrollToBottom()
   } catch (error) {
-    errorMessage.value = error?.response?.data?.msg || '沉浸课堂加载失败'
+    errorMessage.value = localizedError(
+      error,
+      'digitalHuman.messages.loadFailed'
+    )
   } finally {
     loading.value = false
   }
@@ -84,7 +98,7 @@ async function send() {
     if (autoSpeak.value && tutorReply) speak(tutorReply.content)
   } catch (error) {
     message.value = content
-    ElMessage.error(error?.response?.data?.msg || '发送失败')
+    ElMessage.error(localizedError(error, 'digitalHuman.messages.sendFailed'))
   } finally {
     sending.value = false
   }
@@ -103,7 +117,7 @@ function startListening() {
     message.value = event.results[0][0].transcript
   }
   transcript.value.onerror = () => {
-    ElMessage.info('没有识别到语音，请重试或直接输入')
+    ElMessage.info(t('digitalHuman.messages.speechUnrecognized'))
   }
   transcript.value.onend = () => {
     listening.value = false
@@ -123,32 +137,39 @@ onBeforeUnmount(() => {
   <div class="immersion-room">
     <header class="room-header">
       <button type="button" @click="router.push('/student/chatTurn')">
-        ← 返回对话实验室
+        {{ t('digitalHuman.backToLab') }}
       </button>
       <div class="room-status">
-        <span class="live-dot"></span>
-        <strong>ICE 数字助教</strong>
+        <span class="live-dot" aria-hidden="true"></span>
+        <strong>{{ t('digitalHuman.assistantName') }}</strong>
         <small>{{
-          session?.provider === 'external' ? 'AI ONLINE' : 'LOCAL MODE'
+          session?.provider === 'external'
+            ? t('digitalHuman.providerExternal')
+            : t('digitalHuman.providerLocal')
         }}</small>
       </div>
-      <el-switch v-model="autoSpeak" active-text="自动朗读" />
+      <el-switch
+        v-model="autoSpeak"
+        :active-text="t('digitalHuman.autoSpeak')"
+      />
     </header>
 
     <el-skeleton v-if="loading" class="room-loading" :rows="10" animated />
     <el-result v-else-if="errorMessage" icon="error" :title="errorMessage">
       <template #extra>
-        <el-button type="primary" @click="loadSession">重新进入</el-button>
+        <el-button type="primary" @click="loadSession">{{
+          t('digitalHuman.reenter')
+        }}</el-button>
       </template>
     </el-result>
-    <main v-else class="room-grid">
+    <div v-else class="room-grid">
       <section class="avatar-stage">
-        <div class="orbital orbital-one"></div>
-        <div class="orbital orbital-two"></div>
+        <div class="orbital orbital-one" aria-hidden="true"></div>
+        <div class="orbital orbital-two" aria-hidden="true"></div>
         <div class="avatar-frame">
-          <img :src="teacherAvatar" alt="ICE 数字助教" />
+          <img :src="teacherAvatar" :alt="t('digitalHuman.assistantAlt')" />
         </div>
-        <p>ICE / 国际中文数字助教</p>
+        <p>{{ t('digitalHuman.assistantSubtitle') }}</p>
         <h1>{{ session.title }}</h1>
         <div class="keywords">
           <span v-for="keyword in session.keywords" :key="keyword">{{
@@ -163,10 +184,10 @@ onBeforeUnmount(() => {
       <section class="practice-console">
         <header>
           <div>
-            <span>LIVE PRACTICE</span>
-            <h2>中文口语练习</h2>
+            <span>{{ t('digitalHuman.livePracticeEyebrow') }}</span>
+            <h2>{{ t('digitalHuman.practiceTitle') }}</h2>
           </div>
-          <p>点击 ICE 的回答即可再次朗读</p>
+          <p>{{ t('digitalHuman.tapToSpeakHint') }}</p>
         </header>
 
         <div ref="stage" class="turn-stage" aria-live="polite">
@@ -174,7 +195,6 @@ onBeforeUnmount(() => {
             v-for="turn in session.turns"
             :key="turn.id"
             :class="['practice-turn', turn.speaker]"
-            @click="turn.speaker === 'tutor' && speak(turn.content)"
           >
             <img
               v-if="turn.speaker !== 'system'"
@@ -185,16 +205,27 @@ onBeforeUnmount(() => {
               <small>
                 {{
                   turn.speaker === 'student'
-                    ? '我'
+                    ? t('digitalHuman.speakers.student')
                     : turn.speaker === 'tutor'
-                      ? 'ICE'
-                      : '练习提示'
+                      ? t('digitalHuman.speakers.tutor')
+                      : t('digitalHuman.speakers.system')
                 }}
               </small>
-              <p>{{ turn.content }}</p>
+              <button
+                v-if="turn.speaker === 'tutor'"
+                type="button"
+                class="tutor-reply-btn"
+                :aria-label="t('digitalHuman.speakAgainLabel')"
+                @click="speak(turn.content)"
+              >
+                {{ turn.content }}
+              </button>
+              <p v-else>{{ turn.content }}</p>
             </div>
           </article>
-          <div v-if="sending" class="thinking">ICE 正在分析你的表达…</div>
+          <div v-if="sending" class="thinking">
+            {{ t('digitalHuman.thinking') }}
+          </div>
         </div>
 
         <form class="voice-composer" @submit.prevent="send">
@@ -203,25 +234,39 @@ onBeforeUnmount(() => {
             type="button"
             :disabled="!canListen"
             :class="{ listening }"
-            :title="canListen ? '语音输入' : '当前浏览器不支持语音识别'"
+            :aria-label="
+              canListen
+                ? t('digitalHuman.micTitleSupported')
+                : t('digitalHuman.micTitleUnsupported')
+            "
+            :title="
+              canListen
+                ? t('digitalHuman.micTitleSupported')
+                : t('digitalHuman.micTitleUnsupported')
+            "
             @click="startListening"
           >
-            {{ listening ? '录' : '麦' }}
+            {{
+              listening
+                ? t('digitalHuman.micRecording')
+                : t('digitalHuman.micIdle')
+            }}
           </button>
           <el-input
             v-model="message"
             type="textarea"
             :autosize="{ minRows: 1, maxRows: 4 }"
             maxlength="2000"
-            placeholder="说一句中文，ICE 会给出下一步反馈…"
+            :aria-label="t('digitalHuman.composerLabel')"
+            :placeholder="t('digitalHuman.composerPlaceholder')"
             @keydown.enter.exact.prevent="send"
           />
           <el-button type="primary" native-type="submit" :loading="sending">
-            发送
+            {{ t('digitalHuman.sendButton') }}
           </el-button>
         </form>
       </section>
-    </main>
+    </div>
   </div>
 </template>
 
@@ -230,6 +275,7 @@ onBeforeUnmount(() => {
   --night: #071d24;
   --mint: #75d7bd;
   --warm: #f2bb68;
+  min-width: 0;
   min-height: calc(100vh - 72px);
   color: #edf8f4;
   background:
@@ -258,10 +304,19 @@ onBeforeUnmount(() => {
 
 .room-header > button {
   justify-self: start;
+  min-height: 44px;
   border: 0;
+  padding: 8px 4px;
   color: #b6cbc4;
   background: transparent;
   cursor: pointer;
+}
+
+.room-header > button:focus-visible,
+.microphone:focus-visible,
+.tutor-reply-btn:focus-visible {
+  outline: 3px solid var(--mint);
+  outline-offset: 2px;
 }
 
 .room-header :deep(.el-switch) {
@@ -296,19 +351,21 @@ onBeforeUnmount(() => {
 
 .room-grid {
   display: grid;
+  min-width: 0;
   min-height: calc(100vh - 132px);
-  grid-template-columns: minmax(290px, 0.82fr) minmax(430px, 1.18fr);
+  grid-template-columns: minmax(260px, 0.82fr) minmax(0, 1.18fr);
 }
 
 .avatar-stage {
   position: relative;
   display: flex;
+  min-width: 0;
   align-items: center;
   justify-content: center;
   flex-direction: column;
   overflow: hidden;
   border-right: 1px solid rgba(237, 248, 244, 0.13);
-  padding: 42px;
+  padding: 42px 24px;
   text-align: center;
 }
 
@@ -375,6 +432,7 @@ onBeforeUnmount(() => {
   z-index: 1;
   margin: 0;
   font-size: clamp(24px, 3.5vw, 42px);
+  overflow-wrap: anywhere;
 }
 
 .keywords {
@@ -421,15 +479,17 @@ onBeforeUnmount(() => {
 
 .practice-console {
   display: grid;
+  min-width: 0;
   min-height: 0;
   grid-template-rows: auto 1fr auto;
-  padding: clamp(24px, 4vw, 50px);
+  padding: clamp(20px, 4vw, 50px);
 }
 
 .practice-console > header {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 18px;
   border-bottom: 1px solid rgba(237, 248, 244, 0.13);
   padding-bottom: 20px;
@@ -484,11 +544,13 @@ onBeforeUnmount(() => {
 .practice-turn img {
   width: 36px;
   height: 36px;
+  flex: none;
   border-radius: 50%;
   object-fit: cover;
 }
 
 .practice-turn small {
+  display: block;
   color: var(--mint);
   font:
     9px ui-monospace,
@@ -496,13 +558,21 @@ onBeforeUnmount(() => {
   letter-spacing: 0.1em;
 }
 
-.practice-turn p {
+.practice-turn p,
+.tutor-reply-btn {
   margin: 5px 0 0;
   color: #e5f1ed;
   line-height: 1.8;
+  overflow-wrap: anywhere;
 }
 
-.practice-turn.tutor {
+.tutor-reply-btn {
+  min-height: 44px;
+  border: 0;
+  padding: 4px 0;
+  text-align: left;
+  background: transparent;
+  font: inherit;
   cursor: pointer;
 }
 
@@ -514,14 +584,16 @@ onBeforeUnmount(() => {
 
 .voice-composer {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
   gap: 9px;
   border-top: 1px solid rgba(237, 248, 244, 0.13);
   padding-top: 16px;
 }
 
 .microphone {
-  width: 42px;
+  width: 44px;
+  height: 44px;
   border: 1px solid rgba(117, 215, 189, 0.5);
   border-radius: 50%;
   color: var(--mint);
@@ -543,6 +615,7 @@ onBeforeUnmount(() => {
 }
 
 .voice-composer :deep(.el-button--primary) {
+  min-height: 44px;
   border-color: var(--mint);
   background: var(--mint);
   color: var(--night);
@@ -578,13 +651,22 @@ onBeforeUnmount(() => {
   }
 
   .avatar-stage {
-    min-height: 480px;
+    min-height: 400px;
     border-right: 0;
     border-bottom: 1px solid rgba(237, 248, 244, 0.13);
   }
 
   .turn-stage {
     max-height: 560px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orbital,
+  .voice-wave.active i,
+  .thinking,
+  .microphone.listening {
+    animation: none;
   }
 }
 </style>

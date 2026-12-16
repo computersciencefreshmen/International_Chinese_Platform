@@ -18,9 +18,11 @@ test-results
 *.log
 pnpm-debug.log*
 
+api
 docs
 e2e
 server/test
+test
 README.md
 README.en.md
 SECURITY.md

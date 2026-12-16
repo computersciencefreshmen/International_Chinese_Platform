@@ -20,7 +20,7 @@ const isActive = (path) => route.path === path
 </script>
 
 <template>
-  <main class="account-center">
+  <section class="account-center">
     <header class="account-header">
       <p>{{ t('administratorOperations.account.eyebrow') }}</p>
       <h1>{{ t('administratorOperations.account.title') }}</h1>
@@ -52,7 +52,7 @@ const isActive = (path) => route.path === path
         </RouterView>
       </section>
     </div>
-  </main>
+  </section>
 </template>
 
 <style scoped>
@@ -166,6 +166,14 @@ const isActive = (path) => route.path === path
 .account-view-leave-to {
   opacity: 0;
   transform: translateY(-8px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .account-navigation a,
+  .account-view-enter-active,
+  .account-view-leave-active {
+    transition: none;
+  }
 }
 
 @media (max-width: 760px) {
