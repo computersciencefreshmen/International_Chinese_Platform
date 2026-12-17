@@ -691,6 +691,17 @@ export async function adminRoutes(app) {
           FROM users`
         )
         .get()
+      const teachers = await db
+        .prepare(
+          `SELECT
+            COUNT(*) AS total,
+            COUNT(*) FILTER (WHERE tp.verified_at IS NOT NULL) AS verified,
+            COUNT(*) FILTER (WHERE tp.verified_at IS NULL) AS pending_verification
+          FROM users AS u
+          LEFT JOIN teacher_profiles AS tp ON tp.user_id = u.id
+          WHERE u.role = 'teacher' AND u.status = 'active'`
+        )
+        .get()
       const courses = await db
         .prepare(
           `SELECT
@@ -757,6 +768,11 @@ export async function adminRoutes(app) {
 
       return responseData(reply, {
         users,
+        teachers: {
+          total: Number(teachers.total ?? 0),
+          verified: Number(teachers.verified ?? 0),
+          pendingVerification: Number(teachers.pending_verification ?? 0)
+        },
         courses,
         learning: {
           appointments: learning.appointments,

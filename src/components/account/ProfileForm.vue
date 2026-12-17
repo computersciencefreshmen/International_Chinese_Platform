@@ -14,6 +14,39 @@ import { useUserStore } from '@/stores'
 
 const userStore = useUserStore()
 const { locale, t } = useI18n()
+const { t: localT } = useI18n({
+  inheritLocale: true,
+  useScope: 'local',
+  messages: {
+    zh: {
+      nativeLevel: '母语',
+      verificationResetTitle: '资料已保存，教师认证已进入复审队列',
+      verificationResetDescription:
+        '你修改了核心资质信息（学校/机构、头衔、教学年限或资质声明），系统已通知管理员重新核验，核验期间教师身份暂时转为待审核状态。',
+      verificationResetToast:
+        '资料已保存；核心资质变更已触发教师认证复审，请等待管理员核验。',
+      verifiedSafeHint:
+        '你的教师身份已认证。仅修改头像、简介、参考价格、教学专长、教学方式或授课语言不会重置认证；变更学校/机构、头衔、教学年限或资质声明将触发管理员复审。',
+      pendingGuidance:
+        '你的教师身份正在审核中。请完善学校/机构、职业头衔、教学年限与资质声明并保存，管理员收到通知后将尽快核验。',
+      requiresReviewBadge: '变更会触发复审'
+    },
+    en: {
+      nativeLevel: 'Native speaker',
+      verificationResetTitle:
+        'Profile saved — teacher verification sent for re-review',
+      verificationResetDescription:
+        'Because you updated core credential fields (school, title, experience years, or qualification declarations), your verification was reset and administrators have been notified for re-review.',
+      verificationResetToast:
+        'Profile saved. Core credential changes triggered a teacher verification re-review.',
+      verifiedSafeHint:
+        'Your teacher identity is verified. Updating your portrait, bio, reference rate, specialities, teaching approach, or languages keeps verification intact; changing school, title, years of teaching, or qualification declarations triggers re-review.',
+      pendingGuidance:
+        'Your teacher identity is awaiting review. Complete your institution, title, years of teaching, and qualification declarations so an administrator can verify your profile.',
+      requiresReviewBadge: 'Triggers re-review'
+    }
+  }
+})
 const loading = ref(true)
 const saving = ref(false)
 const errorMessage = ref('')
@@ -21,6 +54,7 @@ const fileInput = ref(null)
 const pendingAvatar = ref(null)
 const previewUrl = ref('')
 const teacherVerifiedAt = ref(null)
+const verificationResetNotice = ref(false)
 
 const form = reactive({
   displayName: '',
@@ -43,10 +77,36 @@ const form = reactive({
   }
 })
 
+const isStudent = computed(() => userStore.role === 'student')
 const isTeacher = computed(() => userStore.role === 'teacher')
 const avatar = computed(
   () => previewUrl.value || form.avatarUrl || defaultAvatar
 )
+
+function normalizeChineseLevel(value) {
+  if (value === null || value === undefined) return null
+  const raw = String(value).trim()
+  if (!raw) return null
+  if (/^(母语|native)$/i.test(raw)) return 'native'
+  if (/^(beginner|入门)$/i.test(raw)) return 'beginner'
+  const hskMatch = raw.match(/^hsk\s*([1-6])$/i)
+  if (hskMatch) return `HSK${hskMatch[1]}`
+  if (
+    [
+      'beginner',
+      'HSK1',
+      'HSK2',
+      'HSK3',
+      'HSK4',
+      'HSK5',
+      'HSK6',
+      'native'
+    ].includes(raw)
+  ) {
+    return raw
+  }
+  return null
+}
 
 function joinTags(values) {
   const separator = locale.value === 'zh' ? '、' : ', '
@@ -68,7 +128,7 @@ function applyProfile(profile) {
   form.country = profile.country || ''
   form.region = profile.region || ''
   form.age = profile.age ?? null
-  form.chineseLevel = profile.chineseLevel ?? null
+  form.chineseLevel = normalizeChineseLevel(profile.chineseLevel)
   form.bio = profile.bio || ''
 
   const teacher = profile.teacherProfile
@@ -145,6 +205,8 @@ async function saveProfile() {
 
   saving.value = true
   errorMessage.value = ''
+  verificationResetNotice.value = false
+  const wasVerified = Boolean(teacherVerifiedAt.value)
   let uploadedFile = null
   try {
     if (pendingAvatar.value) {
@@ -157,18 +219,28 @@ async function saveProfile() {
       country: form.country || null,
       region: form.region || null,
       age: form.age === '' ? null : form.age,
-      chineseLevel: form.chineseLevel || null,
       bio: form.bio
+    }
+    if (isStudent.value) {
+      payload.chineseLevel = normalizeChineseLevel(form.chineseLevel)
     }
     if (isTeacher.value) payload.teacherProfile = teacherPayload()
 
     const profile = await updateProfile(payload)
+    const resetTriggered =
+      Boolean(profile?.verificationReset) ||
+      (isTeacher.value && wasVerified && !profile?.teacherProfile?.verifiedAt)
     applyProfile(profile)
     userStore.setSession(profile)
     pendingAvatar.value = null
     if (previewUrl.value) URL.revokeObjectURL(previewUrl.value)
     previewUrl.value = ''
-    ElMessage.success(t('accountOperations.profile.saved'))
+    if (resetTriggered) {
+      verificationResetNotice.value = true
+      ElMessage.warning(localT('verificationResetToast'))
+    } else {
+      ElMessage.success(t('accountOperations.profile.saved'))
+    }
   } catch {
     if (uploadedFile?.id) await deleteFile(uploadedFile.id).catch(() => {})
     errorMessage.value = t('accountOperations.profile.saveFailed')
@@ -254,6 +326,7 @@ onBeforeUnmount(() => {
               />
             </el-form-item>
             <el-form-item
+              v-if="isStudent"
               :label="t('accountOperations.profile.fields.chineseLevel')"
             >
               <el-select
@@ -271,6 +344,7 @@ onBeforeUnmount(() => {
                   :label="`HSK ${level}`"
                   :value="`HSK${level}`"
                 />
+                <el-option :label="localT('nativeLevel')" value="native" />
               </el-select>
             </el-form-item>
             <el-form-item
@@ -314,33 +388,62 @@ onBeforeUnmount(() => {
               }}</strong>
             </div>
             <el-alert
+              v-if="verificationResetNotice"
               class="verification-hint"
-              :type="teacherVerifiedAt ? 'warning' : 'info'"
+              data-testid="verification-reset-banner"
+              type="warning"
+              show-icon
+              :closable="false"
+              :title="localT('verificationResetTitle')"
+              :description="localT('verificationResetDescription')"
+            />
+            <el-alert
+              v-else
+              class="verification-hint"
+              :type="teacherVerifiedAt ? 'success' : 'info'"
               show-icon
               :closable="false"
               :title="
                 teacherVerifiedAt
-                  ? t('accountOperations.profile.verifiedWarning')
-                  : t('accountOperations.profile.pendingReview')
+                  ? localT('verifiedSafeHint')
+                  : localT('pendingGuidance')
               "
             />
             <div class="two-column">
-              <el-form-item
-                :label="t('accountOperations.profile.fields.school')"
-              >
+              <el-form-item>
+                <template #label>
+                  <span class="credential-label">
+                    {{ t('accountOperations.profile.fields.school') }}
+                    <span class="credential-tag">{{
+                      localT('requiresReviewBadge')
+                    }}</span>
+                  </span>
+                </template>
                 <el-input
                   v-model="form.teacherProfile.school"
                   maxlength="160"
                 />
               </el-form-item>
-              <el-form-item
-                :label="t('accountOperations.profile.fields.title')"
-              >
+              <el-form-item>
+                <template #label>
+                  <span class="credential-label">
+                    {{ t('accountOperations.profile.fields.title') }}
+                    <span class="credential-tag">{{
+                      localT('requiresReviewBadge')
+                    }}</span>
+                  </span>
+                </template>
                 <el-input v-model="form.teacherProfile.title" maxlength="120" />
               </el-form-item>
-              <el-form-item
-                :label="t('accountOperations.profile.fields.experience')"
-              >
+              <el-form-item>
+                <template #label>
+                  <span class="credential-label">
+                    {{ t('accountOperations.profile.fields.experience') }}
+                    <span class="credential-tag">{{
+                      localT('requiresReviewBadge')
+                    }}</span>
+                  </span>
+                </template>
                 <el-input-number
                   v-model="form.teacherProfile.experienceYears"
                   :min="0"
@@ -364,9 +467,15 @@ onBeforeUnmount(() => {
                 :placeholder="t('accountOperations.profile.tagHint')"
               />
             </el-form-item>
-            <el-form-item
-              :label="t('accountOperations.profile.fields.certificates')"
-            >
+            <el-form-item>
+              <template #label>
+                <span class="credential-label">
+                  {{ t('accountOperations.profile.fields.certificates') }}
+                  <span class="credential-tag">{{
+                    localT('requiresReviewBadge')
+                  }}</span>
+                </span>
+              </template>
               <el-input
                 v-model="form.teacherProfile.certificates"
                 :placeholder="t('accountOperations.profile.tagHint')"
@@ -420,7 +529,7 @@ onBeforeUnmount(() => {
 <style scoped>
 .account-sheet {
   --ink: var(--color-ink, #102a2f);
-  --muted: var(--color-text-muted, #62757a);
+  --muted: var(--color-muted, #53696b);
   --paper: var(--color-surface, #fffdf7);
   --cinnabar: var(--color-cinnabar, #b64738);
   min-height: 100%;
@@ -465,10 +574,8 @@ onBeforeUnmount(() => {
 
 .eyebrow {
   color: var(--cinnabar) !important;
-  font:
-    700 11px/1.4 ui-monospace,
-    monospace;
-  letter-spacing: 0.18em;
+  font: 700 12px/1.4 var(--font-mono, ui-monospace, monospace);
+  letter-spacing: 0.16em;
   text-transform: uppercase;
 }
 
@@ -583,6 +690,24 @@ onBeforeUnmount(() => {
   margin-bottom: 20px;
 }
 
+.credential-label {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.credential-tag {
+  border: 1px solid rgba(182, 71, 56, 0.25);
+  border-radius: var(--radius-pill, 999px);
+  padding: 1px 8px;
+  color: var(--cinnabar);
+  background: var(--color-danger-soft, #f8e9e5);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
 .section-marker {
   align-items: baseline;
   gap: 14px;
@@ -591,10 +716,8 @@ onBeforeUnmount(() => {
 
 .section-marker span {
   color: var(--cinnabar);
-  font:
-    700 10px ui-monospace,
-    monospace;
-  letter-spacing: 0.16em;
+  font: 700 12px var(--font-mono, ui-monospace, monospace);
+  letter-spacing: 0.14em;
   text-transform: uppercase;
 }
 

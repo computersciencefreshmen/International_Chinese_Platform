@@ -272,22 +272,28 @@ export async function dialogueRoutes(app) {
       })
       const timestamp = new Date().toISOString()
       const append = db.transaction(async () => {
-        const current = await findOwnedSession(
-          db,
-          session.id,
-          request.auth.user.id
-        )
-        if (!current) return null
-        const position = Number(
-          (
-            await db
-              .prepare(
-                `SELECT COALESCE(MAX(position), 0) AS position
-               FROM dialogue_turns WHERE session_id = ?`
-              )
-              .get(session.id)
-          ).position
-        )
+        const current = await db
+          .prepare(
+            `SELECT * FROM dialogue_sessions
+             WHERE id = ? AND student_id = ?
+             LIMIT 1
+             FOR UPDATE`
+          )
+          .get(session.id, request.auth.user.id)
+        if (!current) return { error: 'NOT_FOUND' }
+
+        const stats = await db
+          .prepare(
+            `SELECT COUNT(*) AS count, COALESCE(MAX(position), 0) AS position
+             FROM dialogue_turns
+             WHERE session_id = ?`
+          )
+          .get(session.id)
+        if (Number(stats.count) >= 100) {
+          return { error: 'TURN_LIMIT_REACHED' }
+        }
+
+        const position = Number(stats.position)
         const studentTurn = {
           id: randomUUID(),
           position: position + 1,
@@ -325,15 +331,51 @@ export async function dialogueRoutes(app) {
       })
 
       const appended = await append()
-      if (!appended)
-        return responseError(reply, 409, '对话状态已变化，请刷新重试')
+      if (appended?.error === 'NOT_FOUND') {
+        return responseError(reply, 404, '对话练习不存在')
+      }
+      if (appended?.error === 'TURN_LIMIT_REACHED') {
+        return responseError(reply, 409, '本轮对话已达到上限，请创建新的练习')
+      }
       return responseData(reply, {
         provider: generated.provider,
+        ...(generated.coaching ? { coaching: generated.coaching } : {}),
         turns: [
           { ...appended.studentTurn, createdAt: timestamp },
-          { ...appended.tutorTurn, createdAt: timestamp }
+          {
+            ...appended.tutorTurn,
+            createdAt: timestamp,
+            ...(generated.coaching ? { coaching: generated.coaching } : {})
+          }
         ]
       })
+    }
+  )
+
+  app.delete(
+    '/api/v1/dialogues/:id',
+    { preHandler: app.requireRole('student') },
+    async (request, reply) => {
+      const result = idSchema.safeParse(request.params)
+      if (!result.success) return validationError(reply, result)
+
+      const session = await db
+        .prepare(
+          'SELECT id, student_id FROM dialogue_sessions WHERE id = ? LIMIT 1'
+        )
+        .get(result.data.id)
+      if (!session) return responseError(reply, 404, '对话练习不存在')
+      if (session.student_id !== request.auth.user.id) {
+        return responseError(reply, 403, '只能删除自己的对话练习')
+      }
+
+      await db
+        .prepare(
+          'DELETE FROM dialogue_sessions WHERE id = ? AND student_id = ?'
+        )
+        .run(session.id, request.auth.user.id)
+
+      return responseData(reply, { deletedId: session.id }, '对话练习已删除')
     }
   )
 }

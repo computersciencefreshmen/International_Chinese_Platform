@@ -125,6 +125,12 @@ test('administrator approval and revocation gate public discovery and booking', 
   })
   assert.equal(publicDetailBeforeApproval.statusCode, 404)
 
+  const availabilityBeforeApproval = await app.inject({
+    method: 'GET',
+    url: `/api/v1/teachers/${teacher.id}/availability`
+  })
+  assert.equal(availabilityBeforeApproval.statusCode, 404)
+
   const bookingBeforeApproval = await app.inject({
     method: 'POST',
     url: '/api/v1/appointments',
@@ -216,6 +222,14 @@ test('administrator approval and revocation gate public discovery and booking', 
   })
   assert.equal(publicDetailAfterApproval.statusCode, 200)
 
+  const availabilityAfterApproval = await app.inject({
+    method: 'GET',
+    url: `/api/v1/teachers/${teacher.id}/availability`
+  })
+  assert.equal(availabilityAfterApproval.statusCode, 200)
+  assert.equal(availabilityAfterApproval.json().data.teacherId, teacher.id)
+  assert.deepEqual(availabilityAfterApproval.json().data.busySlots, [])
+
   const publicCourse = publicDetailAfterApproval.json().data.courses[0]
   assert.equal(publicCourse.id, courseId)
   assert.equal(publicCourse.coverFileId, coverFileId)
@@ -258,6 +272,12 @@ test('administrator approval and revocation gate public discovery and booking', 
     url: `/api/v1/teachers/${teacher.id}`
   })
   assert.equal(publicAfterRevocation.statusCode, 404)
+
+  const availabilityAfterRevocation = await app.inject({
+    method: 'GET',
+    url: `/api/v1/teachers/${teacher.id}/availability`
+  })
+  assert.equal(availabilityAfterRevocation.statusCode, 404)
 
   const revokedAudit = await database
     .prepare(

@@ -1,6 +1,7 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Check, Refresh, Search, UserFilled } from '@element-plus/icons-vue'
 
@@ -9,7 +10,11 @@ import {
   getTeacherVerificationQueue
 } from '@/api/platform'
 
+const VALID_STATUSES = ['pending', 'verified']
+
 const { locale, t } = useI18n()
+const route = useRoute()
+const router = useRouter()
 const queue = ref([])
 const loading = ref(false)
 const loadError = ref('')
@@ -97,10 +102,50 @@ const loadQueue = async ({ resetPage = false } = {}) => {
   }
 }
 
-const selectStatus = (value) => {
-  status.value = value
-  loadQueue({ resetPage: true })
+const queryValue = (value) =>
+  Array.isArray(value) ? String(value[0] || '') : String(value || '')
+
+const hydrateFromRoute = () => {
+  const rawStatus = queryValue(route.query.vStatus)
+  status.value = VALID_STATUSES.includes(rawStatus) ? rawStatus : 'pending'
+  search.value = queryValue(route.query.vQ).slice(0, 160)
+  const parsedPage = Number(queryValue(route.query.vPage))
+  currentPage.value =
+    Number.isInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1
 }
+
+const updateQuery = async (overrides = {}) => {
+  const nextStatus = overrides.status ?? status.value
+  const nextSearch = (overrides.search ?? search.value).trim().slice(0, 160)
+  const nextPage = overrides.page ?? currentPage.value
+
+  const query = { ...route.query, tab: 'teachers' }
+  if (nextStatus && nextStatus !== 'pending') {
+    query.vStatus = nextStatus
+  } else {
+    delete query.vStatus
+  }
+  if (nextSearch) {
+    query.vQ = nextSearch
+  } else {
+    delete query.vQ
+  }
+  if (nextPage > 1) {
+    query.vPage = String(nextPage)
+  } else {
+    delete query.vPage
+  }
+
+  await router.push({ query })
+}
+
+const selectStatus = (value) => updateQuery({ status: value, page: 1 })
+const submitSearch = () => updateQuery({ search: search.value.trim(), page: 1 })
+const clearSearch = () => {
+  search.value = ''
+  return updateQuery({ search: '', page: 1 })
+}
+const changePage = (page) => updateQuery({ page })
 const openDecision = (teacher, action) => {
   selectedTeacher.value = teacher
   decisionAction.value = action
@@ -138,7 +183,19 @@ const submitDecision = async () => {
   }
 }
 
-loadQueue()
+watch(
+  () => [
+    route.query.tab,
+    route.query.vStatus,
+    route.query.vQ,
+    route.query.vPage
+  ],
+  () => {
+    hydrateFromRoute()
+    void loadQueue()
+  },
+  { immediate: true }
+)
 </script>
 
 <template>
@@ -177,7 +234,7 @@ loadQueue()
       <form
         class="verification-search"
         role="search"
-        @submit.prevent="loadQueue({ resetPage: true })"
+        @submit.prevent="submitSearch"
       >
         <el-input
           v-model="search"
@@ -188,7 +245,7 @@ loadQueue()
           "
           :aria-label="t('administratorOperations.common.search')"
           :prefix-icon="Search"
-          @clear="loadQueue({ resetPage: true })"
+          @clear="clearSearch"
         />
         <el-button native-type="submit" type="primary">
           {{ t('administratorOperations.common.search') }}
@@ -426,12 +483,7 @@ loadQueue()
       :page-size="pageSize"
       :total="total"
       :current-page="currentPage"
-      @current-change="
-        (page) => {
-          currentPage = page
-          loadQueue()
-        }
-      "
+      @current-change="changePage"
     />
 
     <el-dialog
@@ -706,7 +758,7 @@ loadQueue()
   }
   .mobile-cards dt {
     color: var(--color-muted);
-    font-size: 0.72rem;
+    font-size: 0.75rem;
   }
   .mobile-cards dd {
     margin: 3px 0 0;

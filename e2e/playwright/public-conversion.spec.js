@@ -89,7 +89,8 @@ async function mockPublicApi(
     sessionGate,
     conflictOnce = false,
     includeStudentWorkspace = false,
-    cataloguePages = 1
+    cataloguePages = 1,
+    busySlots = []
   } = {}
 ) {
   const state = {
@@ -199,6 +200,19 @@ async function mockPublicApi(
 
     if (pathname === `/api/v1/teachers/${teacher.id}`) {
       await route.fulfill(json({ code: 200, data: teacherDetail }))
+      return
+    }
+
+    if (pathname === `/api/v1/teachers/${teacher.id}/availability`) {
+      await route.fulfill(
+        json({
+          code: 0,
+          data: {
+            teacherId: teacher.id,
+            busySlots
+          }
+        })
+      )
       return
     }
 
@@ -672,6 +686,7 @@ test('public pages have no serious or critical automated accessibility violation
     `/teachers/${teacher.id}`,
     '/courses',
     `/courses/${course.id}`,
+    '/login',
     '/404'
   ]
   const problems = []
@@ -710,7 +725,13 @@ test('key public and Auth routes never overflow the supported viewport matrix', 
   )
   test.setTimeout(120_000)
 
-  const widths = [360, 768, 1024, 1280]
+  const viewports = [
+    { width: 360, height: 800 },
+    { width: 768, height: 900 },
+    { width: 1024, height: 1000 },
+    { width: 1280, height: 1000 },
+    { width: 1440, height: 900 }
+  ]
   const publicRoutes = [
     '/',
     '/practice',
@@ -723,11 +744,8 @@ test('key public and Auth routes never overflow the supported viewport matrix', 
     '/404'
   ]
 
-  for (const width of widths) {
-    await page.setViewportSize({
-      width,
-      height: width <= 768 ? 900 : 1000
-    })
+  for (const viewport of viewports) {
+    await page.setViewportSize(viewport)
     await resetPublicApi(page)
 
     for (const path of publicRoutes) {
@@ -1145,4 +1163,109 @@ test('a stale icp_session cookie on /courses does not redirect anonymous visitor
     })
   ).toBeVisible()
   await expect(page.getByText(course.title)).toBeVisible()
+})
+
+test('teacher detail displays occupied availability windows and warns on overlapping selection', async ({
+  page
+}) => {
+  const runtimeErrors = []
+  page.on('pageerror', (err) => runtimeErrors.push(`pageerror: ${err.message}`))
+  page.on('console', (msg) => {
+    if (
+      msg.type() === 'error' &&
+      !msg.text().includes('status of 401 (Unauthorized)')
+    ) {
+      runtimeErrors.push(`console.error: ${msg.text()}`)
+    }
+  })
+  page.on('response', (res) => {
+    if (res.status() >= 500) {
+      runtimeErrors.push(`5xx: ${res.status()} ${res.url()}`)
+    }
+  })
+
+  const tomorrowStart = new Date()
+  tomorrowStart.setDate(tomorrowStart.getDate() + 1)
+  tomorrowStart.setHours(10, 0, 0, 0)
+  const tomorrowEnd = new Date(tomorrowStart.getTime() + 60 * 60 * 1000)
+
+  const state = await resetPublicApi(page, {
+    authenticated: true,
+    busySlots: [
+      {
+        start: tomorrowStart.toISOString(),
+        end: tomorrowEnd.toISOString()
+      }
+    ]
+  })
+
+  await page.goto(`/teachers/${teacher.id}`)
+  await page.getByRole('button', { name: 'Request a lesson' }).click()
+
+  const dialog = page.getByRole('dialog', { name: 'Request a lesson' })
+  await expect(dialog.locator('.booking-availability')).toBeVisible()
+  await expect(dialog.getByText('Occupied windows')).toBeVisible()
+  await expect(dialog.locator('.booking-availability__list li')).toHaveCount(1)
+  await expect(dialog.locator('.booking-form__overlap')).toBeVisible()
+
+  const openSlot = new Date(tomorrowStart)
+  openSlot.setHours(14, 0, 0, 0)
+  const part = (n) => String(n).padStart(2, '0')
+  const openValue = `${openSlot.getFullYear()}-${part(openSlot.getMonth() + 1)}-${part(openSlot.getDate())}T14:00`
+  await dialog.getByLabel('Preferred start time').fill(openValue)
+  await expect(dialog.locator('.booking-form__overlap')).toHaveCount(0)
+
+  await dialog.getByLabel('Learning topic').fill('Evening pronunciation check')
+  await dialog.getByRole('button', { name: 'Send request' }).click()
+  await expect(
+    page.getByRole('dialog', { name: 'Lesson request sent' })
+  ).toBeVisible()
+  expect(state.appointmentRequests).toHaveLength(1)
+  expect(runtimeErrors).toEqual([])
+})
+
+test('public homepage locale toggle translates showcase cleanly without untranslated labels', async ({
+  page
+}) => {
+  const runtimeErrors = []
+  page.on('pageerror', (err) => runtimeErrors.push(`pageerror: ${err.message}`))
+  page.on('console', (msg) => {
+    if (
+      msg.type() === 'error' &&
+      !msg.text().includes('status of 401 (Unauthorized)')
+    ) {
+      runtimeErrors.push(`console.error: ${msg.text()}`)
+    }
+  })
+  page.on('response', (res) => {
+    if (res.status() >= 500) {
+      runtimeErrors.push(`5xx: ${res.status()} ${res.url()}`)
+    }
+  })
+
+  await page.goto('/')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+  await expect(
+    page.getByRole('heading', {
+      level: 1,
+      name: 'Learn Chinese for real life, with teachers you can trust.'
+    })
+  ).toBeVisible()
+
+  await page.getByRole('button', { name: 'ZH', exact: true }).click()
+  await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN')
+  await expect(
+    page.getByRole('heading', {
+      level: 1,
+      name: /和可信赖的老师一起/
+    })
+  ).toBeVisible()
+  await expect(page.getByText('试一节情境练习')).toBeVisible()
+  await expect(page.getByText('Try a practice lesson')).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'EN', exact: true }).click()
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+  await expect(page.getByText('Try a practice lesson')).toBeVisible()
+  await expect(page.getByText('试一节情境练习')).toHaveCount(0)
+  expect(runtimeErrors).toEqual([])
 })

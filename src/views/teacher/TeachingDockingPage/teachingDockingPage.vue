@@ -24,10 +24,15 @@ import {
   getClassroomJoinInfo,
   respondToAppointment
 } from '@/api/platform'
+import { useUserStore } from '@/stores'
 
 const route = useRoute()
 const router = useRouter()
+const userStore = useUserStore()
 const { locale, t } = useI18n()
+const isVerified = computed(() =>
+  Boolean(userStore.profile?.teacherProfile?.verifiedAt)
+)
 
 const allowedStatuses = [
   'pending',
@@ -349,6 +354,20 @@ watch(
     </section>
 
     <section class="workspace-panel">
+      <div v-if="!isVerified" class="verification-notice" role="status">
+        <div>
+          <strong>{{
+            t('teacherOperations.appointments.verification.pendingTitle')
+          }}</strong>
+          <p>
+            {{ t('teacherOperations.appointments.verification.pendingBody') }}
+          </p>
+        </div>
+        <RouterLink class="verification-action" to="/teacher/user">
+          {{ t('teacherOperations.appointments.verification.goToProfile') }}
+        </RouterLink>
+      </div>
+
       <header class="workspace-header">
         <div
           class="status-tabs"
@@ -708,7 +727,7 @@ watch(
 <style scoped>
 .docking-page {
   --ink: var(--color-ink, #102a2f);
-  --muted: var(--color-text-muted, #62757a);
+  --muted: var(--color-ink-muted, #435658);
   --line: var(--color-line, rgba(16, 42, 47, 0.14));
   width: 100%;
   max-width: 1280px;
@@ -746,9 +765,9 @@ watch(
 .eyebrow,
 .summary-kicker,
 .section-label {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
-  letter-spacing: 0.17em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
 }
 
@@ -798,6 +817,48 @@ watch(
 
 .workspace-panel {
   padding: 28px 34px 42px;
+}
+
+.verification-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 20px;
+  padding: 16px 20px;
+  border: 1px solid
+    color-mix(in srgb, var(--color-gold, #b88a3b) 45%, transparent);
+  border-radius: var(--radius-md, 16px);
+  background: color-mix(
+    in srgb,
+    var(--color-gold, #b88a3b) 14%,
+    var(--color-surface, #fffdf7)
+  );
+}
+
+.verification-notice strong {
+  display: block;
+  font-size: 14px;
+}
+
+.verification-notice p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.verification-action {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  padding: 0 14px;
+  border-radius: var(--radius-sm, 10px);
+  color: var(--color-surface, #fffdf7);
+  background: var(--color-ink, #102a2f);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
 }
 
 .workspace-header {
@@ -960,7 +1021,7 @@ watch(
 .student-block small {
   margin-top: 3px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .lesson-block {
@@ -1003,7 +1064,7 @@ watch(
   gap: 5px;
   align-items: center;
   color: #526f6f;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .lesson-meta svg {
@@ -1030,7 +1091,7 @@ watch(
   gap: 5px;
   align-items: center;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .resolved-time svg {
@@ -1131,9 +1192,9 @@ watch(
   gap: 7px;
   align-items: center;
   color: #d6b56f;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 800;
-  letter-spacing: 0.13em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
 }
 
@@ -1232,7 +1293,7 @@ watch(
 
 .participant-list small {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .participant-list svg {
@@ -1243,7 +1304,7 @@ watch(
 .room-note {
   margin: 18px 0 0;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.6;
 }
 

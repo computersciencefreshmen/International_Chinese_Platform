@@ -244,6 +244,49 @@ export async function teacherRoutes(app) {
       courses: courses.map(courseData)
     })
   })
+
+  app.get('/api/v1/teachers/:id/availability', async (request, reply) => {
+    const paramsResult = teacherIdParamsSchema.safeParse(request.params)
+    if (!paramsResult.success) {
+      return validationError(reply, paramsResult)
+    }
+
+    const teacher = await db
+      .prepare(
+        `SELECT u.id
+         FROM users AS u
+         INNER JOIN teacher_profiles AS tp ON tp.user_id = u.id
+         WHERE u.id = ?
+           AND u.role = 'teacher'
+           AND u.status = 'active'
+           AND tp.verified_at IS NOT NULL
+         LIMIT 1`
+      )
+      .get(paramsResult.data.id)
+
+    if (!teacher) {
+      return responseError(reply, 404, '教师不存在')
+    }
+
+    const rows = await db
+      .prepare(
+        `SELECT scheduled_start, scheduled_end
+         FROM appointments
+         WHERE teacher_id = ?
+           AND status = 'accepted'
+           AND scheduled_end > ?
+         ORDER BY scheduled_start ASC, id ASC`
+      )
+      .all(teacher.id, new Date().toISOString())
+
+    return responseData(reply, {
+      teacherId: teacher.id,
+      busySlots: rows.map((row) => ({
+        start: row.scheduled_start,
+        end: row.scheduled_end
+      }))
+    })
+  })
 }
 
 export default teacherRoutes

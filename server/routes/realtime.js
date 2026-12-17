@@ -3,6 +3,11 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto'
 
 import { z } from 'zod'
 
+import {
+  registerClassroomCloser,
+  unregisterClassroomCloser
+} from '../lib/classroom-sync.js'
+
 const TICKET_TTL_MS = 60_000
 const TICKET_SWEEP_INTERVAL_MS = 30_000
 const CONNECTION_SWEEP_INTERVAL_MS = 10_000
@@ -48,6 +53,13 @@ const handRaiseEventSchema = z
   .object({
     type: z.literal('hand.raise'),
     raised: z.boolean().default(true)
+  })
+  .strict()
+
+const noteUpdateEventSchema = z
+  .object({
+    type: z.literal('note.update'),
+    content: z.string().max(MAX_CHAT_LENGTH)
   })
   .strict()
 
@@ -288,8 +300,57 @@ export async function realtimeRoutes(app) {
 
   const tickets = new Map()
   const rooms = new Map()
+  const roomStates = new Map()
   const connectionClaims = new WeakMap()
   const ticketClaim = Symbol('realtimeTicketClaim')
+  const ROOM_STATE_IDLE_TTL_MS = 15 * 60 * 1000
+
+  function roomState(classroomId) {
+    let state = roomStates.get(classroomId)
+    if (!state) {
+      state = {
+        raisedHands: new Set(),
+        sharedNote: {
+          content: '',
+          updatedAt: null,
+          updatedBy: null
+        },
+        lastActiveAt: Date.now()
+      }
+      roomStates.set(classroomId, state)
+    }
+    state.lastActiveAt = Date.now()
+    return state
+  }
+
+  function closeClassroomConnections(
+    classroomId,
+    { reason = 'completed', closedAt = new Date().toISOString() } = {}
+  ) {
+    const users = rooms.get(classroomId)
+    if (users) {
+      const event = {
+        type: 'classroom.closed',
+        classroomId,
+        reason,
+        closedAt,
+        sentAt: new Date().toISOString()
+      }
+      for (const sockets of users.values()) {
+        for (const socket of sockets) {
+          safeSend(socket, event)
+          connectionClaims.delete(socket)
+          try {
+            socket.close(1000, 'Classroom closed')
+          } catch {
+            // ignore closing error
+          }
+        }
+      }
+      rooms.delete(classroomId)
+    }
+    roomStates.delete(classroomId)
+  }
 
   function removeExpiredTickets(now = Date.now()) {
     for (const [hash, ticket] of tickets) {
@@ -340,6 +401,11 @@ export async function realtimeRoutes(app) {
     if (sockets.size > 0) return false
 
     users.delete(claim.user.id)
+    const state = roomStates.get(claim.classroomId)
+    if (state) {
+      state.raisedHands.delete(claim.user.id)
+      state.lastActiveAt = Date.now()
+    }
     if (users.size === 0) rooms.delete(claim.classroomId)
     return true
   }
@@ -418,6 +484,16 @@ export async function realtimeRoutes(app) {
             socket.close(1008, 'Classroom access revoked')
           }
         }
+      }
+    }
+
+    const now = Date.now()
+    for (const [classroomId, state] of roomStates) {
+      if (
+        !rooms.has(classroomId) &&
+        now - state.lastActiveAt > ROOM_STATE_IDLE_TTL_MS
+      ) {
+        roomStates.delete(classroomId)
       }
     }
   }
@@ -559,12 +635,47 @@ export async function realtimeRoutes(app) {
         return
       }
 
+      const state = roomState(claim.classroomId)
+      if (result.data.raised) {
+        state.raisedHands.add(claim.user.id)
+      } else {
+        state.raisedHands.delete(claim.user.id)
+      }
+
       broadcast(claim.classroomId, {
         type: 'hand.raise',
         classroomId: claim.classroomId,
         user: claim.user,
         raised: result.data.raised,
+        raisedHands: [...state.raisedHands],
         sentAt: new Date().toISOString()
+      })
+      return
+    }
+
+    if (event.type === 'note.update') {
+      const result = noteUpdateEventSchema.safeParse(event)
+      if (!result.success) {
+        protocolError(socket, 'INVALID_NOTE_UPDATE', '课堂笔记格式不正确')
+        return
+      }
+
+      const updatedAt = new Date().toISOString()
+      const state = roomState(claim.classroomId)
+      state.sharedNote = {
+        content: result.data.content,
+        updatedAt,
+        updatedBy: claim.user.id
+      }
+
+      broadcast(claim.classroomId, {
+        type: 'note.update',
+        classroomId: claim.classroomId,
+        content: state.sharedNote.content,
+        updatedAt: state.sharedNote.updatedAt,
+        updatedBy: state.sharedNote.updatedBy,
+        user: claim.user,
+        sentAt: updatedAt
       })
       return
     }
@@ -640,11 +751,15 @@ export async function realtimeRoutes(app) {
   ticketSweepTimer.unref()
   connectionSweepTimer.unref()
 
+  registerClassroomCloser(db, closeClassroomConnections)
+
   app.addHook('onClose', async () => {
     clearInterval(ticketSweepTimer)
     clearInterval(connectionSweepTimer)
+    unregisterClassroomCloser(db, closeClassroomConnections)
     tickets.clear()
     rooms.clear()
+    roomStates.clear()
   })
 
   app.post(
@@ -924,11 +1039,14 @@ export async function realtimeRoutes(app) {
           claim.classroomId
         )
 
+      const state = roomState(claim.classroomId)
       safeSend(socket, {
         type: 'presence.snapshot',
         classroomId: claim.classroomId,
         user: claim.user,
         onlineUserIds: onlineParticipants(claim.classroomId),
+        raisedHands: [...state.raisedHands],
+        sharedNote: { ...state.sharedNote },
         sentAt: new Date().toISOString()
       })
 

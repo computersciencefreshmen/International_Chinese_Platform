@@ -10,9 +10,21 @@ const isLoading = ref(false)
 const loadError = ref('')
 const dateLocale = computed(() => (locale.value === 'zh' ? 'zh-CN' : 'en-US'))
 
+const teacherVerificationStats = computed(() => {
+  const data = metrics.value
+  const total = Number(data?.teachers?.total ?? data?.users?.teachers ?? 0)
+  const verified = Number(data?.teachers?.verified ?? 0)
+  const pendingVerification = Number(
+    data?.teachers?.pendingVerification ?? Math.max(0, total - verified)
+  )
+  const verifiedRate = total > 0 ? Math.round((verified / total) * 100) : 0
+  return { total, verified, pendingVerification, verifiedRate }
+})
+
 const metricCards = computed(() => {
   const data = metrics.value
   if (!data) return []
+  const tv = teacherVerificationStats.value
   return [
     {
       label: t('administratorOperations.data.users'),
@@ -36,6 +48,15 @@ const metricCards = computed(() => {
       value: data.courses?.pending || 0,
       detail: t('administratorOperations.data.pendingCoursesDetail', {
         count: data.reviews?.total || 0
+      }),
+      tone: 'gold'
+    },
+    {
+      label: t('administratorOperations.data.teacherVerification'),
+      value: tv.pendingVerification,
+      detail: t('administratorOperations.data.teacherVerificationDetail', {
+        verified: tv.verified,
+        pending: tv.pendingVerification
       }),
       tone: 'gold'
     },
@@ -220,7 +241,7 @@ loadMetrics()
       class="metric-grid"
       aria-live="polite"
     >
-      <article v-for="index in 5" :key="index" class="metric-skeleton">
+      <article v-for="index in 6" :key="index" class="metric-skeleton">
         <el-skeleton animated :rows="2" />
       </article>
     </section>
@@ -362,6 +383,64 @@ loadMetrics()
         </article>
       </section>
 
+      <section class="teacher-verification panel">
+        <div class="panel-heading">
+          <div>
+            <p class="section-label">
+              {{ t('administratorOperations.data.teacherVerificationEyebrow') }}
+            </p>
+            <h2>
+              {{ t('administratorOperations.data.teacherVerificationTitle') }}
+            </h2>
+          </div>
+          <RouterLink
+            class="verification-link"
+            to="/administrator/auditCenter?tab=teachers"
+          >
+            {{ t('administratorOperations.data.openAuditCenter') }} →
+          </RouterLink>
+        </div>
+        <div class="verification-kpis">
+          <div class="verification-kpi">
+            <span>{{
+              t('administratorOperations.data.verifiedTeachers')
+            }}</span>
+            <strong>{{ teacherVerificationStats.verified }}</strong>
+          </div>
+          <div class="verification-kpi is-pending">
+            <span>{{
+              t('administratorOperations.data.pendingVerificationTeachers')
+            }}</span>
+            <strong>{{ teacherVerificationStats.pendingVerification }}</strong>
+          </div>
+          <div class="verification-kpi">
+            <span>{{
+              t('administratorOperations.data.teacherVerificationSummary', {
+                total: teacherVerificationStats.total,
+                rate: teacherVerificationStats.verifiedRate
+              })
+            }}</span>
+            <div
+              class="bar-track"
+              role="progressbar"
+              :aria-label="
+                t('administratorOperations.data.teacherVerificationTitle')
+              "
+              :aria-valuenow="teacherVerificationStats.verifiedRate"
+              aria-valuemin="0"
+              aria-valuemax="100"
+            >
+              <span
+                :style="{
+                  width: teacherVerificationStats.verifiedRate + '%',
+                  background: 'var(--color-jade)'
+                }"
+              ></span>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <section class="activity-panel panel">
         <div class="panel-heading">
           <div>
@@ -429,9 +508,9 @@ loadMetrics()
 .section-label {
   margin: 0 0 8px;
   color: var(--color-cinnabar);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 900;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.16em;
 }
 .dashboard-header h1 {
   max-width: 800px;
@@ -464,11 +543,11 @@ loadMetrics()
 }
 .generated-time span {
   color: var(--color-muted);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 .metric-grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
 }
 .metric-card,
@@ -507,7 +586,7 @@ loadMetrics()
 .metric-index {
   color: var(--color-muted);
   font-family: var(--font-mono);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
 }
 .metric-card p {
   margin: 18px 0 0;
@@ -669,7 +748,7 @@ loadMetrics()
 }
 .learning-flow span {
   color: var(--color-muted);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 .learning-flow strong {
   font-family: Georgia, serif;
@@ -683,6 +762,52 @@ loadMetrics()
   margin: 18px 0 0;
   color: var(--color-muted);
   line-height: 1.65;
+}
+.teacher-verification {
+  margin-top: 14px;
+}
+.verification-link {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  padding: 6px 14px;
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-sm);
+  color: var(--color-jade);
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.verification-link:hover {
+  background: var(--color-success-soft);
+}
+.verification-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 18px;
+}
+.verification-kpi {
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: #fbf8f0;
+}
+.verification-kpi span {
+  display: block;
+  color: var(--color-muted);
+  font-size: 0.8rem;
+}
+.verification-kpi strong {
+  display: block;
+  margin-top: 6px;
+  font-family: Georgia, serif;
+  font-size: 1.65rem;
+}
+.verification-kpi.is-pending strong {
+  color: var(--color-cinnabar);
 }
 .activity-panel {
   margin-top: 14px;
@@ -720,7 +845,7 @@ loadMetrics()
   border-radius: var(--radius-pill);
   color: var(--color-jade);
   background: var(--color-success-soft);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
 }
 .activity-detail,
 .activity-row time {
@@ -800,6 +925,9 @@ loadMetrics()
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .insight-grid {
+    grid-template-columns: 1fr;
+  }
+  .verification-kpis {
     grid-template-columns: 1fr;
   }
   .course-health {

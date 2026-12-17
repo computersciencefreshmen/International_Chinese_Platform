@@ -20,6 +20,14 @@ const props = defineProps({
   confirmText: {
     type: String,
     default: ''
+  },
+  confirmDisabled: {
+    type: Boolean,
+    default: false
+  },
+  cancelDisabled: {
+    type: Boolean,
+    default: false
   }
 })
 
@@ -131,6 +139,7 @@ onBeforeUnmount(() => {
           <button
             type="button"
             class="modal-button modal-button--secondary"
+            :disabled="cancelDisabled"
             @click="close"
           >
             {{ resolvedCancelText }}
@@ -138,6 +147,8 @@ onBeforeUnmount(() => {
           <button
             type="button"
             class="modal-button modal-button--danger"
+            :disabled="confirmDisabled"
+            :aria-busy="confirmDisabled ? 'true' : undefined"
             @click="emit('confirm')"
           >
             {{ resolvedConfirmText }}
@@ -190,12 +201,13 @@ onBeforeUnmount(() => {
 
 .modal-content {
   margin: 20px 0 26px;
-  color: #4f666a;
+  color: var(--color-ink-muted, #435658);
   line-height: 1.7;
 }
 
 .modal-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 10px;
 }
@@ -209,10 +221,19 @@ onBeforeUnmount(() => {
   font: inherit;
   font-weight: 650;
   cursor: pointer;
+  transition:
+    background-color var(--transition-fast, 160ms ease),
+    border-color var(--transition-fast, 160ms ease),
+    opacity var(--transition-fast, 160ms ease);
+}
+
+.modal-button:disabled {
+  cursor: wait;
+  opacity: 0.62;
 }
 
 .modal-button:focus-visible {
-  outline: 3px solid #1769d2;
+  outline: 3px solid var(--color-focus, #1769d2);
   outline-offset: 3px;
 }
 
@@ -222,9 +243,17 @@ onBeforeUnmount(() => {
   background: #fffdf7;
 }
 
+.modal-button--secondary:hover:not(:disabled) {
+  border-color: var(--color-ink, #102a2f);
+}
+
 .modal-button--danger {
   color: #fffdf7;
   background: #b64738;
+}
+
+.modal-button--danger:hover:not(:disabled) {
+  background: #9a382b;
 }
 
 .dialog-fade-enter-active,

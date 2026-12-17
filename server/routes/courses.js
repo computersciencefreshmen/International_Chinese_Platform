@@ -627,6 +627,214 @@ export async function courseRoutes(app) {
       )
     }
   )
+
+  app.post(
+    '/api/v1/courses/:id/archive',
+    { preHandler: app.requireRole('teacher', 'administrator') },
+    async (request, reply) => {
+      const paramsResult = courseIdParamsSchema.safeParse(request.params)
+      if (!paramsResult.success) {
+        return validationError(reply, paramsResult)
+      }
+
+      const archivedAt = new Date().toISOString()
+      const archive = db.transaction(async () => {
+        const course = await db
+          .prepare('SELECT * FROM courses WHERE id = ? FOR UPDATE')
+          .get(paramsResult.data.id)
+        if (!course) return { error: 'NOT_FOUND' }
+        if (
+          request.auth.user.role === 'teacher' &&
+          course.teacher_id !== request.auth.user.id
+        ) {
+          return { error: 'FORBIDDEN' }
+        }
+        if (course.status !== 'published') {
+          return { error: 'INVALID_STATE', currentStatus: course.status }
+        }
+
+        const updated = await db
+          .prepare(
+            `UPDATE courses
+             SET status = 'archived', published_at = NULL, updated_at = ?
+             WHERE id = ? AND status = 'published'`
+          )
+          .run(archivedAt, course.id)
+        if (updated.changes !== 1) {
+          return { error: 'STATE_CHANGED' }
+        }
+
+        await db
+          .prepare(
+            `INSERT INTO audit_logs (
+              id, actor_id, action, entity_type, entity_id, details_json,
+              request_id, ip_address, user_agent, created_at
+            ) VALUES (?, ?, 'course.archived', 'course', ?, ?, ?, ?, ?, ?)`
+          )
+          .run(
+            randomUUID(),
+            request.auth.user.id,
+            course.id,
+            JSON.stringify({
+              previousStatus: 'published',
+              nextStatus: 'archived'
+            }),
+            request.id ?? null,
+            request.ip ?? null,
+            request.headers['user-agent'] ?? null,
+            archivedAt
+          )
+
+        return { courseId: course.id }
+      })
+
+      const outcome = await archive()
+      if (outcome.error === 'NOT_FOUND') {
+        return responseError(reply, 404, '课程不存在')
+      }
+      if (outcome.error === 'FORBIDDEN') {
+        return responseError(reply, 403, '只能归档自己的课程')
+      }
+      if (outcome.error === 'INVALID_STATE') {
+        return responseError(reply, 409, '只有已发布状态的课程可以归档', {
+          currentStatus: outcome.currentStatus,
+          requiredStatus: 'published'
+        })
+      }
+      if (outcome.error === 'STATE_CHANGED') {
+        return responseError(reply, 409, '课程状态已变化，请刷新后重试')
+      }
+
+      return responseData(
+        reply,
+        { course: courseFromRow(await findCourse(db, outcome.courseId)) },
+        '课程已归档'
+      )
+    }
+  )
+
+  app.delete(
+    '/api/v1/courses/:id',
+    { preHandler: app.requireRole('teacher') },
+    async (request, reply) => {
+      const paramsResult = courseIdParamsSchema.safeParse(request.params)
+      if (!paramsResult.success) {
+        return validationError(reply, paramsResult)
+      }
+
+      const deletedAt = new Date().toISOString()
+      const remove = db.transaction(async () => {
+        const course = await db
+          .prepare('SELECT * FROM courses WHERE id = ? FOR UPDATE')
+          .get(paramsResult.data.id)
+        if (!course) return { error: 'NOT_FOUND' }
+        if (course.teacher_id !== request.auth.user.id) {
+          return { error: 'FORBIDDEN' }
+        }
+        if (!['draft', 'rejected'].includes(course.status)) {
+          return { error: 'INVALID_STATE', currentStatus: course.status }
+        }
+
+        const appointmentsCount = Number(
+          (
+            await db
+              .prepare(
+                'SELECT COUNT(*) AS count FROM appointments WHERE course_id = ?'
+              )
+              .get(course.id)
+          ).count
+        )
+        const assignmentsCount = Number(
+          (
+            await db
+              .prepare(
+                'SELECT COUNT(*) AS count FROM assignments WHERE course_id = ?'
+              )
+              .get(course.id)
+          ).count
+        )
+        const submissionsCount = Number(
+          (
+            await db
+              .prepare(
+                `SELECT COUNT(*) AS count
+                 FROM submissions AS s
+                 INNER JOIN assignments AS a ON a.id = s.assignment_id
+                 WHERE a.course_id = ?`
+              )
+              .get(course.id)
+          ).count
+        )
+
+        if (
+          appointmentsCount > 0 ||
+          assignmentsCount > 0 ||
+          submissionsCount > 0
+        ) {
+          return {
+            error: 'HAS_REFERENCES',
+            appointmentsCount,
+            assignmentsCount,
+            submissionsCount
+          }
+        }
+
+        if (course.cover_file_id) {
+          await db
+            .prepare('UPDATE courses SET cover_file_id = NULL WHERE id = ?')
+            .run(course.id)
+        }
+
+        await db.prepare('DELETE FROM courses WHERE id = ?').run(course.id)
+
+        await db
+          .prepare(
+            `INSERT INTO audit_logs (
+              id, actor_id, action, entity_type, entity_id, details_json,
+              request_id, ip_address, user_agent, created_at
+            ) VALUES (?, ?, 'course.deleted', 'course', ?, ?, ?, ?, ?, ?)`
+          )
+          .run(
+            randomUUID(),
+            request.auth.user.id,
+            course.id,
+            JSON.stringify({
+              previousStatus: course.status,
+              title: course.title
+            }),
+            request.id ?? null,
+            request.ip ?? null,
+            request.headers['user-agent'] ?? null,
+            deletedAt
+          )
+
+        return { deletedId: course.id }
+      })
+
+      const outcome = await remove()
+      if (outcome.error === 'NOT_FOUND') {
+        return responseError(reply, 404, '课程不存在')
+      }
+      if (outcome.error === 'FORBIDDEN') {
+        return responseError(reply, 403, '只能删除自己的课程')
+      }
+      if (outcome.error === 'INVALID_STATE') {
+        return responseError(reply, 409, '只有草稿或已驳回状态的课程可以删除', {
+          currentStatus: outcome.currentStatus,
+          allowedStatuses: ['draft', 'rejected']
+        })
+      }
+      if (outcome.error === 'HAS_REFERENCES') {
+        return responseError(reply, 409, '课程已关联预约或作业记录，无法删除', {
+          appointmentsCount: outcome.appointmentsCount,
+          assignmentsCount: outcome.assignmentsCount,
+          submissionsCount: outcome.submissionsCount
+        })
+      }
+
+      return responseData(reply, { deletedId: outcome.deletedId }, '课程已删除')
+    }
+  )
 }
 
 export default courseRoutes

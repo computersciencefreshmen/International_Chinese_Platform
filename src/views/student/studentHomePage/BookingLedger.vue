@@ -12,6 +12,26 @@ const props = defineProps({
 })
 const emit = defineEmits(['cancel', 'enter'])
 const { locale, t } = useI18n()
+const { t: lt } = useI18n({
+  useScope: 'local',
+  inheritLocale: true,
+  messages: {
+    zh: {
+      title: '我的预约',
+      empty: '所选时间内没有预约',
+      previous: '上一页',
+      next: '下一页',
+      page: '页'
+    },
+    en: {
+      title: 'My bookings',
+      empty: 'No bookings in this date range',
+      previous: 'Previous',
+      next: 'Next',
+      page: 'Page'
+    }
+  }
+})
 const period = ref('upcoming')
 const page = ref(1)
 const total = ref(0)
@@ -22,23 +42,6 @@ const failed = ref(false)
 const now = ref(Date.now())
 let sequence = 0
 
-const copy = computed(() =>
-  locale.value === 'zh'
-    ? {
-        title: '我的预约',
-        empty: '所选时间内没有预约',
-        previous: '上一页',
-        next: '下一页',
-        page: '页'
-      }
-    : {
-        title: 'My bookings',
-        empty: 'No bookings in this date range',
-        previous: 'Previous',
-        next: 'Next',
-        page: 'Page'
-      }
-)
 const pages = computed(() => Math.max(1, Math.ceil(total.value / pageSize)))
 const formatter = computed(
   () =>
@@ -91,7 +94,7 @@ watch([open, period, page, () => props.revision], load)
     append-to-body
     align-center
     width="min(620px, calc(100% - 24px))"
-    :title="copy.title"
+    :title="lt('title')"
   >
     <ScheduleWindow :model-value="period" @update:model-value="changePeriod" />
     <div class="ledger" :aria-busy="loading">
@@ -102,8 +105,12 @@ watch([open, period, page, () => props.revision], load)
           t('studentHome.actions.retry')
         }}</el-button>
       </div>
-      <p v-else-if="!items.length" role="status">{{ copy.empty }}</p>
-      <article v-for="item in loading || failed ? [] : items" :key="item.id">
+      <p v-else-if="!items.length" role="status">{{ lt('empty') }}</p>
+      <article
+        v-for="item in loading || failed ? [] : items"
+        :key="item.id"
+        class="appointment-card"
+      >
         <div>
           <small>{{
             t('studentHome.appointments.status.' + item.status)
@@ -149,15 +156,15 @@ watch([open, period, page, () => props.revision], load)
     </div>
     <footer v-if="!failed && pages > 1" class="ledger-pages">
       <button type="button" :disabled="loading || page <= 1" @click="page--">
-        {{ copy.previous }}
+        {{ lt('previous') }}
       </button>
-      <span aria-live="polite">{{ copy.page }} {{ page }} / {{ pages }}</span>
+      <span aria-live="polite">{{ lt('page') }} {{ page }} / {{ pages }}</span>
       <button
         type="button"
         :disabled="loading || page >= pages"
         @click="page++"
       >
-        {{ copy.next }}
+        {{ lt('next') }}
       </button>
     </footer>
   </el-dialog>
@@ -190,6 +197,7 @@ watch([open, period, page, () => props.revision], load)
 }
 .ledger small {
   color: var(--color-jade);
+  font-size: 0.75rem;
   font-weight: 700;
 }
 .ledger button,

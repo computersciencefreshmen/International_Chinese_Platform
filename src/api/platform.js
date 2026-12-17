@@ -21,6 +21,12 @@ export const updateCourse = (courseId, payload) =>
 export const submitCourse = (courseId) =>
   dataRequest({ method: 'POST', url: `/courses/${courseId}/submit` })
 
+export const archiveCourse = (courseId) =>
+  dataRequest({ method: 'POST', url: `/courses/${courseId}/archive` })
+
+export const deleteCourse = (courseId) =>
+  dataRequest({ method: 'DELETE', url: `/courses/${courseId}` })
+
 export const getCourseReviewQueue = (params = {}) =>
   dataRequest({ method: 'GET', url: '/admin/course-reviews', params })
 
@@ -53,6 +59,13 @@ export const getTeachers = (params = {}) =>
 
 export const getTeacher = (teacherId) =>
   dataRequest({ method: 'GET', url: `/teachers/${teacherId}` })
+
+export const getTeacherAvailability = (teacherId) =>
+  dataRequest({
+    method: 'GET',
+    url: `/teachers/${teacherId}/availability`,
+    suppressGlobalError: true
+  })
 
 export const createAppointment = (payload) =>
   dataRequest({ method: 'POST', url: '/appointments', data: payload })
@@ -218,6 +231,9 @@ export const sendDialogueMessage = (dialogueId, message) =>
     url: `/dialogues/${dialogueId}/messages`,
     data: { message }
   })
+
+export const deleteDialogue = (dialogueId) =>
+  dataRequest({ method: 'DELETE', url: `/dialogues/${dialogueId}` })
 
 export const getProfile = () => dataRequest({ method: 'GET', url: '/me' })
 

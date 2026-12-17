@@ -110,20 +110,28 @@ defineEmits(['action'])
 .public-state p {
   max-width: 34rem;
   margin-top: 0.55rem;
-  color: var(--public-muted, #62757a);
+  color: var(--public-muted, #435658);
   line-height: 1.7;
 }
 
 .public-state__action {
   min-height: 2.75rem;
-  padding: 0.7rem 1.15rem;
+  padding: 0.7rem 1.25rem;
   border: 0;
   border-radius: 999px;
   color: #fff;
   font: inherit;
   font-weight: 750;
-  background: var(--public-jade, #2f746b);
+  background: var(--public-jade, #2b665a);
   cursor: pointer;
+  transition:
+    background-color var(--transition-fast, 160ms ease),
+    transform var(--transition-fast, 160ms ease);
+}
+
+.public-state__action:hover {
+  background: var(--color-ink-soft, #173a40);
+  transform: translateY(-1px);
 }
 
 .public-state__loader {

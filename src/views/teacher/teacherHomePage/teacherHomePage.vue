@@ -35,6 +35,9 @@ const appointmentError = ref('')
 const courseError = ref('')
 
 const profile = computed(() => userStore.profile || {})
+const isVerified = computed(() =>
+  Boolean(profile.value.teacherProfile?.verifiedAt)
+)
 const teacherName = computed(
   () =>
     profile.value.displayName || t('teacherOperations.common.teacherFallback')
@@ -304,6 +307,10 @@ onMounted(loadDashboard)
           profile.teacherProfile?.title ||
           t('teacherOperations.dashboard.profileTitle')
         }}</small>
+        <span v-if="isVerified" class="verification-pill">
+          <CircleCheck aria-hidden="true" />
+          {{ t('teacherOperations.dashboard.verification.verifiedBadge') }}
+        </span>
         <RouterLink
           v-if="nextClass"
           class="next-class-chip"
@@ -345,6 +352,24 @@ onMounted(loadDashboard)
           </span>
         </div>
       </div>
+    </section>
+
+    <section
+      v-if="!isVerified"
+      class="verification-banner"
+      role="status"
+      aria-live="polite"
+    >
+      <div>
+        <strong>{{
+          t('teacherOperations.dashboard.verification.pendingTitle')
+        }}</strong>
+        <p>{{ t('teacherOperations.dashboard.verification.pendingBody') }}</p>
+      </div>
+      <RouterLink class="verification-link" to="/teacher/user">
+        {{ t('teacherOperations.dashboard.verification.manageProfile') }}
+        <Right aria-hidden="true" />
+      </RouterLink>
     </section>
 
     <section class="stat-grid" aria-live="polite">
@@ -519,7 +544,7 @@ onMounted(loadDashboard)
 <style scoped>
 .teacher-dashboard {
   --ink: var(--color-ink, #102a2f);
-  --muted: var(--color-text-muted, #62757a);
+  --muted: var(--color-ink-muted, #435658);
   --line: var(--color-line, rgba(16, 42, 47, 0.14));
   width: 100%;
   max-width: 1280px;
@@ -557,9 +582,9 @@ onMounted(loadDashboard)
 .panel-header p,
 .portrait-label {
   margin: 0;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
-  letter-spacing: 0.17em;
+  letter-spacing: 0.15em;
   text-transform: uppercase;
 }
 
@@ -624,7 +649,78 @@ onMounted(loadDashboard)
 
 .teacher-portrait > small {
   margin-top: 3px;
-  color: rgba(255, 253, 247, 0.65);
+  color: rgba(255, 253, 247, 0.72);
+  font-size: 13px;
+}
+
+.verification-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 4px 12px;
+  border: 1px solid rgba(119, 196, 163, 0.45);
+  border-radius: var(--radius-pill, 999px);
+  color: #bcebd6;
+  background: rgba(119, 196, 163, 0.14);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.verification-pill svg {
+  width: 14px;
+  height: 14px;
+}
+
+.verification-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 18px;
+  padding: 18px 22px;
+  border: 1px solid
+    color-mix(in srgb, var(--color-gold, #b88a3b) 45%, transparent);
+  border-radius: var(--radius-md, 16px);
+  color: var(--ink);
+  background: color-mix(
+    in srgb,
+    var(--color-gold, #b88a3b) 14%,
+    var(--color-surface, #fffdf7)
+  );
+}
+
+.verification-banner strong {
+  display: block;
+  font-size: 15px;
+}
+
+.verification-banner p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.verification-link {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
+  border: 1px solid var(--color-ink, #102a2f);
+  border-radius: var(--radius-sm, 10px);
+  color: var(--color-surface, #fffdf7);
+  background: var(--color-ink, #102a2f);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.verification-link svg {
+  width: 16px;
+  height: 16px;
 }
 
 .next-class-chip {
@@ -654,7 +750,7 @@ onMounted(loadDashboard)
   display: flex;
   min-width: 0;
   flex-direction: column;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .next-class-chip b {
@@ -750,7 +846,7 @@ onMounted(loadDashboard)
   grid-column: 1 / -1;
   margin-top: 3px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .dashboard-grid {
@@ -786,6 +882,10 @@ onMounted(loadDashboard)
   margin: 4px 0 0;
   font-family: var(--font-display);
   font-size: 24px;
+}
+
+.teacher-dashboard :deep(.el-empty__description p) {
+  color: var(--color-ink-muted, #435658);
 }
 
 .resource-alert {
@@ -850,7 +950,7 @@ onMounted(loadDashboard)
 
 .date-tile small {
   margin-top: 2px;
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .schedule-copy {
@@ -926,7 +1026,7 @@ onMounted(loadDashboard)
   gap: 7px;
   align-items: center;
   color: rgba(255, 253, 247, 0.72);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .course-progress i {
@@ -989,8 +1089,8 @@ onMounted(loadDashboard)
 .studio-action small {
   margin-top: 3px;
   color: inherit;
-  opacity: 0.68;
-  font-size: 10px;
+  opacity: 0.78;
+  font-size: 12px;
 }
 
 @media (max-width: 1080px) {

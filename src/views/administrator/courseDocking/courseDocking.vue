@@ -593,10 +593,14 @@ watch(
 .label {
   margin: 0;
   color: var(--color-gold);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 800;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
+}
+.data-panel .eyebrow,
+.data-panel .label {
+  color: var(--color-cinnabar);
 }
 .overview-hero h1 {
   margin: 12px 0 0;
@@ -899,7 +903,7 @@ watch(
 }
 .detail-people small {
   color: var(--color-muted);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 .detail-people strong {
   overflow: hidden;

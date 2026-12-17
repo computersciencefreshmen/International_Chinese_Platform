@@ -134,12 +134,13 @@ const money = computed(() => {
   background: var(--public-surface, #fffdf7);
   box-shadow: var(--public-shadow-sm, 0 8px 24px rgba(16, 42, 47, 0.06));
   transition:
-    transform 180ms ease,
-    border-color 180ms ease,
-    box-shadow 180ms ease;
+    transform var(--transition-base, 240ms cubic-bezier(0.2, 0.8, 0.2, 1)),
+    border-color var(--transition-fast, 160ms ease),
+    box-shadow var(--transition-base, 240ms cubic-bezier(0.2, 0.8, 0.2, 1));
 }
 
-.teacher-card:hover {
+.teacher-card:hover,
+.teacher-card:focus-within {
   transform: translateY(-3px);
   border-color: color-mix(in srgb, var(--public-jade) 38%, var(--public-line));
   box-shadow: var(--public-shadow-md, 0 18px 45px rgba(16, 42, 47, 0.11));
@@ -198,7 +199,7 @@ const money = computed(() => {
 .teacher-card__identity small {
   display: block;
   overflow: hidden;
-  color: var(--public-muted, #62757a);
+  color: var(--public-muted, #435658);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -210,15 +211,15 @@ const money = computed(() => {
 
 .teacher-card__identity small {
   margin-top: 0.2rem;
-  font-size: 0.76rem;
+  font-size: 0.78rem;
 }
 
 .teacher-card__verified {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  color: var(--public-jade, #2f746b);
-  font-size: 0.72rem;
+  color: var(--public-jade, #2b665a);
+  font-size: 0.75rem;
   font-weight: 780;
 }
 
@@ -288,8 +289,8 @@ const money = computed(() => {
 }
 
 .teacher-card__facts dt {
-  color: var(--public-muted, #62757a);
-  font-size: 0.68rem;
+  color: var(--public-muted, #435658);
+  font-size: 0.75rem;
 }
 
 .teacher-card__facts dd {
@@ -313,8 +314,8 @@ const money = computed(() => {
 }
 
 .teacher-card__footer small {
-  color: var(--public-muted, #62757a);
-  font-size: 0.68rem;
+  color: var(--public-muted, #435658);
+  font-size: 0.75rem;
 }
 
 .teacher-card__footer strong {
@@ -336,6 +337,10 @@ const money = computed(() => {
   font-size: 0.82rem;
   font-weight: 760;
   text-decoration: none;
+  transition:
+    color var(--transition-fast, 160ms ease),
+    background-color var(--transition-fast, 160ms ease),
+    transform var(--transition-fast, 160ms ease);
 }
 
 .teacher-card__link:hover {

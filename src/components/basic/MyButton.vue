@@ -87,7 +87,7 @@ const handleClick = (event) => {
 }
 
 .app-button:focus-visible {
-  outline: 3px solid #1769d2;
+  outline: 3px solid var(--color-focus, #1769d2);
   outline-offset: 3px;
 }
 

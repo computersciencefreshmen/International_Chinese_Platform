@@ -12,7 +12,7 @@ import {
 } from '../lib/session.js'
 
 const FILE_CONTENT_AVATAR_RE =
-  /^\/api\/v1\/files\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/content$/i
+  /^\/api\/v1\/files\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/content$/i
 const LEGACY_UPLOADS_AVATAR_RE = /^\/uploads\/[A-Za-z0-9._/-]+$/
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]'])
 
@@ -94,7 +94,16 @@ function createProfileSchema({ isProduction = false } = {}) {
       region: z.string().trim().max(120).nullable().optional(),
       age: z.coerce.number().int().min(6).max(120).nullable().optional(),
       chineseLevel: z
-        .enum(['beginner', 'HSK1', 'HSK2', 'HSK3', 'HSK4', 'HSK5', 'HSK6'])
+        .enum([
+          'beginner',
+          'HSK1',
+          'HSK2',
+          'HSK3',
+          'HSK4',
+          'HSK5',
+          'HSK6',
+          'native'
+        ])
         .nullable()
         .optional(),
       bio: z.string().trim().max(500).optional(),
@@ -271,6 +280,26 @@ export async function profileRoutes(app) {
         return responseError(reply, 403, '只有教师账号可以修改教师资料')
       }
 
+      if (typeof result.data.avatarUrl === 'string') {
+        const fileMatch = FILE_CONTENT_AVATAR_RE.exec(result.data.avatarUrl)
+        if (fileMatch) {
+          const fileRow = await db
+            .prepare(
+              'SELECT id, owner_id, category FROM files WHERE id = ? LIMIT 1'
+            )
+            .get(fileMatch[1])
+          if (!fileRow) {
+            return responseError(reply, 400, '头像文件不存在')
+          }
+          if (fileRow.owner_id !== request.auth.user.id) {
+            return responseError(reply, 403, '不能使用其他用户的头像文件')
+          }
+          if (fileRow.category !== 'avatar') {
+            return responseError(reply, 400, '所选文件不是头像类型')
+          }
+        }
+      }
+
       const assignments = []
       const values = []
 
@@ -287,23 +316,63 @@ export async function profileRoutes(app) {
       let verificationReset = false
 
       const updateProfile = db.transaction(async () => {
-        const verifiedProfile =
+        const existingTeacherProfile =
           request.auth.user.role === 'teacher'
             ? await db
                 .prepare(
-                  `SELECT verified_at
+                  `SELECT school, title, experience_years, certificates_json, verified_at
                    FROM teacher_profiles
-                   WHERE user_id = ? AND verified_at IS NOT NULL
-                   LIMIT 1`
+                   WHERE user_id = ?
+                   LIMIT 1
+                   FOR UPDATE`
                 )
                 .get(request.auth.user.id)
             : null
+
+        const teacherInput = result.data.teacherProfile
+        const changedCredentialFields = []
+        if (teacherInput && request.auth.user.role === 'teacher') {
+          const storedSchool = existingTeacherProfile?.school ?? ''
+          const storedTitle = existingTeacherProfile?.title ?? ''
+          const storedExperienceYears = Number(
+            existingTeacherProfile?.experience_years ?? 0
+          )
+          const storedCertificates = parseJsonArray(
+            existingTeacherProfile?.certificates_json
+          )
+
+          if (
+            teacherInput.school !== undefined &&
+            teacherInput.school !== storedSchool
+          ) {
+            changedCredentialFields.push('school')
+          }
+          if (
+            teacherInput.title !== undefined &&
+            teacherInput.title !== storedTitle
+          ) {
+            changedCredentialFields.push('title')
+          }
+          if (
+            teacherInput.experienceYears !== undefined &&
+            teacherInput.experienceYears !== storedExperienceYears
+          ) {
+            changedCredentialFields.push('experienceYears')
+          }
+          if (
+            teacherInput.certificates !== undefined &&
+            JSON.stringify(teacherInput.certificates) !==
+              JSON.stringify(storedCertificates)
+          ) {
+            changedCredentialFields.push('certificates')
+          }
+        }
 
         await db
           .prepare(`UPDATE users SET ${assignments.join(', ')} WHERE id = ?`)
           .run(...values)
 
-        if (result.data.teacherProfile) {
+        if (teacherInput) {
           await db
             .prepare(
               `INSERT INTO teacher_profiles (user_id, created_at, updated_at)
@@ -317,12 +386,12 @@ export async function profileRoutes(app) {
           for (const [field, column] of Object.entries(
             teacherProfileColumnMap
           )) {
-            if (result.data.teacherProfile[field] !== undefined) {
+            if (teacherInput[field] !== undefined) {
               teacherAssignments.push(`${column} = ?`)
               teacherValues.push(
                 teacherProfileJsonFields.has(field)
-                  ? JSON.stringify(result.data.teacherProfile[field])
-                  : result.data.teacherProfile[field]
+                  ? JSON.stringify(teacherInput[field])
+                  : teacherInput[field]
               )
             }
           }
@@ -336,7 +405,10 @@ export async function profileRoutes(app) {
             .run(...teacherValues)
         }
 
-        if (verifiedProfile) {
+        if (
+          existingTeacherProfile?.verified_at &&
+          changedCredentialFields.length > 0
+        ) {
           const reset = await db
             .prepare(
               `UPDATE teacher_profiles
@@ -358,12 +430,52 @@ export async function profileRoutes(app) {
                 randomUUID(),
                 request.auth.user.id,
                 request.auth.user.id,
-                JSON.stringify({ reason: 'profile_updated' }),
+                JSON.stringify({
+                  reason: 'credentials_updated',
+                  changedFields: changedCredentialFields
+                }),
                 request.id ?? null,
                 request.ip ?? null,
                 request.headers['user-agent'] ?? null,
                 updatedAt
               )
+          }
+        }
+
+        const shouldNotifyAdmins =
+          request.auth.user.role === 'teacher' &&
+          (verificationReset ||
+            (!existingTeacherProfile?.verified_at &&
+              changedCredentialFields.length > 0))
+
+        if (shouldNotifyAdmins) {
+          const administrators = await db
+            .prepare(
+              "SELECT id FROM users WHERE role = 'administrator' AND status = 'active'"
+            )
+            .all()
+          const teacherDisplayName =
+            result.data.displayName ?? request.auth.user.displayName ?? '教师'
+          const eventId = randomUUID()
+          const insertNotification = db.prepare(
+            `INSERT INTO notifications (
+              id, user_id, type, title, body, resource_type, resource_id, link,
+              dedupe_key, created_at
+            ) VALUES (?, ?, 'teacher.verification_requested', ?, ?, 'teacher', ?, ?, ?, ?)`
+          )
+          for (const administrator of administrators) {
+            await insertNotification.run(
+              randomUUID(),
+              administrator.id,
+              verificationReset ? '教师资质变更需重新核验' : '教师提交资质核验',
+              verificationReset
+                ? `${teacherDisplayName} 更新了核心资质信息，需要重新核验。`
+                : `${teacherDisplayName} 更新了资质信息，请核验教师身份。`,
+              request.auth.user.id,
+              '/administrator/auditCenter?tab=teachers',
+              `teacher:${request.auth.user.id}:verification_requested:${eventId}:${administrator.id}`,
+              updatedAt
+            )
           }
         }
       })
@@ -373,9 +485,12 @@ export async function profileRoutes(app) {
         .prepare('SELECT * FROM users WHERE id = ? LIMIT 1')
         .get(request.auth.user.id)
 
+      const payload = await profileData(db, user)
+      payload.verificationReset = verificationReset
+
       return responseData(
         reply,
-        await profileData(db, user),
+        payload,
         verificationReset
           ? '个人资料已更新，教师认证需要重新审核'
           : '个人资料已更新'

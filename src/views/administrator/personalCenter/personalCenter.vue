@@ -75,7 +75,7 @@ const isActive = (path) => route.path === path
 .account-header p {
   margin: 0;
   color: var(--color-gold);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.18em;
 }
@@ -140,6 +140,10 @@ const isActive = (path) => route.path === path
 
 .account-navigation a span {
   color: var(--color-cinnabar);
+}
+
+.account-navigation a.active span {
+  color: var(--color-gold);
 }
 
 .account-content {

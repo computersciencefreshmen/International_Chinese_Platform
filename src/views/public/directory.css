@@ -41,7 +41,7 @@
   align-items: center;
   gap: 0.7rem;
   color: #d2dfca;
-  font-size: 0.73rem;
+  font-size: 0.75rem;
   font-weight: 750;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -173,6 +173,10 @@
   font-weight: 680;
   cursor: pointer;
   background: var(--public-surface);
+  transition:
+    border-color var(--transition-fast, 160ms ease),
+    background-color var(--transition-fast, 160ms ease),
+    color var(--transition-fast, 160ms ease);
 }
 
 .directory-filter .directory-submit,
@@ -185,6 +189,10 @@
 .directory-filter button:hover,
 .directory-pagination button:hover:enabled {
   border-color: var(--public-ink);
+}
+
+.directory-filter__actions {
+  flex-wrap: wrap;
 }
 
 .directory-topics {

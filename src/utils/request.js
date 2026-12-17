@@ -14,18 +14,106 @@ const AUTH_ENDPOINTS = new Set([
 const PUBLIC_DIRECTORY_GET_PATTERN =
   /^\/(?:courses|teachers)(?:\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$/i
 
+const CJK_PATTERN = /[\u4e00-\u9fff]/
+const HANDLED_4XX_STATUSES = new Set([400, 403, 404, 409, 422])
+
 let unauthorizedEventPending = false
 let messageComponentPromise = null
 
+function resolveCurrentLocale() {
+  return i18n?.global?.locale?.value === 'zh' ? 'zh' : 'en'
+}
+
+function getDefaultRequestErrorMessage() {
+  if (i18n?.global?.te?.('common.requestFailed')) {
+    return i18n.global.t('common.requestFailed')
+  }
+  return resolveCurrentLocale() === 'zh'
+    ? '请求未能完成，请稍后重试。'
+    : 'The request could not be completed. Please try again.'
+}
+
 export function extractErrorMessage(
   error,
-  fallback = i18n.global.t('common.requestFailed')
+  fallback = getDefaultRequestErrorMessage()
 ) {
   const responseData = error?.response?.data ?? error?.data
   const message = responseData?.msg || error?.message
   return typeof message === 'string' && message.trim()
     ? message.trim()
     : fallback
+}
+
+export function extractApiError(error, fallbackMessage) {
+  const defaultFallback = fallbackMessage || getDefaultRequestErrorMessage()
+  const responseData = error?.response?.data ?? error?.data
+  const status = Number(
+    error?.response?.status ?? error?.status ?? responseData?.code
+  )
+  const rawMessage =
+    responseData?.msg || responseData?.message || error?.message || ''
+  const serverMsg = typeof rawMessage === 'string' ? rawMessage.trim() : ''
+  const locale = resolveCurrentLocale()
+
+  if (
+    !error?.response &&
+    (error?.isNetworkError || /network error/i.test(serverMsg))
+  ) {
+    return (
+      fallbackMessage ||
+      (locale === 'zh'
+        ? '网络连接异常，请检查网络后重试。'
+        : 'Network unavailable. Please check your connection and try again.')
+    )
+  }
+
+  if (status === 429) {
+    if (locale === 'zh') {
+      return serverMsg || '操作过于频繁，请稍候片刻再试。'
+    }
+    return serverMsg && !CJK_PATTERN.test(serverMsg)
+      ? serverMsg
+      : 'Too many requests. Please wait a moment and try again.'
+  }
+
+  if (status === 409) {
+    if (locale === 'zh' && serverMsg) return serverMsg
+    if (serverMsg && !CJK_PATTERN.test(serverMsg)) return serverMsg
+    if (/未通过平台认证|unverified|not verified/i.test(serverMsg)) {
+      return 'This teacher has not completed platform verification yet.'
+    }
+    if (/冲突|overlap|occupied|busy|预约|时间/i.test(serverMsg)) {
+      return 'The selected time slot conflicts with another schedule. Please choose another time.'
+    }
+    if (/截止|deadline|closed|已关闭/i.test(serverMsg)) {
+      return 'This action is no longer available because the deadline or window has closed.'
+    }
+    return defaultFallback
+  }
+
+  if (status === 403) {
+    if (locale === 'zh' && serverMsg) return serverMsg
+    if (serverMsg && !CJK_PATTERN.test(serverMsg)) return serverMsg
+    return (
+      fallbackMessage || 'You do not have permission to perform this action.'
+    )
+  }
+
+  if (status === 404) {
+    if (locale === 'zh' && serverMsg) return serverMsg
+    if (serverMsg && !CJK_PATTERN.test(serverMsg)) return serverMsg
+    return fallbackMessage || 'The requested resource could not be found.'
+  }
+
+  if (status >= 500) {
+    return defaultFallback
+  }
+
+  if (serverMsg && (locale === 'zh' || !CJK_PATTERN.test(serverMsg))) {
+    return serverMsg
+  }
+
+  return defaultFallback
 }
 
 function isPublicDirectoryRequest(config, requestPath) {
@@ -124,12 +212,29 @@ function handleErrorResponse(error) {
     }, 0)
   }
 
-  if (
-    Number(errorCode) >= 400 &&
-    Number(errorCode) !== 401 &&
-    !AUTH_ENDPOINTS.has(requestPath)
-  ) {
-    showErrorMessage(i18n.global.t('common.requestFailed'))
+  const httpStatus = Number(error?.response?.status ?? error?.status)
+  const effectiveStatus =
+    Number.isFinite(httpStatus) && httpStatus > 0
+      ? httpStatus
+      : Number(errorCode)
+  const suppressGlobalError = error?.config?.suppressGlobalError === true
+  const isNetworkFailure = !error?.response
+  const isHandledClientError =
+    Number.isFinite(effectiveStatus) &&
+    effectiveStatus >= 400 &&
+    effectiveStatus < 500 &&
+    effectiveStatus !== 429 &&
+    (effectiveStatus === 401 || HANDLED_4XX_STATUSES.has(effectiveStatus))
+  const shouldShowGlobalError =
+    !suppressGlobalError &&
+    !AUTH_ENDPOINTS.has(requestPath) &&
+    !isHandledClientError &&
+    (isNetworkFailure ||
+      effectiveStatus === 429 ||
+      (Number.isFinite(effectiveStatus) && effectiveStatus >= 500))
+
+  if (shouldShowGlobalError) {
+    showErrorMessage(getDefaultRequestErrorMessage())
     error.messageShown = true
   }
 

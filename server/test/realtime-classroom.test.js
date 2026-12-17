@@ -10,6 +10,7 @@ import Fastify from 'fastify'
 import { createTestDatabase } from './support/database.js'
 import { createSession } from '../lib/session.js'
 import authPlugin from '../plugins/auth.js'
+import appointmentRoutes from '../routes/appointments.js'
 import realtimeRoutes from '../routes/realtime.js'
 
 function readBody(response) {
@@ -76,28 +77,60 @@ async function addClassroom(database, studentId, teacherId, overrides = {}) {
   return classroomId
 }
 
+const socketQueues = new WeakMap()
+
+function ensureSocketQueue(socket) {
+  let queue = socketQueues.get(socket)
+  if (queue) return queue
+
+  queue = { buffer: [], waiters: [] }
+  socket.on('message', (raw) => {
+    let event
+    try {
+      event = JSON.parse(raw.toString())
+    } catch {
+      return
+    }
+
+    const waiterIndex = queue.waiters.findIndex((waiter) =>
+      waiter.predicate(event)
+    )
+    if (waiterIndex !== -1) {
+      const [waiter] = queue.waiters.splice(waiterIndex, 1)
+      waiter.resolve(event)
+      return
+    }
+
+    queue.buffer.push(event)
+  })
+  socketQueues.set(socket, queue)
+  return queue
+}
+
 function waitForEvent(socket, predicate, timeoutMs = 1500) {
+  const queue = ensureSocketQueue(socket)
+  const bufferedIndex = queue.buffer.findIndex(predicate)
+  if (bufferedIndex !== -1) {
+    const [matched] = queue.buffer.splice(bufferedIndex, 1)
+    return Promise.resolve(matched)
+  }
+
   return new Promise((resolve, reject) => {
+    const waiter = {
+      predicate,
+      resolve(event) {
+        clearTimeout(timer)
+        resolve(event)
+      }
+    }
+
     const timer = setTimeout(() => {
-      socket.off('message', onMessage)
+      const index = queue.waiters.indexOf(waiter)
+      if (index !== -1) queue.waiters.splice(index, 1)
       reject(new Error('Timed out waiting for WebSocket event'))
     }, timeoutMs)
 
-    function onMessage(raw) {
-      let event
-      try {
-        event = JSON.parse(raw.toString())
-      } catch {
-        return
-      }
-
-      if (!predicate(event)) return
-      clearTimeout(timer)
-      socket.off('message', onMessage)
-      resolve(event)
-    }
-
-    socket.on('message', onMessage)
+    queue.waiters.push(waiter)
   })
 }
 
@@ -144,6 +177,9 @@ async function createTestApp(t, configOverrides = {}) {
     sessionTtlSeconds: 3600
   })
   await app.register(realtimeRoutes)
+  if (configOverrides.includeAppointments) {
+    await app.register(appointmentRoutes)
+  }
   await app.ready()
 
   t.after(async () => {
@@ -156,8 +192,11 @@ async function createTestApp(t, configOverrides = {}) {
     app,
     database,
     async connect(path, options) {
-      const socket = await app.injectWS(path, options)
+      const socket = await app.injectWS(path, options, {
+        onInit: ensureSocketQueue
+      })
       sockets.add(socket)
+      ensureSocketQueue(socket)
       return socket
     }
   }
@@ -568,4 +607,164 @@ test('WS chat handles PostgreSQL 23505 unique conflict deduplication cleanly', a
   } finally {
     database.prepare = originalPrepare
   }
+})
+
+test('raisedHands and sharedNote sync via note.update and presence.snapshot on late join', async (t) => {
+  const { app, database, connect } = await createTestApp(t)
+  const student = await addUser(database, {
+    role: 'student',
+    displayName: '笔记学生'
+  })
+  const teacher = await addUser(database, {
+    role: 'teacher',
+    displayName: '笔记教师'
+  })
+  const classroomId = await addClassroom(database, student.id, teacher.id)
+
+  const studentTicket1 = await issueTicket(app, classroomId, student)
+  const studentSocket = await connect(studentTicket1.body.data.websocketPath)
+
+  const oversizedError = waitForEvent(
+    studentSocket,
+    (event) => event.type === 'error' && event.code === 'INVALID_NOTE_UPDATE'
+  )
+  studentSocket.send(
+    JSON.stringify({ type: 'note.update', content: '字'.repeat(4001) })
+  )
+  assert.equal((await oversizedError).code, 'INVALID_NOTE_UPDATE')
+
+  const handRaisedAck = waitForEvent(
+    studentSocket,
+    (event) => event.type === 'hand.raise' && event.raised === true
+  )
+  studentSocket.send(JSON.stringify({ type: 'hand.raise', raised: true }))
+  const handEvent = await handRaisedAck
+  assert.deepEqual(handEvent.raisedHands, [student.id])
+
+  const noteAck = waitForEvent(
+    studentSocket,
+    (event) => event.type === 'note.update'
+  )
+  studentSocket.send(
+    JSON.stringify({
+      type: 'note.update',
+      content: '生词：点餐 (diǎn cān)\n句型：请给我一杯茶。'
+    })
+  )
+  const noteEvent = await noteAck
+  assert.equal(noteEvent.updatedBy, student.id)
+  assert.ok(noteEvent.updatedAt)
+  assert.equal(noteEvent.content, '生词：点餐 (diǎn cān)\n句型：请给我一杯茶。')
+
+  // Teacher joins late and receives raisedHands + sharedNote in presence.snapshot
+  const teacherTicket = await issueTicket(app, classroomId, teacher)
+  const teacherSocket = await connect(teacherTicket.body.data.websocketPath)
+  const teacherSnapshot = await waitForEvent(
+    teacherSocket,
+    (event) => event.type === 'presence.snapshot'
+  )
+  assert.deepEqual(teacherSnapshot.raisedHands, [student.id])
+  assert.equal(
+    teacherSnapshot.sharedNote.content,
+    '生词：点餐 (diǎn cān)\n句型：请给我一杯茶。'
+  )
+  assert.equal(teacherSnapshot.sharedNote.updatedBy, student.id)
+  assert.ok(teacherSnapshot.sharedNote.updatedAt)
+
+  // Student receives teacher's live note.update broadcast
+  const teacherNoteOnStudent = waitForEvent(
+    studentSocket,
+    (event) => event.type === 'note.update' && event.updatedBy === teacher.id
+  )
+  teacherSocket.send(
+    JSON.stringify({
+      type: 'note.update',
+      content: '补充：因为……所以……'
+    })
+  )
+  assert.equal((await teacherNoteOnStudent).content, '补充：因为……所以……')
+
+  // Student disconnects: raisedHand clears before student reconnects
+  const studentLeft = waitForEvent(
+    teacherSocket,
+    (event) => event.type === 'presence.left' && event.user.id === student.id
+  )
+  studentSocket.terminate()
+  await studentLeft
+
+  const studentTicket2 = await issueTicket(app, classroomId, student)
+  const reconnectedSocket = await connect(
+    studentTicket2.body.data.websocketPath
+  )
+  const reconnectedSnapshot = await waitForEvent(
+    reconnectedSocket,
+    (event) => event.type === 'presence.snapshot'
+  )
+  assert.deepEqual(reconnectedSnapshot.raisedHands, [])
+  assert.equal(reconnectedSnapshot.sharedNote.content, '补充：因为……所以……')
+  assert.equal(reconnectedSnapshot.sharedNote.updatedBy, teacher.id)
+})
+
+test('completing a classroom via REST propagates classroom.closed to active WebSocket participants', async (t) => {
+  const { app, database, connect } = await createTestApp(t, {
+    includeAppointments: true
+  })
+  const student = await addUser(database, {
+    role: 'student',
+    displayName: '结课同步学生'
+  })
+  const teacher = await addUser(database, {
+    role: 'teacher',
+    displayName: '结课同步教师'
+  })
+  const classroomId = await addClassroom(database, student.id, teacher.id)
+
+  const studentTicket = await issueTicket(app, classroomId, student)
+  const teacherTicket = await issueTicket(app, classroomId, teacher)
+  const studentSocket = await connect(studentTicket.body.data.websocketPath)
+  const teacherSocket = await connect(teacherTicket.body.data.websocketPath)
+
+  await waitForEvent(
+    studentSocket,
+    (event) => event.type === 'presence.snapshot'
+  )
+  await waitForEvent(
+    teacherSocket,
+    (event) => event.type === 'presence.snapshot'
+  )
+
+  const studentClosedEvent = waitForEvent(
+    studentSocket,
+    (event) => event.type === 'classroom.closed'
+  )
+  const teacherClosedEvent = waitForEvent(
+    teacherSocket,
+    (event) => event.type === 'classroom.closed'
+  )
+  const studentSocketClosed = once(studentSocket, 'close')
+  const teacherSocketClosed = once(teacherSocket, 'close')
+
+  const completed = await app.inject({
+    method: 'POST',
+    url: `/api/v1/classrooms/${classroomId}/complete`,
+    headers: bearer(student.token)
+  })
+  assert.equal(completed.statusCode, 200)
+  assert.equal(readBody(completed).data.status, 'completed')
+
+  const [sEvt, tEvt] = await Promise.all([
+    studentClosedEvent,
+    teacherClosedEvent
+  ])
+  assert.equal(sEvt.classroomId, classroomId)
+  assert.equal(sEvt.reason, 'completed')
+  assert.equal(tEvt.classroomId, classroomId)
+  assert.equal(tEvt.reason, 'completed')
+
+  const [[sCode], [tCode]] = await Promise.all([
+    studentSocketClosed,
+    teacherSocketClosed
+  ])
+  assert.equal(sCode, 1000)
+  assert.equal(tCode, 1000)
 })

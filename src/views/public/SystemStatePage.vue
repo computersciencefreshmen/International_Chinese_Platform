@@ -121,7 +121,7 @@ watchEffect(() => {
 .system-state__copy > p:first-child {
   margin: 0;
   color: #eec57a;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.17em;
   text-transform: uppercase;
@@ -130,14 +130,14 @@ watchEffect(() => {
 .system-state h1 {
   margin: 0.8rem 0 0;
   font-family: var(--public-display-font);
-  font-size: clamp(2.5rem, 6vw, 4.6rem);
+  font-size: clamp(2.25rem, 6vw, 4.6rem);
   font-weight: 620;
   letter-spacing: -0.045em;
 }
 
 .system-state__copy > p:nth-child(3) {
   margin: 1rem 0 0;
-  color: rgba(255, 255, 255, 0.67);
+  color: rgba(255, 255, 255, 0.84);
   line-height: 1.85;
 }
 
@@ -157,12 +157,23 @@ watchEffect(() => {
   align-items: center;
   justify-content: center;
   gap: 0.45rem;
-  padding: 0.7rem 1rem;
+  padding: 0.7rem 1.15rem;
   border-radius: 999px;
-  font-size: 0.8rem;
+  font-size: 0.82rem;
   font-weight: 760;
   text-decoration: none;
   cursor: pointer;
+  transition: transform var(--transition-fast, 160ms ease);
+}
+
+.system-state a:hover,
+.system-state button:hover {
+  transform: translateY(-1px);
+}
+
+.system-state a:focus-visible,
+.system-state button:focus-visible {
+  outline-color: var(--color-focus-dark, #8cc4ff);
 }
 
 .system-state a {

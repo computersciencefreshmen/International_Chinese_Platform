@@ -52,10 +52,11 @@ def step(message: str) -> None:
 
 
 def wait_for_health(timeout_seconds: int = 90) -> None:
-    """Poll the production health endpoint before opening a browser."""
+    """Poll the production health and readiness endpoints before opening a browser."""
 
     deadline = time.monotonic() + timeout_seconds
     health_url = f"{API_URL}/health"
+    ready_url = f"{API_URL}/ready"
     last_error: BaseException | None = None
 
     while time.monotonic() < deadline:
@@ -69,8 +70,8 @@ def wait_for_health(timeout_seconds: int = 90) -> None:
                 if response.status == 200 and payload.get("data", {}).get(
                     "status"
                 ) == "ok":
-                    step(f"service ready at {health_url}")
-                    return
+                    step(f"service healthy at {health_url}")
+                    break
         except (
             OSError,
             TimeoutError,
@@ -80,10 +81,28 @@ def wait_for_health(timeout_seconds: int = 90) -> None:
             last_error = error
 
         time.sleep(0.5)
+    else:
+        raise RuntimeError(
+            f"service did not become healthy within {timeout_seconds}s: {last_error}"
+        )
 
-    raise RuntimeError(
-        f"service did not become healthy within {timeout_seconds}s: {last_error}"
+    ready_request = urllib.request.Request(
+        ready_url,
+        headers={"Accept": "application/json"},
     )
+    with urllib.request.urlopen(ready_request, timeout=5) as ready_response:
+        ready_payload = json.loads(ready_response.read().decode("utf-8"))
+        assert ready_response.status == 200, (
+            f"expected 200 from {ready_url}, got {ready_response.status}"
+        )
+        ready_data = ready_payload.get("data", {})
+        assert ready_data.get("status") in ("ready", "degraded"), (
+            f"unexpected readiness status: {ready_data}"
+        )
+        assert ready_data.get("checks", {}).get("database") == "up", (
+            f"database check not up in {ready_url}: {ready_data}"
+        )
+        step(f"service ready at {ready_url} ({ready_data.get('status')})")
 
 
 def api_call(
@@ -367,6 +386,26 @@ class WorkflowSuite:
         search.press("Enter")
         expect(student_page.get_by_text(revised_title, exact=True).first).to_be_visible()
 
+        step("course: teacher creates and deletes a disposable draft course")
+        disposable_draft = api_call(
+            teacher,
+            "POST",
+            "/courses",
+            data={
+                "title": f"E2E 待删草稿 {self.run_id}",
+                "summary": "用于验证草稿安全删除流程。",
+                "level": "beginner",
+                "category": "综合汉语",
+                "durationMinutes": 30,
+                "priceCents": 0,
+                "capacity": 6,
+            },
+        )
+        deleted_draft = api_call(
+            teacher, "DELETE", f"/courses/{disposable_draft['id']}"
+        )
+        assert deleted_draft["deletedId"] == disposable_draft["id"]
+
         return course_id
 
     def appointment_classroom_workflow(
@@ -378,6 +417,16 @@ class WorkflowSuite:
         teacher_page = self.pages["teacher"]
         topic = f"E2E 即时口语课堂 {self.run_id}"
         scheduled_start = datetime.now(timezone.utc) + timedelta(minutes=8)
+
+        step("appointment: student checks teacher availability before booking")
+        availability_before = api_call(
+            student, "GET", f"/teachers/{teacher_id}/availability"
+        )
+        assert availability_before["teacherId"] == teacher_id
+        assert isinstance(availability_before["busySlots"], list)
+        before_starts = {
+            slot["start"] for slot in availability_before["busySlots"]
+        }
 
         step("appointment: student requests a near-term lesson")
         appointment = api_call(
@@ -411,7 +460,20 @@ class WorkflowSuite:
             data={"action": "accept", "note": "课堂材料已经准备好。"},
         )
         assert accepted["status"] == "accepted"
-        assert accepted["classroom"]["id"]
+        classroom_id = accepted["classroom"]["id"]
+        assert classroom_id
+
+        availability_after = api_call(
+            student, "GET", f"/teachers/{teacher_id}/availability"
+        )
+        new_slots = [
+            slot
+            for slot in availability_after["busySlots"]
+            if slot["start"] not in before_starts
+        ]
+        assert len(new_slots) >= 1, "accepted lesson missing from teacher availability"
+        for slot in availability_after["busySlots"]:
+            assert set(slot.keys()) == {"start", "end"}
 
         step("appointment: student sees the booking and enters through the UI")
         open_page(student_page, "/student/home")
@@ -425,7 +487,38 @@ class WorkflowSuite:
         expect(
             student_page.get_by_role("heading", name="实时互动课堂", exact=True)
         ).to_be_visible()
-        expect(student_page.get_by_text("课堂消息", exact=True)).to_be_visible()
+        expect(
+            student_page.get_by_role("tab", name=re.compile(r"^课堂消息"))
+        ).to_be_visible()
+        expect(student_page.locator(".connection-pill.open")).to_be_visible()
+
+        step(
+            "appointment: student raises hand and updates shared note, "
+            "teacher verifies presence.snapshot on late join"
+        )
+        shared_note_text = f"生词：寒暄 · 句型：请问…… ({self.run_id})"
+        student_page.get_by_role("button", name="举手", exact=True).click()
+        expect(
+            student_page.get_by_role("button", name="放下手", exact=True)
+        ).to_be_visible()
+        student_page.get_by_role("tab", name="共享笔记", exact=True).click()
+        student_note_box = student_page.locator(".notes-workspace textarea")
+        student_note_box.fill(shared_note_text)
+        student_page.get_by_role("button", name="立即同步", exact=True).click()
+        expect(student_page.locator(".notes-head small")).to_be_visible()
+
+        open_page(teacher_page, f"/teacher/liveClass?classroomId={classroom_id}")
+        expect(
+            teacher_page.get_by_role("heading", name="实时互动课堂", exact=True)
+        ).to_be_visible()
+        expect(teacher_page.locator(".connection-pill.open")).to_be_visible()
+        expect(
+            teacher_page.get_by_text("对方正在举手", exact=True)
+        ).to_be_visible()
+        teacher_page.get_by_role("tab", name="共享笔记", exact=True).click()
+        expect(
+            teacher_page.locator(".notes-workspace textarea")
+        ).to_have_value(shared_note_text)
 
         step("appointment: student confirms classroom completion in the UI")
         student_page.get_by_role(
@@ -437,6 +530,9 @@ class WorkflowSuite:
             "button", name="结束课堂", exact=True
         ).click()
         student_page.wait_for_url(re.compile(r"/student/home(?:\?.*)?$"))
+        expect(
+            teacher_page.get_by_text("本堂课程已结束", exact=True)
+        ).to_be_visible()
 
         completed = api_call(
             student,
@@ -515,7 +611,11 @@ class WorkflowSuite:
         )
         assert submission["status"] == "submitted"
 
-        step("assignment: teacher grades, then student sees score and feedback")
+        ungraded_detail = api_call(student, "GET", f"/assignments/{assignment_id}")
+        assert "correctAnswer" not in ungraded_detail["questions"][0]
+        assert "explanation" not in ungraded_detail["questions"][0]
+
+        step("assignment: teacher grades, then student sees score, feedback, and answer review")
         graded = api_call(
             teacher,
             "PATCH",
@@ -525,6 +625,16 @@ class WorkflowSuite:
         assert graded["status"] == "graded"
         assert graded["score"] == 93
 
+        graded_detail = api_call(student, "GET", f"/assignments/{assignment_id}")
+        assert (
+            graded_detail["questions"][0]["correctAnswer"]
+            == "因为我认真练习，所以表达更自然了。"
+        )
+        assert (
+            graded_detail["questions"][0]["explanation"]
+            == "关注关联词是否完整、语序是否自然。"
+        )
+
         open_page(
             student_page,
             f"/student/homeWork?submissionId={submission['id']}",
@@ -533,6 +643,15 @@ class WorkflowSuite:
         expect(feedback_card).to_be_visible()
         expect(feedback_card.get_by_text("93", exact=True)).to_be_visible()
         expect(feedback_card.get_by_text(feedback, exact=True)).to_be_visible()
+
+        review_box = student_page.locator(".answer-review-box")
+        expect(review_box).to_be_visible()
+        expect(
+            review_box.get_by_text("因为我认真练习，所以表达更自然了。", exact=True)
+        ).to_be_visible()
+        expect(
+            review_box.get_by_text("关注关联词是否完整、语序是否自然。", exact=True)
+        ).to_be_visible()
 
     def teacher_verification_workflow(
         self,
@@ -707,6 +826,68 @@ class WorkflowSuite:
         finally:
             restore_verified_state()
 
+    def dialogue_workflow(self) -> None:
+        student = self.contexts["student"].request
+        student_page = self.pages["student"]
+        title = f"E2E 茶馆点单 {self.run_id}"
+
+        step("dialogue: student runs multi-turn local coaching and deletes the session")
+        created = api_call(
+            student,
+            "POST",
+            "/dialogues",
+            data={"title": title, "keywords": ["点餐", "餐厅", "价格"]},
+        )
+        dialogue_id = created["id"]
+        assert created["provider"] == "local"
+
+        turn1 = api_call(
+            student,
+            "POST",
+            f"/dialogues/{dialogue_id}/messages",
+            data={"message": "我想在餐厅练习点餐。"},
+        )
+        coaching1 = turn1.get("coaching") or {}
+        assert coaching1.get("turnNumber") == 1
+        assert coaching1.get("matchedKeywords") == ["点餐", "餐厅"]
+        assert coaching1.get("pinyin")
+        assert coaching1.get("tips")
+        assert coaching1.get("suggestedReplies")
+
+        turn2 = api_call(
+            student,
+            "POST",
+            f"/dialogues/{dialogue_id}/messages",
+            data={"message": "请问这道菜的价格是多少？"},
+        )
+        coaching2 = turn2.get("coaching") or {}
+        assert coaching2.get("turnNumber") == 2
+        assert coaching2.get("matchedKeywords") == ["价格"]
+        assert coaching2.get("remainingKeywords") == []
+
+        open_page(student_page, "/student/chatTurn")
+        expect(student_page.get_by_text(title, exact=True).first).to_be_visible()
+
+        deleted = api_call(student, "DELETE", f"/dialogues/{dialogue_id}")
+        assert deleted["deletedId"] == dialogue_id
+
+    def course_archive_and_metrics_check(self, *, course_id: str) -> None:
+        teacher = self.contexts["teacher"].request
+        administrator = self.contexts["administrator"].request
+
+        step("course: teacher archives published course and admin verifies metrics")
+        archived = api_call(teacher, "POST", f"/courses/{course_id}/archive")
+        assert archived["course"]["status"] == "archived"
+
+        metrics = api_call(administrator, "GET", "/admin/metrics")
+        teachers_metrics = metrics.get("teachers") or {}
+        assert set(teachers_metrics.keys()) >= {
+            "total",
+            "verified",
+            "pendingVerification",
+        }
+        assert teachers_metrics["total"] >= teachers_metrics["verified"] >= 1
+
     def run(self) -> None:
         profiles = self.establish_sessions()
         course_id = self.course_review_workflow()
@@ -715,6 +896,8 @@ class WorkflowSuite:
             teacher_id=profiles["teacher"]["id"],
         )
         self.assignment_workflow(course_id=course_id)
+        self.dialogue_workflow()
+        self.course_archive_and_metrics_check(course_id=course_id)
         self.teacher_verification_workflow(
             teacher_id=profiles["teacher"]["id"],
             teacher_email=profiles["teacher"]["email"],

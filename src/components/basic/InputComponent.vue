@@ -318,7 +318,7 @@ onBeforeUnmount(clearCountdown)
 }
 
 .field__input::placeholder {
-  color: #7c8c8f;
+  color: #5a6e70;
 }
 
 .field__input:hover:not(:disabled) {
@@ -393,7 +393,7 @@ onBeforeUnmount(clearCountdown)
 
 .field__action span {
   min-width: 112px;
-  color: #62757a;
+  color: var(--color-ink-muted, #435658);
   text-align: center;
   font-size: 0.75rem;
 }

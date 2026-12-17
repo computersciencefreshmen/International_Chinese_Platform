@@ -12,6 +12,58 @@ import {
 
 const router = useRouter()
 const { locale, t } = useI18n()
+const { t: localT } = useI18n({
+  inheritLocale: true,
+  useScope: 'local',
+  messages: {
+    zh: {
+      categories: {
+        verification: '认证'
+      },
+      templates: {
+        assignmentSubmitted: {
+          title: '有新的作业提交',
+          body: '学生提交了作业，点击查看详情并批阅。',
+          bodyWithTitle: '学生提交了作业《{assignment}》，点击查看并批阅。'
+        },
+        submissionGraded: {
+          title: '作业已批阅',
+          body: '你的作业已完成批阅，点击查看分数与反馈。',
+          bodyWithScore: '作业《{assignment}》已批阅，得分 {score}/{maxScore}。'
+        },
+        teacherVerificationRequested: {
+          title: '收到教师认证审核请求',
+          body: '有教师提交或更新了核心资质信息，请前往审核中心核验。',
+          bodyWithTeacher: '{teacher}提交或更新了教师资质信息，等待审核。'
+        }
+      }
+    },
+    en: {
+      categories: {
+        verification: 'Verification'
+      },
+      templates: {
+        assignmentSubmitted: {
+          title: 'New assignment submission',
+          body: 'A learner submitted an assignment. Open to review and grade.',
+          bodyWithTitle:
+            'A learner submitted “{assignment}”. Open to review and grade.'
+        },
+        submissionGraded: {
+          title: 'Assignment graded',
+          body: 'Your assignment has been graded. Open to view your score and feedback.',
+          bodyWithScore: '“{assignment}” has been graded ({score}/{maxScore}).'
+        },
+        teacherVerificationRequested: {
+          title: 'Teacher verification requested',
+          body: 'A teacher submitted or updated core credentials for verification review.',
+          bodyWithTeacher:
+            '{teacher} submitted or updated teaching credentials for verification.'
+        }
+      }
+    }
+  }
+})
 const loading = ref(true)
 const actionLoading = ref(false)
 const errorMessage = ref('')
@@ -66,6 +118,9 @@ function category(type) {
   if (value.startsWith('submission.') || value.startsWith('assignment.')) {
     return t('accountOperations.notifications.categories.assignment')
   }
+  if (value.startsWith('teacher.')) {
+    return localT('categories.verification')
+  }
   return t('accountOperations.notifications.categories.system')
 }
 
@@ -82,20 +137,84 @@ const systemNotificationTemplates = Object.freeze({
   'teacher.verification.revoked': 'teacherRevoked'
 })
 
+const localNotificationTemplates = Object.freeze({
+  'assignment.submitted': 'assignmentSubmitted',
+  'submission.graded': 'submissionGraded',
+  'teacher.verification_requested': 'teacherVerificationRequested',
+  'teacher.verification.requested': 'teacherVerificationRequested',
+  'teacher.verification.reset': 'teacherVerificationRequested'
+})
+
+function hasCjk(value) {
+  return /[\u3400-\u9fff]/u.test(String(value || ''))
+}
+
+function renderLocalTemplate(localKey, field, payload) {
+  if (field === 'body' && payload && typeof payload === 'object') {
+    if (localKey === 'assignmentSubmitted' && payload.assignmentTitle) {
+      return localT(`templates.${localKey}.bodyWithTitle`, {
+        assignment: payload.assignmentTitle
+      })
+    }
+    if (
+      localKey === 'submissionGraded' &&
+      payload.assignmentTitle &&
+      payload.score !== undefined &&
+      payload.maxScore !== undefined
+    ) {
+      return localT(`templates.${localKey}.bodyWithScore`, {
+        assignment: payload.assignmentTitle,
+        score: payload.score,
+        maxScore: payload.maxScore
+      })
+    }
+    if (
+      localKey === 'teacherVerificationRequested' &&
+      payload.teacherName &&
+      !(locale.value === 'en' && hasCjk(payload.teacherName))
+    ) {
+      return localT(`templates.${localKey}.bodyWithTeacher`, {
+        teacher: payload.teacherName
+      })
+    }
+  }
+  return localT(`templates.${localKey}.${field}`)
+}
+
 function notificationText(item, field) {
-  const key = systemNotificationTemplates[String(item.type || '')]
-  const value = String(item[field] || '').trim()
-  if (
-    locale.value !== 'en' ||
-    !key ||
-    (value && !/[\u3400-\u9fff]/u.test(value))
-  ) {
-    return (
-      value || t(`accountOperations.notifications.templates.fallback.${field}`)
-    )
+  const type = String(item?.type || '')
+  const localKey = localNotificationTemplates[type]
+  const globalKey = systemNotificationTemplates[type]
+  const value = String(item?.[field] || '').trim()
+
+  if (localKey && item?.payload && typeof item.payload === 'object') {
+    const rendered = renderLocalTemplate(localKey, field, item.payload)
+    if (!(locale.value === 'en' && hasCjk(rendered))) {
+      return rendered
+    }
   }
 
-  return t(`accountOperations.notifications.templates.${key}.${field}`)
+  if (locale.value !== 'en') {
+    if (value) return value
+    if (localKey) return renderLocalTemplate(localKey, field, item?.payload)
+    if (globalKey) {
+      return t(
+        `accountOperations.notifications.templates.${globalKey}.${field}`
+      )
+    }
+    return t(`accountOperations.notifications.templates.fallback.${field}`)
+  }
+
+  if (value && !hasCjk(value)) {
+    return value
+  }
+  if (localKey) {
+    return renderLocalTemplate(localKey, field, null)
+  }
+  if (globalKey) {
+    return t(`accountOperations.notifications.templates.${globalKey}.${field}`)
+  }
+  return t(`accountOperations.notifications.templates.fallback.${field}`)
 }
 
 async function loadNotifications() {
@@ -271,7 +390,7 @@ onMounted(loadNotifications)
 <style scoped>
 .notice-room {
   --ink: var(--color-ink, #102a2f);
-  --muted: var(--color-text-muted, #62757a);
+  --muted: var(--color-muted, #53696b);
   --cinnabar: var(--color-cinnabar, #b64738);
   min-height: 100%;
   padding: clamp(26px, 5vw, 64px);
@@ -299,9 +418,7 @@ onMounted(loadNotifications)
 .notice-header p {
   margin: 0;
   color: var(--cinnabar);
-  font:
-    700 11px ui-monospace,
-    monospace;
+  font: 700 12px var(--font-mono, ui-monospace, monospace);
   letter-spacing: 0.17em;
   text-transform: uppercase;
 }
@@ -413,9 +530,7 @@ onMounted(loadNotifications)
   justify-content: space-between;
   gap: 18px;
   color: var(--muted);
-  font:
-    11px ui-monospace,
-    monospace;
+  font: 12px var(--font-mono, ui-monospace, monospace);
   letter-spacing: 0.08em;
 }
 

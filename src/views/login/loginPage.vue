@@ -12,7 +12,30 @@ import { useStudentStore, useUserStore } from '@/stores'
 
 const route = useRoute()
 const router = useRouter()
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const { t: localT } = useI18n({
+  inheritLocale: true,
+  useScope: 'local',
+  messages: {
+    zh: {
+      errors: {
+        invalidCredentials: '邮箱、密码或所选角色不匹配，请核对后重试。',
+        accountDisabled: '当前账户暂时无法登录，请联系平台支持处理。',
+        rateLimited: '登录尝试过于频繁，请稍候片刻再试。'
+      }
+    },
+    en: {
+      errors: {
+        invalidCredentials:
+          'Incorrect email, password, or selected role. Please check and try again.',
+        accountDisabled:
+          'This account is currently restricted. Contact platform support for help.',
+        rateLimited:
+          'Too many sign-in attempts. Please wait a moment and try again.'
+      }
+    }
+  }
+})
 const studentStore = useStudentStore()
 const userStore = useUserStore()
 
@@ -21,6 +44,7 @@ const selectedRole = ref('student')
 const isSubmitting = ref(false)
 const formData = ref({ email: '', password: '' })
 const errors = ref({ email: '', password: '' })
+const submitError = ref('')
 
 const sessionNoticeKey = computed(() => {
   const reason = String(route.query.reason || '')
@@ -80,6 +104,18 @@ const switchMode = async (mode) => {
 }
 
 watch(
+  [
+    () => formData.value.email,
+    () => formData.value.password,
+    selectedRole,
+    activeMode
+  ],
+  () => {
+    submitError.value = ''
+  }
+)
+
+watch(
   () => route.query.mode,
   (mode) => {
     activeMode.value = mode === 'register' ? 'register' : 'login'
@@ -122,6 +158,7 @@ const validateLogin = () => {
 }
 
 const handleLogin = async () => {
+  submitError.value = ''
   if (!validateLogin() || isSubmitting.value) return
 
   isSubmitting.value = true
@@ -151,12 +188,33 @@ const handleLogin = async () => {
     ElMessage.success(t('auth.messages.loginSuccess'))
     await router.replace(destination)
   } catch (error) {
-    if (!error.messageShown) {
-      ElMessage.error(
-        error.message === t('auth.errors.invalidProfile')
-          ? error.message
-          : t('auth.errors.loginFailed')
-      )
+    const statusCode = Number(error?.response?.status)
+    const serverMsg = String(error?.response?.data?.msg || '').trim()
+    let message = t('auth.errors.loginFailed')
+
+    if (error?.message === t('auth.errors.invalidProfile')) {
+      message = error.message
+    } else if (statusCode === 401) {
+      message = localT('errors.invalidCredentials')
+    } else if (statusCode === 403) {
+      message =
+        locale.value === 'zh' && serverMsg
+          ? serverMsg
+          : localT('errors.accountDisabled')
+    } else if (statusCode === 429) {
+      message = localT('errors.rateLimited')
+    } else if (
+      statusCode >= 400 &&
+      statusCode < 500 &&
+      locale.value === 'zh' &&
+      serverMsg
+    ) {
+      message = serverMsg
+    }
+
+    submitError.value = message
+    if (!error?.messageShown) {
+      ElMessage.error(message)
     }
   } finally {
     isSubmitting.value = false
@@ -274,6 +332,15 @@ const handleLogin = async () => {
                 t('auth.recoveryLink')
               }}</RouterLink>
             </div>
+
+            <p
+              v-if="submitError"
+              class="submit-error"
+              role="alert"
+              aria-live="assertive"
+            >
+              {{ submitError }}
+            </p>
 
             <MyButton
               class="submit-button"
@@ -418,7 +485,7 @@ const handleLogin = async () => {
   margin: 0 0 2rem;
 }
 .salutation rt {
-  font: 0.72rem var(--font-body);
+  font: 0.75rem var(--font-body);
   letter-spacing: 0.12em;
 }
 .auth-story h1 {
@@ -441,6 +508,11 @@ const handleLogin = async () => {
   text-decoration: underline;
   text-underline-offset: 0.3rem;
 }
+.guest-link:focus-visible {
+  outline: 3px solid var(--color-focus-dark, #8cc4ff);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
 .card-heading > p {
   margin: 0 0 0.55rem;
   color: #913b30;
@@ -449,6 +521,7 @@ const handleLogin = async () => {
 .auth-card,
 .register-panel {
   width: 100%;
+  min-width: 0;
   border: 1px solid rgba(23, 58, 64, 0.14);
   border-radius: 4px;
   padding: clamp(26px, 4vw, 42px);
@@ -565,6 +638,17 @@ const handleLogin = async () => {
   display: inline-flex;
   min-height: 44px;
   align-items: center;
+}
+
+.submit-error {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-left: 3px solid var(--color-cinnabar, #b64738);
+  border-radius: 0 8px 8px 0;
+  color: #9f352b;
+  background: var(--color-danger-soft, #f8e9e5);
+  font-size: 0.84rem;
+  line-height: 1.5;
 }
 
 .submit-button {

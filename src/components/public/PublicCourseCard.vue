@@ -95,12 +95,15 @@ const money = computed(() => {
   background: var(--public-surface, #fffdf7);
   box-shadow: var(--public-shadow-sm, 0 8px 24px rgba(16, 42, 47, 0.06));
   transition:
-    transform 180ms ease,
-    box-shadow 180ms ease;
+    transform var(--transition-base, 240ms cubic-bezier(0.2, 0.8, 0.2, 1)),
+    border-color var(--transition-fast, 160ms ease),
+    box-shadow var(--transition-base, 240ms cubic-bezier(0.2, 0.8, 0.2, 1));
 }
 
-.course-card:hover {
+.course-card:hover,
+.course-card:focus-within {
   transform: translateY(-3px);
+  border-color: color-mix(in srgb, var(--public-jade) 38%, var(--public-line));
   box-shadow: var(--public-shadow-md, 0 18px 45px rgba(16, 42, 47, 0.11));
 }
 
@@ -109,33 +112,41 @@ const money = computed(() => {
   display: block;
 }
 
+.course-card__cover-link :deep(.editorial-cover img) {
+  transition: transform 360ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.course-card:hover .course-card__cover-link :deep(.editorial-cover img) {
+  transform: scale(1.03);
+}
+
 .course-card__level {
   position: absolute;
   top: 0.85rem;
   right: 0.85rem;
-  padding: 0.36rem 0.65rem;
+  padding: 0.36rem 0.68rem;
   border: 1px solid rgba(255, 253, 247, 0.7);
   border-radius: 999px;
   color: var(--public-ink, #102a2f);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 760;
-  background: rgba(255, 253, 247, 0.9);
+  background: rgba(255, 253, 247, 0.92);
   backdrop-filter: blur(8px);
 }
 
 .course-card__body {
   display: flex;
   height: 100%;
-  padding: 1.2rem;
+  padding: 1.25rem;
   flex-direction: column;
 }
 
 .course-card__category {
   margin: 0;
   color: var(--public-vermilion, #b64738);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 780;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
@@ -149,10 +160,11 @@ const money = computed(() => {
 .course-card h3 a {
   color: var(--public-ink, #102a2f);
   text-decoration: none;
+  transition: color var(--transition-fast, 160ms ease);
 }
 
 .course-card h3 a:hover {
-  color: var(--public-jade, #2f746b);
+  color: var(--public-jade, #2b665a);
 }
 
 .course-card__summary {
@@ -160,7 +172,7 @@ const money = computed(() => {
   min-height: 3.25rem;
   margin: 0.65rem 0 0;
   overflow: hidden;
-  color: var(--public-muted, #62757a);
+  color: var(--public-muted, #435658);
   font-size: 0.9rem;
   line-height: 1.72;
   -webkit-box-orient: vertical;
@@ -187,14 +199,14 @@ const money = computed(() => {
 }
 
 .course-card__facts dt {
-  color: var(--public-muted, #62757a);
-  font-size: 0.68rem;
+  color: var(--public-muted, #435658);
+  font-size: 0.75rem;
 }
 
 .course-card__facts dd {
   margin-top: 0.2rem;
   color: var(--public-ink, #102a2f);
-  font-size: 0.82rem;
+  font-size: 0.84rem;
   font-weight: 700;
 }
 
@@ -213,8 +225,8 @@ const money = computed(() => {
 }
 
 .course-card footer small {
-  color: var(--public-muted, #62757a);
-  font-size: 0.67rem;
+  color: var(--public-muted, #435658);
+  font-size: 0.75rem;
 }
 
 .course-card footer strong {
@@ -228,10 +240,18 @@ const money = computed(() => {
   min-height: 2.75rem;
   align-items: center;
   gap: 0.4rem;
-  color: var(--public-jade, #2f746b);
-  font-size: 0.82rem;
+  color: var(--public-jade, #2b665a);
+  font-size: 0.84rem;
   font-weight: 780;
   text-decoration: none;
+  transition:
+    color var(--transition-fast, 160ms ease),
+    transform var(--transition-fast, 160ms ease);
+}
+
+.course-card footer a:hover {
+  color: var(--public-ink, #102a2f);
+  transform: translateX(2px);
 }
 
 @media (prefers-reduced-motion: reduce) {

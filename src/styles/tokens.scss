@@ -2,16 +2,22 @@
   color-scheme: light;
 
   --color-paper: #f5f1e8;
-  --color-surface: #fffdf7;
+  --color-paper-soft: #fffdf7;
+  --color-paper-warm: #ede5d4;
+  --color-surface: var(--color-paper-soft);
   --color-ink: #102a2f;
   --color-ink-soft: #173a40;
+  --color-ink-muted: #435658;
   --color-jade: #2b665a;
   --color-cinnabar: #b64738;
   --color-gold: #b88a3b;
-  --color-muted: #53696b;
+  --color-gold-ink: #7d5b1a;
+  --color-muted: var(--color-ink-muted);
   --color-focus: #1769d2;
+  --color-focus-dark: #8cc4ff;
   --color-line: rgba(16, 42, 47, 0.14);
   --color-line-strong: rgba(16, 42, 47, 0.24);
+  --border-hairline: var(--color-line);
   --color-success-soft: #e4f0ea;
   --color-danger-soft: #f8e9e5;
 
@@ -57,6 +63,7 @@
 
   --shadow-sm:
     0 1px 2px rgba(16, 42, 47, 0.04), 0 7px 20px rgba(16, 42, 47, 0.06);
+  --shadow-paper: var(--shadow-sm);
   --shadow-md: 0 16px 42px rgba(16, 42, 47, 0.11);
   --shadow-lg: 0 28px 80px rgba(16, 42, 47, 0.18);
 
@@ -76,5 +83,6 @@
   --el-border-color: var(--color-line);
   --el-text-color-primary: var(--color-ink);
   --el-text-color-regular: var(--color-muted);
+  --el-text-color-secondary: var(--color-ink-muted);
   --el-bg-color: var(--color-surface);
 }

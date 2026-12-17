@@ -110,6 +110,11 @@ const matchesPath = (item) => {
   background: rgba(47, 116, 107, 0.08);
 }
 
+.role-navigation__link:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
 .role-navigation__link.is-active {
   color: var(--color-ink);
 }
@@ -119,9 +124,9 @@ const matchesPath = (item) => {
 }
 
 .role-navigation__index {
-  color: var(--color-gold);
+  color: var(--color-muted);
   font-family: var(--font-mono);
-  font-size: 0.62rem;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.04em;
 }

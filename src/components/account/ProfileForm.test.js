@@ -5,7 +5,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { getProfile, updateProfile } from '@/api/platform'
-import { messages } from '@/i18n'
+import { loadLocaleMessages } from '@/i18n'
 import { useUserStore } from '@/stores'
 import ProfileForm from './ProfileForm.vue'
 
@@ -40,11 +40,18 @@ const teacherProfileFixture = {
   }
 }
 
-async function mountProfileForm(locale = 'zh') {
+async function mountProfileForm(
+  locale = 'zh',
+  fixture = teacherProfileFixture
+) {
   const pinia = createPinia()
   setActivePinia(pinia)
   const userStore = useUserStore(pinia)
-  userStore.setSession(teacherProfileFixture)
+  userStore.setSession(structuredClone(fixture))
+
+  const messages = {
+    [locale]: await loadLocaleMessages(locale)
+  }
 
   const i18n = createI18n({
     legacy: false,
@@ -53,14 +60,16 @@ async function mountProfileForm(locale = 'zh') {
     messages
   })
 
-  getProfile.mockResolvedValue(structuredClone(teacherProfileFixture))
+  getProfile.mockResolvedValue(structuredClone(fixture))
   updateProfile.mockImplementation(async (payload) => ({
-    ...teacherProfileFixture,
+    ...structuredClone(fixture),
     ...payload,
-    teacherProfile: {
-      ...teacherProfileFixture.teacherProfile,
-      ...payload.teacherProfile
-    }
+    teacherProfile: fixture.teacherProfile
+      ? {
+          ...fixture.teacherProfile,
+          ...payload.teacherProfile
+        }
+      : undefined
   }))
 
   const wrapper = mount(ProfileForm, {
@@ -70,7 +79,33 @@ async function mountProfileForm(locale = 'zh') {
   })
 
   await flushPromises()
-  return wrapper
+  return { wrapper, userStore }
+}
+
+const studentProfileFixture = {
+  id: '00000000-0000-4000-8000-000000000001',
+  role: 'student',
+  email: 'student@example.com',
+  displayName: 'Alex Morgan',
+  avatarUrl: '',
+  country: 'Canada',
+  region: 'Toronto',
+  age: 24,
+  chineseLevel: 'HSK 3',
+  bio: 'Learning Chinese for daily life.'
+}
+
+const adminProfileFixture = {
+  id: '00000000-0000-4000-8000-000000000003',
+  role: 'administrator',
+  email: 'admin@example.com',
+  displayName: 'Platform Admin',
+  avatarUrl: '',
+  country: 'China',
+  region: 'Beijing',
+  age: 35,
+  chineseLevel: '母语',
+  bio: 'Platform governance.'
 }
 
 describe('ProfileForm tag joining and splitting', () => {
@@ -79,7 +114,7 @@ describe('ProfileForm tag joining and splitting', () => {
   })
 
   it('joins Chinese tags with enumeration comma (、) and never corrupts to ?', async () => {
-    const wrapper = await mountProfileForm('zh')
+    const { wrapper } = await mountProfileForm('zh')
 
     const inputs = wrapper.findAll('input.el-input__inner')
     const values = inputs.map((input) => input.element.value)
@@ -93,7 +128,7 @@ describe('ProfileForm tag joining and splitting', () => {
   })
 
   it('splits mixed Chinese and English delimiters cleanly on Chinese save without ? corruption', async () => {
-    const wrapper = await mountProfileForm('zh')
+    const { wrapper } = await mountProfileForm('zh')
 
     const specialtiesInput = wrapper
       .findAll('input.el-input__inner')
@@ -117,7 +152,7 @@ describe('ProfileForm tag joining and splitting', () => {
   })
 
   it('joins and round-trips English tags with ", "', async () => {
-    const wrapper = await mountProfileForm('en')
+    const { wrapper } = await mountProfileForm('en')
 
     const specialtiesInput = wrapper
       .findAll('input.el-input__inner')
@@ -138,5 +173,95 @@ describe('ProfileForm tag joining and splitting', () => {
     expect(specialtiesInput.element.value).toBe(
       'Conversation, Business, Travel'
     )
+  })
+})
+
+describe('ProfileForm verification reset & chineseLevel normalization', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('displays verification-reset-banner when PATCH /me returns verificationReset: true and hides it for cosmetic saves', async () => {
+    const { wrapper, userStore } = await mountProfileForm('en')
+
+    expect(
+      wrapper.find('[data-testid="verification-reset-banner"]').exists()
+    ).toBe(false)
+
+    // Cosmetic save without verification reset
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(
+      wrapper.find('[data-testid="verification-reset-banner"]').exists()
+    ).toBe(false)
+
+    // Credential change returning verificationReset: true
+    updateProfile.mockResolvedValueOnce({
+      ...structuredClone(teacherProfileFixture),
+      verificationReset: true,
+      teacherProfile: {
+        ...teacherProfileFixture.teacherProfile,
+        school: 'Updated Academy',
+        verifiedAt: null
+      }
+    })
+
+    const schoolInput = wrapper
+      .findAll('input.el-input__inner')
+      .find((input) => input.element.value === '国际中文学院')
+    expect(schoolInput).toBeTruthy()
+    await schoolInput.setValue('Updated Academy')
+
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    const banner = wrapper.find('[data-testid="verification-reset-banner"]')
+    expect(banner.exists()).toBe(true)
+    expect(banner.text()).toContain('re-review')
+    expect(userStore.profile.teacherProfile.verifiedAt).toBeNull()
+  })
+
+  it('normalizes legacy student chineseLevel "HSK 3" to "HSK3" and "母语" to "native"', async () => {
+    const { wrapper } = await mountProfileForm('en', studentProfileFixture)
+
+    expect(wrapper.find('.el-select').exists()).toBe(true)
+
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(updateProfile).toHaveBeenCalledTimes(1)
+    expect(updateProfile.mock.calls[0][0].chineseLevel).toBe('HSK3')
+
+    getProfile.mockResolvedValueOnce({
+      ...studentProfileFixture,
+      chineseLevel: '母语'
+    })
+    const { wrapper: nativeWrapper } = await mountProfileForm('zh', {
+      ...studentProfileFixture,
+      chineseLevel: '母语'
+    })
+    await nativeWrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(updateProfile.mock.calls[1][0].chineseLevel).toBe('native')
+  })
+
+  it('hides student-only chineseLevel for teachers and administrators and omits it from PATCH payload', async () => {
+    const { wrapper: teacherWrapper } = await mountProfileForm(
+      'en',
+      teacherProfileFixture
+    )
+    expect(teacherWrapper.find('.el-select').exists()).toBe(false)
+    await teacherWrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(updateProfile.mock.calls[0][0]).not.toHaveProperty('chineseLevel')
+
+    const { wrapper: adminWrapper } = await mountProfileForm(
+      'en',
+      adminProfileFixture
+    )
+    expect(adminWrapper.find('.el-select').exists()).toBe(false)
+    await adminWrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(updateProfile.mock.calls[1][0]).not.toHaveProperty('chineseLevel')
   })
 })

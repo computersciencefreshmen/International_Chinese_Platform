@@ -1,11 +1,12 @@
 ﻿<script setup>
 import { Search } from '@element-plus/icons-vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
 import { getCourses } from '@/api/platform'
+import request from '@/utils/request'
 
 const route = useRoute()
 const router = useRouter()
@@ -27,6 +28,7 @@ const currentPage = ref(1)
 const pageSize = ref(8)
 const isLoading = ref(false)
 const errorMessage = ref('')
+const mutatingCourseId = ref('')
 let requestSequence = 0
 
 const statusTabs = computed(() =>
@@ -176,6 +178,82 @@ const copyCourseId = async (courseId) => {
     ElMessage.success(t('teacherOperations.courses.copySuccess'))
   } catch {
     ElMessage.warning(t('teacherOperations.courses.copyFailed'))
+  }
+}
+
+const handleArchiveCourse = async (course) => {
+  if (mutatingCourseId.value) return
+  try {
+    await ElMessageBox.confirm(
+      t('teacherOperations.courses.actions.archiveBody', {
+        title: course.title
+      }),
+      t('teacherOperations.courses.actions.archiveTitle'),
+      {
+        type: 'warning',
+        confirmButtonText: t(
+          'teacherOperations.courses.actions.archiveConfirm'
+        ),
+        cancelButtonText: t('teacherOperations.courses.actions.cancel')
+      }
+    )
+  } catch {
+    return
+  }
+
+  mutatingCourseId.value = course.id
+  try {
+    await request({ method: 'POST', url: `/courses/${course.id}/archive` })
+    ElMessage.success(t('teacherOperations.courses.actions.archivedSuccess'))
+    await loadCourses()
+  } catch (error) {
+    if (!error?.messageShown) {
+      ElMessage.error(
+        locale.value === 'zh' && error?.response?.data?.msg
+          ? error.response.data.msg
+          : t('teacherOperations.courses.actions.archiveFailed')
+      )
+    }
+  } finally {
+    mutatingCourseId.value = ''
+  }
+}
+
+const handleDeleteCourse = async (course) => {
+  if (mutatingCourseId.value) return
+  try {
+    await ElMessageBox.confirm(
+      t('teacherOperations.courses.actions.deleteBody', {
+        title: course.title
+      }),
+      t('teacherOperations.courses.actions.deleteTitle'),
+      {
+        type: 'warning',
+        confirmButtonText: t('teacherOperations.courses.actions.deleteConfirm'),
+        cancelButtonText: t('teacherOperations.courses.actions.cancel')
+      }
+    )
+  } catch {
+    return
+  }
+
+  mutatingCourseId.value = course.id
+  try {
+    await request({ method: 'DELETE', url: `/courses/${course.id}` })
+    ElMessage.success(t('teacherOperations.courses.actions.deletedSuccess'))
+    await loadCourses()
+  } catch (error) {
+    if (!error?.messageShown) {
+      ElMessage.error(
+        error?.response?.status === 409
+          ? t('teacherOperations.courses.actions.deleteBlocked')
+          : locale.value === 'zh' && error?.response?.data?.msg
+            ? error.response.data.msg
+            : t('teacherOperations.courses.actions.deleteFailed')
+      )
+    }
+  } finally {
+    mutatingCourseId.value = ''
   }
 }
 
@@ -397,6 +475,24 @@ watch(
                 >
                   {{ t('teacherOperations.courses.open') }}
                 </button>
+                <button
+                  v-if="course.status === 'published'"
+                  type="button"
+                  class="course-lifecycle"
+                  :disabled="mutatingCourseId === course.id"
+                  @click.stop="handleArchiveCourse(course)"
+                >
+                  {{ t('teacherOperations.courses.actions.archive') }}
+                </button>
+                <button
+                  v-if="['draft', 'rejected'].includes(course.status)"
+                  type="button"
+                  class="course-lifecycle danger"
+                  :disabled="mutatingCourseId === course.id"
+                  @click.stop="handleDeleteCourse(course)"
+                >
+                  {{ t('teacherOperations.courses.actions.delete') }}
+                </button>
                 {{
                   t('teacherOperations.common.updatedAt', {
                     date: formatDate(course.updatedAt)
@@ -430,7 +526,7 @@ watch(
 <style lang="scss" scoped>
 .course-library {
   --ink: var(--color-ink, #102a2f);
-  --muted: var(--color-text-muted, #62757a);
+  --muted: var(--color-ink-muted, #435658);
   --line: var(--color-line, rgba(16, 42, 47, 0.14));
   width: 100%;
   max-width: 1280px;
@@ -467,9 +563,9 @@ watch(
 .result-kicker {
   margin: 0 0 12px;
   color: #d6b56f;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
 }
 
@@ -671,9 +767,9 @@ watch(
 
 .cover-placeholder small {
   margin-top: 7px;
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 800;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
 }
 
@@ -768,10 +864,14 @@ watch(
   border-top: 1px solid var(--line);
   padding-top: 14px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .course-footer > span {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
   text-align: right;
 }
 
@@ -787,11 +887,12 @@ watch(
   cursor: copy;
 }
 
-.course-open {
+.course-open,
+.course-lifecycle {
   min-height: 44px;
   margin: -12px 0;
   border: 0;
-  padding: 12px 0;
+  padding: 12px 4px;
   color: var(--color-jade, #2f746b);
   background: transparent;
   font: inherit;
@@ -799,6 +900,20 @@ watch(
   text-decoration: underline;
   text-underline-offset: 3px;
   cursor: pointer;
+}
+
+.course-lifecycle.danger {
+  color: var(--color-cinnabar, #b64738);
+}
+
+.course-lifecycle:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+
+.course-lifecycle:focus-visible {
+  outline: 3px solid var(--color-focus, #1769d2);
+  outline-offset: 3px;
 }
 .state-panel {
   display: flex;

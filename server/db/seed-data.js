@@ -137,21 +137,21 @@ async function insertUsers(database) {
       country: 'France',
       region: 'Île-de-France',
       age: 22,
-      chineseLevel: 'HSK 3',
+      chineseLevel: 'HSK3',
       bio: '热爱旅行和中国文化的中文学习者。'
     },
     teacher: {
       country: 'China',
       region: 'Beijing',
       age: 34,
-      chineseLevel: '母语',
+      chineseLevel: 'native',
       bio: '专注国际中文教育与跨文化口语教学。'
     },
     administrator: {
       country: 'China',
       region: 'Shanghai',
       age: 30,
-      chineseLevel: '母语',
+      chineseLevel: 'native',
       bio: '负责课程质量审核与平台运营。'
     }
   }

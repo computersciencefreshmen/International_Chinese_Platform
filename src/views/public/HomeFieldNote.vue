@@ -1,25 +1,75 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ArrowLeft, ArrowRight, Location } from '@element-plus/icons-vue'
 
 import tongli from '@/assets/tongli-canal.webp'
-import wuzhen from '@/assets/wuzhen-night.webp'
 
-const { locale } = useI18n()
-const chinese = computed(() => locale.value === 'zh')
+const fieldNoteMessages = {
+  zh: {
+    captionTitle: '中文实景词卡',
+    cropLabel: '裁切',
+    previousLabel: '上一张词卡',
+    nextLabel: '下一张词卡',
+    scenes: {
+      tongli: {
+        place: '江苏 · 同里',
+        alt: '同里沿河民居旁停泊着一排木船。'
+      },
+      wuzhen: {
+        place: '浙江 · 乌镇',
+        alt: '乌镇河边店铺的灯光倒映在夜色中的水面上。'
+      }
+    }
+  },
+  en: {
+    captionTitle: 'Chinese field notes',
+    cropLabel: 'crop',
+    previousLabel: 'Previous field note',
+    nextLabel: 'Next field note',
+    scenes: {
+      tongli: {
+        place: 'Tongli, Jiangsu',
+        alt: 'Wooden boats moored beside canal-side houses in Tongli.'
+      },
+      wuzhen: {
+        place: 'Wuzhen, Zhejiang',
+        alt: 'Lights from the riverside shops reflect in the water at night in Wuzhen.'
+      }
+    }
+  }
+}
+
+const { t: localT } = useI18n({
+  inheritLocale: true,
+  useScope: 'local',
+  messages: fieldNoteMessages
+})
+
+const wuzhenImage = ref('')
+let wuzhenPromise = null
+
+const ensureWuzhenLoaded = async () => {
+  if (wuzhenImage.value) return wuzhenImage.value
+  if (!wuzhenPromise) {
+    wuzhenPromise = import('@/assets/wuzhen-night.webp')
+      .then((mod) => {
+        wuzhenImage.value = mod.default
+        return wuzhenImage.value
+      })
+      .catch(() => '')
+  }
+  return wuzhenPromise
+}
+
 const scenes = [
   {
-    image: tongli,
+    id: 'tongli',
+    image: () => tongli,
     word: '水乡',
     pinyin: 'shuǐxiāng',
     phrase: '我们去水乡走走吧。',
     meaning: 'Let’s take a walk through the water town.',
-    place: ['Tongli, Jiangsu', '江苏 · 同里'],
-    alt: [
-      'Wooden boats moored beside canal-side houses in Tongli.',
-      '同里沿河民居旁停泊着一排木船。'
-    ],
     author: 'David Stanley',
     source:
       'https://commons.wikimedia.org/wiki/File:Tongli_Canal_Boats_(38958363040).jpg',
@@ -27,16 +77,12 @@ const scenes = [
     licenseUrl: 'https://creativecommons.org/licenses/by/2.0/'
   },
   {
-    image: wuzhen,
+    id: 'wuzhen',
+    image: () => wuzhenImage.value,
     word: '夜景',
     pinyin: 'yèjǐng',
     phrase: '这里的夜景真美。',
     meaning: 'The view here at night is beautiful.',
-    place: ['Wuzhen, Zhejiang', '浙江 · 乌镇'],
-    alt: [
-      'Lights from the riverside shops reflect in the water at night in Wuzhen.',
-      '乌镇河边店铺的灯光倒映在夜色中的水面上。'
-    ],
     author: 'Nico le terrible',
     source: 'https://commons.wikimedia.org/wiki/File:Wuzhen_by_night_1.jpg',
     license: 'CC0',
@@ -45,6 +91,14 @@ const scenes = [
 ]
 const current = ref(0)
 const scene = computed(() => scenes[current.value])
+const activeImage = computed(() => scene.value.image())
+
+watch(current, (index) => {
+  if (index === 1) {
+    ensureWuzhenLoaded()
+  }
+})
+
 function changeScene(offset) {
   current.value = (current.value + offset + scenes.length) % scenes.length
 }
@@ -54,14 +108,20 @@ function changeScene(offset) {
   <figure class="field-note">
     <div class="field-note__visual">
       <img
-        :src="scene.image"
-        :alt="scene.alt[chinese ? 1 : 0]"
+        v-if="activeImage"
+        :key="scene.id"
+        :src="activeImage"
+        :alt="localT(`scenes.${scene.id}.alt`)"
         width="1024"
         height="768"
-        fetchpriority="high"
+        :loading="current === 0 ? 'eager' : 'lazy'"
+        decoding="async"
+        :fetchpriority="current === 0 ? 'high' : undefined"
       />
       <span class="field-note__location"
-        ><Location aria-hidden="true" />{{ scene.place[chinese ? 1 : 0] }}</span
+        ><Location aria-hidden="true" />{{
+          localT(`scenes.${scene.id}.place`)
+        }}</span
       >
       <div class="field-note__sample" aria-live="polite" aria-atomic="true">
         <span class="field-note__pinyin" lang="zh-Latn">{{
@@ -74,17 +134,26 @@ function changeScene(offset) {
     </div>
     <figcaption>
       <div class="field-note__caption">
-        <strong>{{ chinese ? '中文实景词卡' : 'Chinese field notes' }}</strong>
+        <strong>{{ localT('captionTitle') }}</strong>
         <small>
-          <a :href="scene.source">{{ scene.author }}</a> ·
-          <a :href="scene.licenseUrl">{{ scene.license }}</a> ·
-          {{ chinese ? '裁切' : 'crop' }}
+          <a :href="scene.source" target="_blank" rel="noopener noreferrer">{{
+            scene.author
+          }}</a>
+          ·
+          <a
+            :href="scene.licenseUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+            >{{ scene.license }}</a
+          >
+          ·
+          {{ localT('cropLabel') }}
         </small>
       </div>
       <div class="field-note__controls">
         <button
           type="button"
-          :aria-label="chinese ? '上一张词卡' : 'Previous field note'"
+          :aria-label="localT('previousLabel')"
           @click="changeScene(-1)"
         >
           <ArrowLeft aria-hidden="true" />
@@ -92,7 +161,7 @@ function changeScene(offset) {
         <span aria-hidden="true">{{ current + 1 }} / {{ scenes.length }}</span>
         <button
           type="button"
-          :aria-label="chinese ? '下一张词卡' : 'Next field note'"
+          :aria-label="localT('nextLabel')"
           @click="changeScene(1)"
         >
           <ArrowRight aria-hidden="true" />
@@ -207,8 +276,8 @@ figcaption {
   font-size: 1.15rem;
 }
 .field-note__caption small {
-  font-size: 0.68rem;
-  color: #56615a;
+  font-size: 0.75rem;
+  color: var(--color-ink-muted, #435658);
 }
 .field-note__caption a {
   color: inherit;
@@ -221,9 +290,9 @@ figcaption {
 }
 .field-note__controls span {
   white-space: nowrap;
-  color: #54625b;
+  color: var(--color-ink-muted, #435658);
   font:
-    0.72rem ui-monospace,
+    0.75rem ui-monospace,
     monospace;
 }
 .field-note__controls button {
@@ -234,7 +303,9 @@ figcaption {
   color: #234539;
   background: transparent;
   border: 0;
+  border-radius: 6px;
   cursor: pointer;
+  transition: background-color var(--transition-fast, 160ms ease);
 }
 .field-note__controls button:hover {
   background: #eeeee2;

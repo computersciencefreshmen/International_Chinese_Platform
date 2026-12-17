@@ -352,7 +352,7 @@ watchEffect(() => {
   padding: 0.38rem 0.68rem;
   border-radius: 999px;
   color: var(--public-jade);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 760;
   background: color-mix(in srgb, var(--public-jade) 8%, transparent);
 }
@@ -360,10 +360,11 @@ watchEffect(() => {
 .course-hero h1 {
   margin: 1rem 0 0;
   font-family: var(--public-display-font);
-  font-size: clamp(2.35rem, 5vw, 4.7rem);
+  font-size: clamp(2.1rem, 5vw, 4.7rem);
   font-weight: 630;
   letter-spacing: -0.045em;
   line-height: 1.04;
+  overflow-wrap: break-word;
 }
 
 .course-hero__content > p {
@@ -395,7 +396,7 @@ watchEffect(() => {
 
 .course-hero__facts dt {
   color: var(--public-muted);
-  font-size: 0.68rem;
+  font-size: 0.75rem;
 }
 
 .course-hero__facts dd {
@@ -417,11 +418,19 @@ watchEffect(() => {
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  padding: 0.7rem 1rem;
+  padding: 0.7rem 1.1rem;
   border-radius: 999px;
-  font-size: 0.8rem;
+  font-size: 0.82rem;
   font-weight: 780;
   text-decoration: none;
+  transition:
+    background-color var(--transition-fast, 160ms ease),
+    border-color var(--transition-fast, 160ms ease),
+    transform var(--transition-fast, 160ms ease);
+}
+
+.course-hero__actions a:hover {
+  transform: translateY(-1px);
 }
 
 .course-hero__primary {
@@ -429,13 +438,21 @@ watchEffect(() => {
   background: var(--public-ink);
 }
 
+.course-hero__primary:hover {
+  background: var(--public-jade);
+}
+
 .course-hero__secondary {
   border: 1px solid var(--public-line);
   color: var(--public-ink);
 }
 
+.course-hero__secondary:hover {
+  border-color: var(--public-ink);
+}
+
 .course-hero__notice {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
 }
 
 .course-main {
@@ -447,6 +464,7 @@ watchEffect(() => {
 
 .course-description,
 .course-teacher {
+  min-width: 0;
   padding: clamp(1.5rem, 4vw, 2.75rem);
   border: 1px solid var(--public-line);
   border-radius: var(--public-radius-lg);
@@ -456,7 +474,7 @@ watchEffect(() => {
 .detail-eyebrow {
   margin: 0;
   color: var(--public-vermilion);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 820;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -548,6 +566,11 @@ watchEffect(() => {
   text-decoration: none;
 }
 
+.course-teacher > a:focus-visible,
+.course-next-step > a:focus-visible {
+  outline-color: var(--color-focus-dark, #8cc4ff);
+}
+
 .course-next-step {
   display: flex;
   padding: clamp(2rem, 5vw, 4rem);
@@ -573,7 +596,7 @@ watchEffect(() => {
 .course-next-step p:last-child {
   max-width: 40rem;
   margin: 0.8rem 0 0;
-  color: rgba(255, 255, 255, 0.67);
+  color: rgba(255, 255, 255, 0.84);
   line-height: 1.75;
 }
 
@@ -583,13 +606,18 @@ watchEffect(() => {
   align-items: center;
   gap: 0.5rem;
   flex: 0 0 auto;
-  padding: 0.7rem 1.05rem;
+  padding: 0.7rem 1.15rem;
   border-radius: 999px;
   color: var(--public-ink);
-  font-size: 0.8rem;
+  font-size: 0.82rem;
   font-weight: 780;
   text-decoration: none;
   background: var(--public-surface);
+  transition: transform var(--transition-fast, 160ms ease);
+}
+
+.course-next-step > a:hover {
+  transform: translateY(-1px);
 }
 
 @media (max-width: 62rem) {

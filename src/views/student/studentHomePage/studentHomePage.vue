@@ -26,6 +26,22 @@ import BookingLedger from './BookingLedger.vue'
 const router = useRouter()
 const userStore = useUserStore()
 const { locale, t } = useI18n()
+const { t: lt } = useI18n({
+  useScope: 'local',
+  inheritLocale: true,
+  messages: {
+    zh: {
+      upcomingSummary: '共 {confirmed} 节已确认课程 · {pending} 条待回复',
+      pendingSummary: '{count} 项待完成作业',
+      viewAllAssignments: '查看全部作业'
+    },
+    en: {
+      upcomingSummary: '{confirmed} confirmed upcoming · {pending} pending',
+      pendingSummary: '{count} assignments to complete',
+      viewAllAssignments: 'All assignments'
+    }
+  }
+})
 
 const appointments = ref([])
 const assignments = ref([])
@@ -116,10 +132,12 @@ const nextConfirmedLesson = computed(
   () =>
     futureAppointments.value.find((item) => item.status === 'accepted') || null
 )
+const confirmedUpcomingCount = computed(
+  () =>
+    futureAppointments.value.filter((item) => item.status === 'accepted').length
+)
 const pendingRequests = computed(() =>
-  futureAppointments.value
-    .filter((item) => item.status === 'pending')
-    .slice(0, 2)
+  futureAppointments.value.filter((item) => item.status === 'pending')
 )
 const pendingAssignments = computed(() => {
   const now = Date.now()
@@ -223,19 +241,38 @@ const appointmentStatusLabel = (status) =>
     }[status] || 'studentHome.appointments.status.unknown'
   )
 
+const loadAllAppointmentsByStatus = async (status, from) => {
+  const collected = []
+  let page = 1
+  let totalPages = 1
+
+  while (page <= totalPages && page <= 10) {
+    const result = await getAppointments({
+      page,
+      pageSize: 50,
+      status,
+      from
+    })
+    const items = result?.items ?? []
+    collected.push(...items.filter((item) => item.status === status))
+    totalPages = Number(result?.pagination?.totalPages || 0)
+    if (!items.length) break
+    page += 1
+  }
+
+  return collected
+}
+
 const loadSchedule = async () => {
   scheduleLoading.value = true
   scheduleError.value = ''
   try {
     const from = new Date().toISOString()
     const [confirmed, pending] = await Promise.all([
-      getAppointments({ page: 1, pageSize: 1, status: 'accepted', from }),
-      getAppointments({ page: 1, pageSize: 2, status: 'pending', from })
+      loadAllAppointmentsByStatus('accepted', from),
+      loadAllAppointmentsByStatus('pending', from)
     ])
-    appointments.value = [
-      ...(confirmed?.items ?? []).filter((item) => item.status === 'accepted'),
-      ...(pending?.items ?? []).filter((item) => item.status === 'pending')
-    ]
+    appointments.value = [...confirmed, ...pending]
   } catch {
     appointments.value = []
     scheduleError.value = t('studentHome.errors.schedule')
@@ -246,6 +283,23 @@ const loadSchedule = async () => {
 
 let assignmentsRequestPromise = null
 
+const loadAllPublishedCourses = async () => {
+  const allCourses = []
+  let page = 1
+  let totalPages = 1
+
+  while (page <= totalPages && page <= 20) {
+    const result = await getCourses({ page, pageSize: 50 })
+    const items = result?.items ?? []
+    allCourses.push(...items)
+    totalPages = Number(result?.pagination?.totalPages || 0)
+    if (!items.length) break
+    page += 1
+  }
+
+  return allCourses
+}
+
 const loadAssignments = () => {
   if (assignmentsRequestPromise) return assignmentsRequestPromise
 
@@ -255,8 +309,7 @@ const loadAssignments = () => {
 
   assignmentsRequestPromise = (async () => {
     try {
-      const result = await getCourses({ page: 1, pageSize: 8 })
-      const visibleCourses = result?.items ?? []
+      const visibleCourses = await loadAllPublishedCourses()
       if (!visibleCourses.length) {
         assignments.value = []
         return
@@ -476,6 +529,17 @@ onMounted(loadDashboard)
         </div>
 
         <template v-else>
+          <p
+            v-if="confirmedUpcomingCount || pendingRequests.length"
+            class="panel-summary"
+          >
+            {{
+              lt('upcomingSummary', {
+                confirmed: confirmedUpcomingCount,
+                pending: pendingRequests.length
+              })
+            }}
+          </p>
           <article v-if="nextConfirmedLesson" class="lesson-card">
             <div class="lesson-date" aria-hidden="true">
               <strong>
@@ -606,7 +670,14 @@ onMounted(loadDashboard)
               {{ t('studentHome.assignments.title') }}
             </h2>
           </div>
-          <Document aria-hidden="true" />
+          <button
+            type="button"
+            class="text-action"
+            @click="router.push({ name: 'homeWork' })"
+          >
+            <Document aria-hidden="true" />
+            {{ lt('viewAllAssignments') }}
+          </button>
         </header>
         <div
           v-if="assignmentsLoading"
@@ -625,6 +696,9 @@ onMounted(loadDashboard)
           </button>
         </div>
         <div v-else-if="pendingAssignments.length" class="assignment-list">
+          <p class="panel-summary">
+            {{ lt('pendingSummary', { count: pendingAssignments.length }) }}
+          </p>
           <div
             v-if="assignmentsPartialError"
             class="resource-state resource-state--partial"
@@ -994,7 +1068,7 @@ onMounted(loadDashboard)
   margin: 0 0 var(--space-2);
   color: var(--color-cinnabar);
   font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -1225,10 +1299,17 @@ onMounted(loadDashboard)
   line-height: 1;
 }
 
+.panel-summary {
+  margin: 0 0 var(--space-3);
+  color: var(--color-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
 .lesson-date span {
   display: block;
   margin-top: var(--space-1);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   text-transform: uppercase;
 }
 
@@ -1245,7 +1326,7 @@ onMounted(loadDashboard)
 .specialty-list span {
   border-radius: var(--radius-pill);
   padding: 4px 9px;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 800;
 }
 
@@ -1407,7 +1488,7 @@ onMounted(loadDashboard)
 .ticket-copy span {
   margin-top: var(--space-1);
   color: var(--color-muted);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 
 .discovery-section {
@@ -1519,7 +1600,7 @@ onMounted(loadDashboard)
 
 .teacher-card dt {
   color: var(--color-muted);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
 }
 
 .teacher-card dd {
@@ -1627,7 +1708,7 @@ onMounted(loadDashboard)
   gap: var(--space-2) var(--space-3);
   margin-top: var(--space-4);
   color: var(--color-muted);
-  font-size: 0.74rem;
+  font-size: 0.75rem;
 }
 
 .course-meta strong {

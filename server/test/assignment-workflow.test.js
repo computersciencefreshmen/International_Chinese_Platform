@@ -211,6 +211,22 @@ test('student submission, teacher grading and student result form a complete wor
   assert.equal(body(submitted).data.id, submissionId)
   assert.equal(body(submitted).data.status, 'submitted')
 
+  const otherStudent = await addUser(database, 'student', '同班其他学生')
+  const hiddenBeforeGrade = await app.inject({
+    method: 'GET',
+    url: `/api/v1/assignments/${assignmentId}`,
+    headers: student.headers
+  })
+  assert.equal(hiddenBeforeGrade.statusCode, 200)
+  assert.equal(
+    'correctAnswer' in body(hiddenBeforeGrade).data.questions[0],
+    false
+  )
+  assert.equal(
+    'explanation' in body(hiddenBeforeGrade).data.questions[0],
+    false
+  )
+
   const duplicateSubmit = await app.inject({
     method: 'POST',
     url: `/api/v1/assignments/${assignmentId}/submissions`,
@@ -286,6 +302,42 @@ test('student submission, teacher grading and student result form a complete wor
     body(studentResults).data.items[0].feedback,
     '表达完整，继续注意量词。'
   )
+
+  const gradedOwnerDetail = await app.inject({
+    method: 'GET',
+    url: `/api/v1/assignments/${assignmentId}`,
+    headers: student.headers
+  })
+  assert.equal(gradedOwnerDetail.statusCode, 200)
+  assert.equal(body(gradedOwnerDetail).data.questions[0].correctAnswer, '你好')
+  assert.equal(
+    body(gradedOwnerDetail).data.questions[0].explanation,
+    '见面时可以说“你好”。'
+  )
+  assert.equal(
+    body(gradedOwnerDetail).data.questions[1].correctAnswer,
+    '绝密参考答案：我叫小林，我喜欢学习中文。'
+  )
+  assert.equal(
+    body(gradedOwnerDetail).data.questions[1].explanation,
+    '绝密解析：回答应包含姓名和兴趣。'
+  )
+
+  const otherStudentDetail = await app.inject({
+    method: 'GET',
+    url: `/api/v1/assignments/${assignmentId}`,
+    headers: otherStudent.headers
+  })
+  assert.equal(otherStudentDetail.statusCode, 200)
+  assert.equal(
+    'correctAnswer' in body(otherStudentDetail).data.questions[0],
+    false
+  )
+  assert.equal(
+    'explanation' in body(otherStudentDetail).data.questions[0],
+    false
+  )
+  assert.doesNotMatch(otherStudentDetail.body, /绝密参考答案|绝密解析/)
 
   assert.equal(
     (
@@ -636,7 +688,11 @@ test('closing and archiving block writes while keeping assignment details readab
   })
   assert.equal(closedDetail.statusCode, 200)
   assert.equal(body(closedDetail).data.status, 'closed')
-  assert.equal('correctAnswer' in body(closedDetail).data.questions[0], false)
+  assert.equal(body(closedDetail).data.questions[0].correctAnswer, '你好')
+  assert.equal(
+    body(closedDetail).data.questions[0].explanation,
+    '见面时可以说“你好”。'
+  )
 
   const closedSubmit = await app.inject({
     method: 'POST',

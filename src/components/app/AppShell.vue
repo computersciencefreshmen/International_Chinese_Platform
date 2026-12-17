@@ -27,6 +27,8 @@ defineProps({
   position: relative;
   isolation: isolate;
   display: flex;
+  width: 100%;
+  max-width: 100%;
   min-width: 0;
   min-height: 100vh;
   flex-direction: column;

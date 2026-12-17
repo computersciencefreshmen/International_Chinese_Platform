@@ -1,5 +1,5 @@
 <script setup>
-import { reactive, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useI18n } from 'vue-i18n'
 import { updatePassword } from '@/api/platform'
@@ -7,16 +7,86 @@ import { useUserStore } from '@/stores'
 
 const userStore = useUserStore()
 const { t } = useI18n()
+const { t: localT } = useI18n({
+  inheritLocale: true,
+  useScope: 'local',
+  messages: {
+    zh: {
+      badge: 'SECURITY · 02',
+      strengthLabel: '密码强度',
+      strength: {
+        empty: '待输入',
+        weak: '较弱',
+        fair: '中等',
+        strong: '较强'
+      },
+      match: {
+        matching: '两次输入的新密码一致',
+        mismatch: '两次输入的新密码不一致'
+      },
+      met: '已满足：'
+    },
+    en: {
+      badge: 'SECURITY · 02',
+      strengthLabel: 'Password strength',
+      strength: {
+        empty: 'Not entered',
+        weak: 'Weak',
+        fair: 'Fair',
+        strong: 'Strong'
+      },
+      match: {
+        matching: 'New passwords match',
+        mismatch: 'New passwords do not match'
+      },
+      met: 'Met: '
+    }
+  }
+})
 const saving = ref(false)
 const errorMessage = ref('')
+const statusMessage = ref('')
 const form = reactive({
   currentPassword: '',
   newPassword: '',
   confirmPassword: ''
 })
 
+const hasMinLength = computed(() => form.newPassword.length >= 8)
+const hasLetter = computed(() => /[A-Za-z]/.test(form.newPassword))
+const hasMixedCase = computed(
+  () => /[a-z]/.test(form.newPassword) && /[A-Z]/.test(form.newPassword)
+)
+const hasNumber = computed(() => /\d/.test(form.newPassword))
+
+const strengthLevel = computed(() => {
+  if (!form.newPassword) return 'empty'
+  const score = [
+    hasMinLength.value,
+    hasLetter.value,
+    hasNumber.value,
+    hasMixedCase.value || form.newPassword.length >= 12
+  ].filter(Boolean).length
+  if (score >= 4) return 'strong'
+  if (score >= 3) return 'fair'
+  return 'weak'
+})
+
+const matchState = computed(() => {
+  if (!form.confirmPassword) return 'idle'
+  return form.newPassword === form.confirmPassword ? 'matching' : 'mismatch'
+})
+
+const liveFeedback = computed(() => {
+  if (statusMessage.value) return statusMessage.value
+  if (matchState.value === 'matching') return localT('match.matching')
+  if (matchState.value === 'mismatch') return localT('match.mismatch')
+  return ''
+})
+
 async function submit() {
   errorMessage.value = ''
+  statusMessage.value = ''
   if (form.newPassword !== form.confirmPassword) {
     errorMessage.value = t('account.password.errors.mismatch')
     return
@@ -37,7 +107,8 @@ async function submit() {
     form.currentPassword = ''
     form.newPassword = ''
     form.confirmPassword = ''
-    ElMessage.success(t('account.password.success'))
+    statusMessage.value = t('account.password.success')
+    ElMessage.success(statusMessage.value)
   } catch {
     errorMessage.value = t('account.password.errors.failed')
   } finally {
@@ -49,11 +120,11 @@ async function submit() {
 <template>
   <section class="password-page" aria-labelledby="password-title">
     <div class="security-card">
-      <div class="security-index">02</div>
-      <header>
-        <p>{{ t('account.password.eyebrow') }}</p>
+      <div class="security-index">{{ localT('badge') }}</div>
+      <header class="security-header">
+        <p class="eyebrow">{{ t('account.password.eyebrow') }}</p>
         <h1 id="password-title">{{ t('account.password.title') }}</h1>
-        <span>{{ t('account.password.description') }}</span>
+        <p class="lead">{{ t('account.password.description') }}</p>
       </header>
       <el-alert
         v-if="userStore.profile?.mustResetPassword"
@@ -81,6 +152,19 @@ async function submit() {
             show-password
           />
         </el-form-item>
+        <div
+          class="strength-meter"
+          :data-strength="strengthLevel"
+          aria-live="polite"
+        >
+          <span class="strength-label">
+            {{ localT('strengthLabel') }}：
+            <strong>{{ localT(`strength.${strengthLevel}`) }}</strong>
+          </span>
+          <div class="strength-track" aria-hidden="true">
+            <span class="strength-fill"></span>
+          </div>
+        </div>
         <el-form-item :label="t('account.password.confirm')">
           <el-input
             v-model="form.confirmPassword"
@@ -91,12 +175,37 @@ async function submit() {
           />
         </el-form-item>
         <div class="password-rule">
-          <span>{{ t('account.password.rules.length') }}</span
-          ><span>{{ t('account.password.rules.letter') }}</span
-          ><span>{{ t('account.password.rules.number') }}</span>
+          <span :class="{ 'is-met': hasMinLength }">
+            <template v-if="hasMinLength">{{ localT('met') }}</template>
+            {{ t('account.password.rules.length') }}
+          </span>
+          <span :class="{ 'is-met': hasMixedCase || hasLetter }">
+            <template v-if="hasMixedCase || hasLetter">{{
+              localT('met')
+            }}</template>
+            {{ t('account.password.rules.letter') }}
+          </span>
+          <span :class="{ 'is-met': hasNumber }">
+            <template v-if="hasNumber">{{ localT('met') }}</template>
+            {{ t('account.password.rules.number') }}
+          </span>
         </div>
+        <p
+          v-if="liveFeedback"
+          class="live-feedback"
+          :class="{
+            'is-match': matchState === 'matching' || Boolean(statusMessage),
+            'is-mismatch': matchState === 'mismatch' && !statusMessage
+          }"
+          aria-live="polite"
+          aria-atomic="true"
+        >
+          {{ liveFeedback }}
+        </p>
         <el-alert
           v-if="errorMessage"
+          class="password-error"
+          role="alert"
           :title="errorMessage"
           type="error"
           show-icon
@@ -113,84 +222,192 @@ async function submit() {
 <style scoped>
 .password-page {
   min-height: 100%;
-  padding: clamp(28px, 7vw, 88px) clamp(20px, 6vw, 72px);
-  color: #172c35;
-  background: #f1eee5;
-  font-family: 'Noto Serif SC', 'Source Han Serif SC', serif;
+  padding: clamp(24px, 5vw, 56px) clamp(16px, 4vw, 48px);
+  color: var(--color-ink);
+  background:
+    radial-gradient(
+      circle at 88% 12%,
+      rgba(43, 102, 90, 0.08),
+      transparent 28%
+    ),
+    var(--color-paper);
+  font-family: var(--font-body);
 }
 
 .security-card {
   position: relative;
-  max-width: 720px;
+  max-width: 680px;
   margin: 0 auto;
-  border: 1px solid #172c35;
-  padding: clamp(28px, 6vw, 68px);
-  background: #fffdf7;
-  box-shadow: 18px 18px 0 #d7d0bf;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  padding: clamp(24px, 5vw, 48px);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
 }
 
 .security-index {
-  position: absolute;
-  top: -18px;
-  right: 22px;
+  display: inline-flex;
+  align-items: center;
+  margin-bottom: 14px;
+  border: 1px solid rgba(182, 71, 56, 0.24);
+  border-radius: var(--radius-pill);
   padding: 4px 12px;
-  color: #fffdf7;
-  background: #bf3d2f;
-  font:
-    700 12px ui-monospace,
-    monospace;
-  letter-spacing: 0.15em;
+  color: var(--color-cinnabar);
+  background: var(--color-danger-soft);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
 }
 
-header {
-  margin-bottom: 34px;
+.security-header {
+  margin-bottom: 28px;
+  border-bottom: 1px solid var(--color-line);
+  padding-bottom: 20px;
 }
 
-header p {
+.security-header .eyebrow {
   margin: 0;
-  color: #bf3d2f;
-  font:
-    700 11px ui-monospace,
-    monospace;
+  color: var(--color-cinnabar);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
   letter-spacing: 0.16em;
+  text-transform: uppercase;
 }
 
-header h1 {
-  margin: 10px 0;
-  font-size: clamp(30px, 5vw, 48px);
-  letter-spacing: -0.04em;
+.security-header h1 {
+  margin: 8px 0 8px;
+  font-family: var(--font-display);
+  font-size: clamp(1.75rem, 4vw, 2.5rem);
+  line-height: 1.15;
+  letter-spacing: -0.03em;
 }
 
-header span {
-  color: #66757b;
-  line-height: 1.8;
+.security-header .lead {
+  margin: 0;
+  color: var(--color-muted);
+  line-height: 1.7;
 }
 
 .mandatory-reset {
   margin-bottom: 22px;
 }
 
+.strength-meter {
+  display: grid;
+  gap: 6px;
+  margin: -6px 0 18px;
+}
+
+.strength-label {
+  color: var(--color-muted);
+  font-size: 0.78rem;
+}
+
+.strength-label strong {
+  color: var(--color-ink);
+}
+
+.strength-track {
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: rgba(16, 42, 47, 0.1);
+}
+
+.strength-fill {
+  display: block;
+  width: 0%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-muted);
+  transition:
+    width var(--transition-base),
+    background var(--transition-base);
+}
+
+.strength-meter[data-strength='weak'] .strength-fill {
+  width: 34%;
+  background: var(--color-cinnabar);
+}
+
+.strength-meter[data-strength='fair'] .strength-fill {
+  width: 68%;
+  background: var(--color-gold);
+}
+
+.strength-meter[data-strength='strong'] .strength-fill {
+  width: 100%;
+  background: var(--color-jade);
+}
+
 .password-rule {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin: -4px 0 22px;
+  margin: 2px 0 18px;
 }
 
 .password-rule span {
-  border: 1px solid #9da7a5;
-  padding: 4px 9px;
-  color: #5a696e;
-  font-size: 12px;
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-pill);
+  padding: 5px 11px;
+  color: var(--color-muted);
+  background: rgba(245, 241, 232, 0.55);
+  font-size: 0.75rem;
+}
+
+.password-rule span.is-met {
+  border-color: rgba(43, 102, 90, 0.32);
+  color: var(--color-jade);
+  background: var(--color-success-soft);
+  font-weight: 600;
+}
+
+.live-feedback {
+  margin: 0 0 14px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.live-feedback.is-match {
+  color: var(--color-jade);
+}
+
+.live-feedback.is-mismatch {
+  color: var(--color-cinnabar);
+}
+
+.password-error {
+  margin-bottom: 14px;
 }
 
 :deep(.el-button--primary) {
   width: 100%;
-  height: 46px;
-  margin-top: 22px;
-  border-color: #172c35;
-  border-radius: 0;
-  background: #172c35;
-  letter-spacing: 0.12em;
+  min-height: 46px;
+  margin-top: 10px;
+  border-color: var(--color-ink);
+  border-radius: var(--radius-sm);
+  background: var(--color-ink);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+:deep(.el-button--primary:hover),
+:deep(.el-button--primary:focus-visible) {
+  border-color: var(--color-jade);
+  background: var(--color-jade);
+}
+
+@media (max-width: 560px) {
+  .password-page {
+    padding: 16px 12px;
+  }
+
+  .security-card {
+    padding: 20px 16px;
+    border-radius: var(--radius-md);
+  }
 }
 </style>

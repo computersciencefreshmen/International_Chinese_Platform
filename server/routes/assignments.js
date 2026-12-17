@@ -374,7 +374,11 @@ function submissionData(row, { includeStudent = false } = {}) {
   return submission
 }
 
-async function assignmentDetail(db, row, { includeCorrectAnswer, studentId }) {
+async function assignmentDetail(
+  db,
+  row,
+  { includeCorrectAnswer, studentId, submission }
+) {
   const questions = await findQuestions(db, row.id)
   const detail = {
     ...assignmentSummary(row),
@@ -390,14 +394,19 @@ async function assignmentDetail(db, row, { includeCorrectAnswer, studentId }) {
   }
 
   if (studentId) {
-    const submission = await db
-      .prepare(
-        `SELECT * FROM submissions
-         WHERE assignment_id = ? AND student_id = ?
-         LIMIT 1`
-      )
-      .get(row.id, studentId)
-    detail.submission = submission ? submissionData(submission) : null
+    const resolvedSubmission =
+      submission !== undefined
+        ? submission
+        : await db
+            .prepare(
+              `SELECT * FROM submissions
+               WHERE assignment_id = ? AND student_id = ?
+               LIMIT 1`
+            )
+            .get(row.id, studentId)
+    detail.submission = resolvedSubmission
+      ? submissionData(resolvedSubmission)
+      : null
   }
 
   return detail
@@ -978,11 +987,21 @@ export async function assignmentRoutes(app) {
         ) {
           return responseError(reply, 404, '作业不存在')
         }
+        const mySubmission = await db
+          .prepare(
+            `SELECT * FROM submissions
+             WHERE assignment_id = ? AND student_id = ?
+             LIMIT 1`
+          )
+          .get(assignment.id, userId)
+        const includeCorrectAnswer =
+          mySubmission?.status === 'graded' || assignment.status === 'closed'
         return responseData(
           reply,
           await assignmentDetail(db, assignment, {
-            includeCorrectAnswer: false,
-            studentId: userId
+            includeCorrectAnswer,
+            studentId: userId,
+            submission: mySubmission
           })
         )
       }
@@ -1326,7 +1345,8 @@ export async function assignmentRoutes(app) {
             FROM submissions AS s
             INNER JOIN assignments AS a ON a.id = s.assignment_id
             WHERE s.id = ?
-            LIMIT 1`
+            LIMIT 1
+            FOR UPDATE OF s`
           )
           .get(paramsResult.data.id)
         if (!submission) return { error: 'NOT_FOUND' }
