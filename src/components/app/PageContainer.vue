@@ -27,6 +27,7 @@ defineProps({
 .page-container {
   width: 100%;
   max-width: var(--content-max);
+  min-width: 0;
   flex: 1;
   margin-inline: auto;
   padding: clamp(14px, 2.2vw, 28px);

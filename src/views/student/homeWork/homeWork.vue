@@ -15,12 +15,65 @@ import {
 const route = useRoute()
 const router = useRouter()
 const { locale, t } = useI18n()
+const { t: lt } = useI18n({
+  useScope: 'local',
+  inheritLocale: true,
+  messages: {
+    zh: {
+      allCourses: '全部课程作业',
+      allCoursesTitle: '全部课程',
+      statusFilters: {
+        all: '全部',
+        pending: '待完成',
+        submitted: '已提交',
+        graded: '已批阅'
+      },
+      summaryLabel: '{total} 份作业 · {pending} 份待完成 · {graded} 份已批阅',
+      answerReview: {
+        title: '答案与讲评对比',
+        yourAnswer: '你的作答',
+        referenceAnswer: '参考答案',
+        explanation: '题目解析',
+        correct: '作答正确',
+        incorrect: '建议复盘',
+        referenceOnly: '参考答案对比',
+        unanswered: '未作答',
+        noExplanation: '教师暂未填写解析。'
+      }
+    },
+    en: {
+      allCourses: 'All course assignments',
+      allCoursesTitle: 'All courses',
+      statusFilters: {
+        all: 'All',
+        pending: 'To do',
+        submitted: 'Submitted',
+        graded: 'Graded'
+      },
+      summaryLabel: '{total} tasks · {pending} to do · {graded} graded',
+      answerReview: {
+        title: 'Answer & explanation review',
+        yourAnswer: 'Your answer',
+        referenceAnswer: 'Reference answer',
+        explanation: 'Explanation',
+        correct: 'Correct',
+        incorrect: 'Review needed',
+        referenceOnly: 'Reference comparison',
+        unanswered: 'Not answered',
+        noExplanation: 'No explanation added.'
+      }
+    }
+  }
+})
+
+const ALL_COURSES = '__all__'
 
 const courses = ref([])
 const assignments = ref([])
 const assignment = ref(null)
 const answers = ref({})
-const selectedCourseId = ref('')
+const selectedCourseId = ref(ALL_COURSES)
+const statusFilter = ref('all')
 const selectedAssignmentId = ref('')
 const activeQuestionId = ref('')
 
@@ -42,8 +95,43 @@ const getErrorMessage = (error, fallbackKey) =>
       : t(fallbackKey)
 
 const selectedCourse = computed(() =>
-  courses.value.find((item) => item.id === selectedCourseId.value)
+  selectedCourseId.value === ALL_COURSES
+    ? { id: ALL_COURSES, title: lt('allCoursesTitle') }
+    : courses.value.find((item) => item.id === selectedCourseId.value)
 )
+
+const courseTitleById = computed(
+  () => new Map(courses.value.map((course) => [course.id, course.title]))
+)
+
+const assignmentSummary = computed(() => {
+  const total = assignments.value.length
+  const graded = assignments.value.filter(
+    (item) => item.submission?.status === 'graded'
+  ).length
+  const submitted = assignments.value.filter(
+    (item) => item.submission?.status === 'submitted'
+  ).length
+  const pending = total - graded - submitted
+  return { total, pending, submitted, graded }
+})
+
+const filteredAssignments = computed(() => {
+  if (statusFilter.value === 'all') return assignments.value
+  if (statusFilter.value === 'graded') {
+    return assignments.value.filter(
+      (item) => item.submission?.status === 'graded'
+    )
+  }
+  if (statusFilter.value === 'submitted') {
+    return assignments.value.filter(
+      (item) => item.submission?.status === 'submitted'
+    )
+  }
+  return assignments.value.filter(
+    (item) => !['submitted', 'graded'].includes(item.submission?.status)
+  )
+})
 
 const activeQuestion = computed(() =>
   assignment.value?.questions?.find(
@@ -54,6 +142,11 @@ const activeQuestion = computed(() =>
 const submission = computed(() => assignment.value?.submission || null)
 const isLocked = computed(() =>
   ['submitted', 'graded'].includes(submission.value?.status)
+)
+const canReviewAnswers = computed(
+  () =>
+    submission.value?.status === 'graded' ||
+    assignment.value?.status === 'closed'
 )
 
 const statusMeta = computed(() => {
@@ -131,14 +224,20 @@ const syncQuery = () => {
   void router.replace({
     query: {
       ...route.query,
-      courseId: selectedCourseId.value || undefined,
+      courseId:
+        selectedCourseId.value && selectedCourseId.value !== ALL_COURSES
+          ? selectedCourseId.value
+          : undefined,
       assignmentId: selectedAssignmentId.value || undefined,
       submissionId: undefined
     }
   })
 }
 
-const loadAssignment = async (assignmentId, { sync = true } = {}) => {
+const loadAssignment = async (
+  assignmentId,
+  { sync = true, keepAllCourse = false } = {}
+) => {
   if (!assignmentId) {
     assignment.value = null
     return
@@ -149,7 +248,9 @@ const loadAssignment = async (assignmentId, { sync = true } = {}) => {
   try {
     const data = await getAssignment(assignmentId)
     applyAssignment(data)
-    selectedCourseId.value = data.courseId || data.course?.id
+    if (!keepAllCourse && selectedCourseId.value !== ALL_COURSES) {
+      selectedCourseId.value = data.courseId || data.course?.id
+    }
     if (sync) syncQuery()
   } catch (error) {
     assignment.value = null
@@ -175,8 +276,38 @@ const loadAssignments = async (
   isLoadingAssignments.value = true
   assignmentError.value = ''
   try {
-    const data = await getCourseAssignments(courseId)
-    assignments.value = data?.items || []
+    if (courseId === ALL_COURSES) {
+      if (!courses.value.length) {
+        assignments.value = []
+        selectedAssignmentId.value = ''
+        assignment.value = null
+        syncQuery()
+        return
+      }
+      const results = await Promise.allSettled(
+        courses.value.map((course) => getCourseAssignments(course.id))
+      )
+      const fulfilled = results.filter((item) => item.status === 'fulfilled')
+      if (!fulfilled.length) {
+        throw new Error('Failed to load assignments')
+      }
+      assignments.value = results.flatMap((result, index) =>
+        result.status === 'fulfilled'
+          ? (result.value?.items || []).map((item) => ({
+              ...item,
+              courseId: item.courseId || courses.value[index].id,
+              courseTitle: courses.value[index].title
+            }))
+          : []
+      )
+    } else {
+      const data = await getCourseAssignments(courseId)
+      assignments.value = (data?.items || []).map((item) => ({
+        ...item,
+        courseId: item.courseId || courseId,
+        courseTitle: courseTitleById.value.get(courseId) || ''
+      }))
+    }
 
     const targetId = assignments.value.some(
       (item) => item.id === preferredAssignmentId
@@ -187,7 +318,9 @@ const loadAssignments = async (
         : ''
 
     if (targetId) {
-      await loadAssignment(targetId)
+      await loadAssignment(targetId, {
+        keepAllCourse: courseId === ALL_COURSES
+      })
     } else {
       selectedAssignmentId.value = ''
       assignment.value = null
@@ -205,13 +338,29 @@ const loadAssignments = async (
   }
 }
 
+const loadAllCourses = async () => {
+  const collected = []
+  let page = 1
+  let totalPages = 1
+
+  while (page <= totalPages && page <= 20) {
+    const courseData = await getCourses({ page, pageSize: 50 })
+    const items = courseData?.items || []
+    collected.push(...items)
+    totalPages = Number(courseData?.pagination?.totalPages || 0)
+    if (!items.length) break
+    page += 1
+  }
+
+  return collected
+}
+
 const initialize = async () => {
   isBooting.value = true
   pageError.value = ''
 
   try {
-    const courseData = await getCourses({ page: 1, pageSize: 100 })
-    courses.value = courseData?.items || []
+    courses.value = await loadAllCourses()
 
     let queryAssignmentId = routeValue(route.query.assignmentId)
     const querySubmissionId = routeValue(route.query.submissionId)
@@ -228,7 +377,7 @@ const initialize = async () => {
         })
         return
       } catch {
-        // 链接中的作业可能已下架，继续回退到该生可见的首门课程。
+        // 链接中的作业可能已下架，继续回退到全部课程作业列表。
       }
     }
 
@@ -237,7 +386,9 @@ const initialize = async () => {
       (item) => item.id === queryCourseId
     )
       ? queryCourseId
-      : courses.value[0]?.id || ''
+      : courses.value.length
+        ? ALL_COURSES
+        : ''
 
     await loadAssignments(selectedCourseId.value)
   } catch (error) {
@@ -245,6 +396,18 @@ const initialize = async () => {
   } finally {
     isBooting.value = false
   }
+}
+
+const goBack = () => {
+  if (
+    typeof window !== 'undefined' &&
+    window.history.length > 1 &&
+    window.history.state?.back
+  ) {
+    router.back()
+    return
+  }
+  router.push({ name: 'studentHome' })
 }
 
 const handleCourseChange = async () => {
@@ -270,7 +433,9 @@ const locateAssignmentBySubmission = async (submissionId) => {
 
 const selectAssignment = async (item) => {
   if (item.id === selectedAssignmentId.value && assignment.value) return
-  await loadAssignment(item.id)
+  await loadAssignment(item.id, {
+    keepAllCourse: selectedCourseId.value === ALL_COURSES
+  })
 }
 
 const selectQuestion = (questionId) => {
@@ -377,6 +542,38 @@ const questionTypeLabel = (type) =>
     ? t(`homeWork.questionTypes.${type}`)
     : t('homeWork.questionTypes.fallback')
 
+const formatAnswerText = (value) => {
+  const separator = locale.value === 'zh' ? '、' : ', '
+  if (Array.isArray(value)) {
+    return value.length ? value.join(separator) : lt('answerReview.unanswered')
+  }
+  return typeof value === 'string' && value.trim()
+    ? value
+    : lt('answerReview.unanswered')
+}
+
+const objectiveOutcome = (question) => {
+  if (question.type === 'text') return 'text'
+  if (question.correctAnswer === undefined || question.correctAnswer === null) {
+    return 'text'
+  }
+  const studentAnswer = answers.value[question.id]
+  if (question.type === 'single_choice') {
+    return studentAnswer === question.correctAnswer ? 'correct' : 'incorrect'
+  }
+  if (question.type === 'multiple_choice') {
+    const left = Array.isArray(studentAnswer) ? [...studentAnswer].sort() : []
+    const right = Array.isArray(question.correctAnswer)
+      ? [...question.correctAnswer].sort()
+      : []
+    return left.length === right.length &&
+      left.every((item, index) => item === right[index])
+      ? 'correct'
+      : 'incorrect'
+  }
+  return 'text'
+}
+
 onMounted(initialize)
 </script>
 
@@ -387,7 +584,7 @@ onMounted(initialize)
         type="button"
         class="back-button"
         :aria-label="t('homeWork.backAria')"
-        @click="router.go(-1)"
+        @click="goBack"
       >
         ←
       </button>
@@ -404,6 +601,7 @@ onMounted(initialize)
           :placeholder="t('homeWork.selectCoursePlaceholder')"
           @change="handleCourseChange"
         >
+          <el-option :label="lt('allCourses')" :value="ALL_COURSES" />
           <el-option
             v-for="item in courses"
             :key="item.id"
@@ -445,7 +643,29 @@ onMounted(initialize)
               {{ selectedCourse?.title || t('homeWork.railTitleFallback') }}
             </h2>
           </div>
-          <span>{{ assignments.length }}</span>
+          <span>{{ filteredAssignments.length }}</span>
+        </div>
+
+        <p v-if="assignments.length" class="rail-summary">
+          {{ lt('summaryLabel', assignmentSummary) }}
+        </p>
+
+        <div
+          v-if="assignments.length"
+          class="rail-filters"
+          role="group"
+          :aria-label="t('homeWork.railEyebrow')"
+        >
+          <button
+            v-for="key in ['all', 'pending', 'submitted', 'graded']"
+            :key="key"
+            type="button"
+            :class="{ active: statusFilter === key }"
+            :aria-pressed="statusFilter === key"
+            @click="statusFilter = key"
+          >
+            {{ lt(`statusFilters.${key}`) }}
+          </button>
         </div>
 
         <div
@@ -467,38 +687,47 @@ onMounted(initialize)
           </el-button>
         </div>
 
-        <div v-else-if="!assignments.length" class="rail-empty">
+        <div v-else-if="!filteredAssignments.length" class="rail-empty">
           <strong>{{ t('homeWork.railEmptyTitle') }}</strong>
           <span>{{ t('homeWork.railEmptyBody') }}</span>
         </div>
 
-        <button
-          v-for="item in assignments"
-          :key="item.id"
-          type="button"
-          class="assignment-ticket"
-          :class="{ active: item.id === selectedAssignmentId }"
-          :aria-current="item.id === selectedAssignmentId ? 'true' : undefined"
-          @click="selectAssignment(item)"
-        >
-          <span class="ticket-index">
-            {{ String(assignments.indexOf(item) + 1).padStart(2, '0') }}
-          </span>
-          <span class="ticket-copy">
-            <strong>{{ item.title }}</strong>
-            <small>
-              {{
-                t('homeWork.questionMeta', {
-                  questions: item.questionCount,
-                  points: item.maxScore
-                })
-              }}
-            </small>
-          </span>
-          <span class="ticket-state" :data-status="item.submission?.status">
-            {{ assignmentStateLabel(item) }}
-          </span>
-        </button>
+        <template v-else>
+          <button
+            v-for="(item, index) in filteredAssignments"
+            :key="item.id"
+            type="button"
+            class="assignment-ticket"
+            :class="{ active: item.id === selectedAssignmentId }"
+            :aria-current="
+              item.id === selectedAssignmentId ? 'true' : undefined
+            "
+            @click="selectAssignment(item)"
+          >
+            <span class="ticket-index">
+              {{ String(index + 1).padStart(2, '0') }}
+            </span>
+            <span class="ticket-copy">
+              <strong>{{ item.title }}</strong>
+              <small
+                v-if="selectedCourseId === ALL_COURSES && item.courseTitle"
+              >
+                {{ item.courseTitle }}
+              </small>
+              <small>
+                {{
+                  t('homeWork.questionMeta', {
+                    questions: item.questionCount,
+                    points: item.maxScore
+                  })
+                }}
+              </small>
+            </span>
+            <span class="ticket-state" :data-status="item.submission?.status">
+              {{ assignmentStateLabel(item) }}
+            </span>
+          </button>
+        </template>
       </aside>
 
       <section class="workbook">
@@ -691,6 +920,47 @@ onMounted(initialize)
                 />
               </div>
 
+              <section
+                v-if="canReviewAnswers"
+                class="answer-review-box"
+                :data-outcome="objectiveOutcome(activeQuestion)"
+              >
+                <div class="answer-review-header">
+                  <strong>{{ lt('answerReview.title') }}</strong>
+                  <span
+                    class="outcome-pill"
+                    :data-outcome="objectiveOutcome(activeQuestion)"
+                  >
+                    {{
+                      objectiveOutcome(activeQuestion) === 'correct'
+                        ? lt('answerReview.correct')
+                        : objectiveOutcome(activeQuestion) === 'incorrect'
+                          ? lt('answerReview.incorrect')
+                          : lt('answerReview.referenceOnly')
+                    }}
+                  </span>
+                </div>
+                <div class="answer-review-grid">
+                  <div>
+                    <small>{{ lt('answerReview.yourAnswer') }}</small>
+                    <p>{{ formatAnswerText(answers[activeQuestion.id]) }}</p>
+                  </div>
+                  <div
+                    v-if="
+                      activeQuestion.correctAnswer !== undefined &&
+                      activeQuestion.correctAnswer !== null
+                    "
+                  >
+                    <small>{{ lt('answerReview.referenceAnswer') }}</small>
+                    <p>{{ formatAnswerText(activeQuestion.correctAnswer) }}</p>
+                  </div>
+                </div>
+                <div v-if="activeQuestion.explanation" class="explanation-box">
+                  <small>{{ lt('answerReview.explanation') }}</small>
+                  <p>{{ activeQuestion.explanation }}</p>
+                </div>
+              </section>
+
               <footer class="question-actions">
                 <el-button
                   :disabled="activeQuestion.position <= 1"
@@ -758,19 +1028,18 @@ onMounted(initialize)
 
 <style lang="scss" scoped>
 .homework-desk {
-  --ink: #153a4b;
-  --muted: #4f636b;
+  --ink: var(--color-ink);
+  --muted: var(--color-muted);
   min-width: 0;
   min-height: calc(100vh - 120px);
   margin: 0 auto;
   overflow: hidden;
-  border: 1px solid rgba(21, 58, 75, 0.08);
-  border-radius: 30px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
   color: var(--ink);
-  background:
-    linear-gradient(rgba(24, 93, 111, 0.035) 1px, transparent 1px), #f4faf9;
-  background-size: 100% 28px;
-  box-shadow: 0 28px 70px rgba(34, 87, 99, 0.14);
+  font-family: var(--font-body);
+  background: var(--color-paper);
+  box-shadow: var(--shadow-md);
 }
 
 .desk-header {
@@ -778,31 +1047,33 @@ onMounted(initialize)
   grid-template-columns: auto 1fr minmax(250px, 340px);
   align-items: center;
   gap: 22px;
-  padding: 34px 42px;
-  color: #f4fffd;
+  padding: clamp(24px, 4vw, 36px) clamp(20px, 4vw, 42px);
+  color: var(--color-surface);
   background:
     radial-gradient(
-      circle at 82% 10%,
-      rgba(163, 229, 213, 0.28),
-      transparent 24%
+      circle at 82% 14%,
+      color-mix(in srgb, var(--color-gold) 24%, transparent),
+      transparent 30%
     ),
-    linear-gradient(118deg, #153c4d, #236d75);
+    linear-gradient(118deg, var(--color-ink), var(--color-ink-soft));
 }
 
 .back-button {
   display: grid;
   width: 44px;
   height: 44px;
-  border: 1px solid rgba(255, 255, 255, 0.32);
+  border: 1px solid color-mix(in srgb, var(--color-surface) 32%, transparent);
   border-radius: 50%;
-  color: #fff;
-  background: rgba(255, 255, 255, 0.08);
+  color: var(--color-surface);
+  background: color-mix(in srgb, var(--color-surface) 10%, transparent);
   place-items: center;
-  font-size: 22px;
-  transition: 160ms ease;
+  font-size: 20px;
+  transition:
+    background var(--transition-fast),
+    transform var(--transition-fast);
 }
 .back-button:hover {
-  background: rgba(255, 255, 255, 0.18);
+  background: color-mix(in srgb, var(--color-surface) 20%, transparent);
   transform: translateX(-2px);
 }
 
@@ -810,43 +1081,47 @@ onMounted(initialize)
 .rail-heading p,
 .feedback-card p {
   margin: 0 0 7px;
-  font-size: 10px;
-  font-weight: 900;
-  letter-spacing: 0.18em;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
 }
 .header-copy p {
-  color: #9ad4cd;
+  color: color-mix(in srgb, var(--color-paper) 72%, var(--color-gold));
 }
 .header-copy h1 {
   margin: 0;
-  font-family: 'STKaiti', 'KaiTi', serif;
-  font-size: clamp(25px, 2.8vw, 40px);
+  font-family: var(--font-display);
+  font-size: clamp(24px, 2.8vw, 38px);
+  line-height: 1.2;
 }
 
 .course-picker label {
   display: block;
   margin-bottom: 7px;
-  color: rgba(245, 255, 253, 0.7);
-  font-size: 11px;
+  color: color-mix(in srgb, var(--color-surface) 78%, transparent);
+  font-size: 0.75rem;
+  font-weight: 700;
 }
 .course-picker :deep(.el-select) {
   width: 100%;
 }
 .course-picker :deep(.el-select__wrapper) {
   min-height: 44px;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid color-mix(in srgb, var(--color-surface) 26%, transparent);
+  background: var(--color-paper-soft, var(--color-surface));
   box-shadow: none;
 }
 
 .state-card,
 .workbook-state {
   display: flex;
-  min-height: 560px;
+  min-height: 520px;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 52px;
+  padding: clamp(28px, 5vw, 52px);
   text-align: center;
 }
 .state-card > span,
@@ -855,22 +1130,24 @@ onMounted(initialize)
   width: 66px;
   height: 66px;
   margin-bottom: 18px;
-  border-radius: 20px;
-  color: #1d6672;
-  background: #ccece6;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  color: var(--color-jade);
+  background: var(--color-success-soft);
   place-items: center;
-  font-family: 'STKaiti', 'KaiTi', serif;
+  font-family: var(--font-display);
   font-size: 28px;
   font-weight: 900;
 }
 .error-state > span,
 .workbook-state[role='alert'] > span {
-  color: #9f353e;
-  background: #ffe0e2;
+  color: var(--color-cinnabar);
+  background: var(--color-danger-soft);
 }
 .state-card h2,
 .workbook-state h2 {
   margin: 0;
+  font-family: var(--font-display);
 }
 .state-card p,
 .workbook-state p {
@@ -885,36 +1162,79 @@ onMounted(initialize)
 }
 
 .assignment-rail {
-  padding: 28px 20px;
-  border-right: 1px solid rgba(22, 74, 86, 0.1);
-  background: rgba(228, 243, 240, 0.72);
+  padding: 26px 20px;
+  border-right: 1px solid var(--color-line);
+  background: color-mix(in srgb, var(--color-paper) 75%, var(--color-surface));
 }
 .rail-heading {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 14px;
-  margin: 0 8px 22px;
+  margin: 0 4px 12px;
 }
 .rail-heading p {
-  color: #579398;
+  color: var(--color-cinnabar);
 }
 .rail-heading h2 {
   margin: 0;
-  font-family: 'STKaiti', 'KaiTi', serif;
-  font-size: 22px;
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  line-height: 1.25;
 }
 .rail-heading > span {
   display: grid;
-  min-width: 31px;
-  height: 31px;
+  min-width: 32px;
+  height: 32px;
   border-radius: 50%;
-  color: #fff;
-  background: #2b7c82;
+  color: var(--color-surface);
+  background: var(--color-jade);
   place-items: center;
-  font-size: 12px;
-  font-weight: 900;
+  font-size: 0.75rem;
+  font-weight: 800;
 }
+
+.rail-summary {
+  margin: 0 4px 12px;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.rail-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 4px 16px;
+}
+
+.rail-filters button {
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-pill);
+  color: var(--muted);
+  background: var(--color-paper-soft, var(--color-surface));
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background var(--transition-fast),
+    color var(--transition-fast),
+    border-color var(--transition-fast);
+}
+
+.rail-filters button.active {
+  border-color: var(--color-jade);
+  color: var(--color-surface);
+  background: var(--color-jade);
+}
+
+.rail-filters button:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
 .rail-loading,
 .rail-error,
 .rail-empty {
@@ -925,7 +1245,7 @@ onMounted(initialize)
   display: block;
   margin: 8px 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 0.75rem;
   line-height: 1.6;
 }
 
@@ -935,30 +1255,34 @@ onMounted(initialize)
   grid-template-columns: auto 1fr;
   gap: 4px 12px;
   margin-bottom: 10px;
-  padding: 17px 15px;
-  border: 1px solid transparent;
-  border-radius: 16px;
+  padding: 16px 14px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
   color: var(--ink);
   text-align: left;
-  background: rgba(255, 255, 255, 0.8);
-  transition: 170ms ease;
+  background: var(--color-paper-soft, var(--color-surface));
+  transition:
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast),
+    transform var(--transition-fast);
 }
 .assignment-ticket:hover,
 .assignment-ticket.active {
-  border-color: rgba(36, 119, 126, 0.25);
-  background: #fff;
-  box-shadow: 0 12px 24px rgba(44, 98, 105, 0.1);
+  border-color: color-mix(in srgb, var(--color-jade) 42%, transparent);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
   transform: translateY(-1px);
 }
 .assignment-ticket.active {
   box-shadow:
-    inset 4px 0 #2d8589,
-    0 12px 24px rgba(44, 98, 105, 0.1);
+    inset 4px 0 var(--color-jade),
+    var(--shadow-sm);
 }
 .ticket-index {
-  color: #2d6a6a;
-  font-family: Georgia, serif;
-  font-size: 13px;
+  color: var(--color-jade);
+  font-family: var(--font-display);
+  font-size: 0.875rem;
+  font-weight: 700;
 }
 .ticket-copy strong,
 .ticket-copy small {
@@ -968,36 +1292,37 @@ onMounted(initialize)
   line-height: 1.35;
 }
 .ticket-copy small {
-  margin-top: 6px;
+  margin-top: 5px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 0.75rem;
 }
 .ticket-state {
   grid-column: 2;
   justify-self: start;
-  padding: 3px 8px;
-  border-radius: 999px;
-  color: #475d64;
-  background: #eef4f4;
-  font-size: 10px;
+  margin-top: 4px;
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  color: var(--color-ink-soft);
+  background: var(--color-paper);
+  font-size: 0.75rem;
   font-weight: 800;
 }
 .ticket-state[data-status='draft'] {
-  color: #815b0a;
-  background: #fff0c9;
+  color: #6b4c14;
+  background: color-mix(in srgb, var(--color-gold) 22%, var(--color-surface));
 }
 .ticket-state[data-status='submitted'] {
-  color: #1e6680;
-  background: #d9eff8;
+  color: var(--color-ink);
+  background: color-mix(in srgb, var(--color-paper) 70%, var(--color-gold));
 }
 .ticket-state[data-status='graded'] {
-  color: #176747;
-  background: #d8f2e5;
+  color: var(--color-jade);
+  background: var(--color-success-soft);
 }
 
 .workbook {
   min-width: 0;
-  background: rgba(255, 255, 255, 0.82);
+  background: var(--color-paper-soft, var(--color-surface));
 }
 .workbook-loading {
   padding: 48px;
@@ -1007,40 +1332,40 @@ onMounted(initialize)
   align-items: flex-start;
   justify-content: space-between;
   gap: 26px;
-  padding: 36px 42px 30px;
-  border-bottom: 1px solid rgba(25, 77, 90, 0.1);
+  padding: 34px 42px 28px;
+  border-bottom: 1px solid var(--color-line);
 }
 .meta-line {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 9px 14px;
-  color: #71868e;
-  font-size: 11px;
+  color: var(--muted);
+  font-size: 0.75rem;
 }
 .submission-chip {
   padding: 5px 10px;
-  border-radius: 999px;
-  color: #547179;
-  background: #e9f0f0;
-  font-weight: 900;
+  border-radius: var(--radius-pill);
+  color: var(--color-ink-soft);
+  background: var(--color-paper);
+  font-weight: 800;
 }
 .submission-chip[data-tone='draft'] {
-  color: #845c08;
-  background: #fff0c6;
+  color: #6b4c14;
+  background: color-mix(in srgb, var(--color-gold) 24%, var(--color-surface));
 }
 .submission-chip[data-tone='submitted'] {
-  color: #17647f;
-  background: #d8f0f8;
+  color: var(--color-ink);
+  background: color-mix(in srgb, var(--color-paper) 75%, var(--color-gold));
 }
 .submission-chip[data-tone='graded'] {
-  color: #126744;
-  background: #d5f2e3;
+  color: var(--color-jade);
+  background: var(--color-success-soft);
 }
 .workbook-header h2 {
   margin: 13px 0 8px;
-  font-family: 'STKaiti', 'KaiTi', serif;
-  font-size: clamp(28px, 3vw, 40px);
+  font-family: var(--font-display);
+  font-size: clamp(26px, 3vw, 38px);
 }
 .workbook-header p {
   max-width: 760px;
@@ -1054,20 +1379,21 @@ onMounted(initialize)
   width: 104px;
   height: 104px;
   flex: 0 0 auto;
-  border: 1px solid #a7d3cc;
+  border: 1px solid color-mix(in srgb, var(--color-jade) 34%, transparent);
   border-radius: 50%;
-  background: #edfaf6;
+  background: var(--color-success-soft);
   place-content: center;
   text-align: center;
-  box-shadow: inset 0 0 0 7px #fff;
+  box-shadow: inset 0 0 0 7px var(--color-surface);
 }
 .progress-seal strong {
-  font-family: Georgia, serif;
+  font-family: var(--font-display);
   font-size: 25px;
+  color: var(--color-jade);
 }
 .progress-seal span {
-  color: #4a5e66;
-  font-size: 10px;
+  color: var(--color-ink-soft);
+  font-size: 0.75rem;
 }
 
 .feedback-card,
@@ -1077,43 +1403,48 @@ onMounted(initialize)
   gap: 20px;
   margin: 26px 42px 0;
   padding: 22px 24px;
-  border-radius: 18px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
 }
 .feedback-card {
-  color: #194a3a;
-  background: linear-gradient(125deg, #dcf5e7, #f4fbec);
+  color: var(--color-ink);
+  background: var(--color-success-soft);
+  border-color: color-mix(in srgb, var(--color-jade) 28%, transparent);
 }
 .score-orb {
   display: grid;
-  width: 76px;
-  height: 76px;
+  width: 78px;
+  height: 78px;
   flex: 0 0 auto;
-  border: 1px solid rgba(25, 101, 72, 0.18);
+  border: 1px solid color-mix(in srgb, var(--color-jade) 26%, transparent);
   border-radius: 50%;
-  background: #fff;
+  background: var(--color-surface);
   place-content: center;
   text-align: center;
 }
 .score-orb strong {
-  font-family: Georgia, serif;
+  font-family: var(--font-display);
   font-size: 27px;
+  color: var(--color-jade);
 }
 .score-orb span {
-  font-size: 10px;
+  color: var(--muted);
+  font-size: 0.75rem;
 }
 .feedback-card p {
-  color: #4b8b70;
+  color: var(--color-jade);
 }
 .feedback-card h3 {
   margin: 0 0 6px;
-  font-size: 16px;
+  font-size: 1rem;
   line-height: 1.55;
 }
 .feedback-card small {
-  color: #6d9382;
+  color: var(--muted);
+  font-size: 0.75rem;
 }
 .locked-note {
-  background: #eef7fa;
+  background: var(--color-paper);
 }
 .locked-note > span {
   display: grid;
@@ -1121,8 +1452,8 @@ onMounted(initialize)
   height: 42px;
   flex: 0 0 auto;
   border-radius: 50%;
-  color: #fff;
-  background: #3d899c;
+  color: var(--color-surface);
+  background: var(--color-jade);
   place-items: center;
 }
 .locked-note strong,
@@ -1133,7 +1464,7 @@ onMounted(initialize)
 .locked-note p {
   margin-top: 4px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 
 .answer-layout {
@@ -1151,43 +1482,48 @@ onMounted(initialize)
 .question-map > p {
   grid-column: 1 / -1;
   margin: 0 0 5px;
-  color: #74898f;
-  font-size: 11px;
-  font-weight: 900;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 800;
   letter-spacing: 0.08em;
 }
 .question-map > button {
   width: 44px;
   height: 44px;
-  border: 1px solid #d7e3e2;
-  border-radius: 10px;
-  color: #60777e;
-  background: #fff;
-  font-size: 12px;
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-sm);
+  color: var(--color-ink-soft);
+  background: var(--color-surface);
+  font-size: 0.8125rem;
+  font-weight: 700;
   cursor: pointer;
-  transition: 150ms ease;
+  transition:
+    background var(--transition-fast),
+    color var(--transition-fast),
+    border-color var(--transition-fast);
 }
 .question-map > button:focus-visible,
 .assignment-ticket:focus-visible,
 .back-button:focus-visible {
-  outline: 3px solid var(--color-focus, #1769d2);
+  outline: 3px solid var(--color-focus);
   outline-offset: 2px;
 }
 .question-map > button.answered {
-  color: #1a665b;
-  background: #d9f1ea;
+  border-color: color-mix(in srgb, var(--color-jade) 36%, transparent);
+  color: var(--color-jade);
+  background: var(--color-success-soft);
 }
 .question-map > button.active {
-  border-color: #247d84;
-  color: #fff;
-  background: #247d84;
+  border-color: var(--color-jade);
+  color: var(--color-surface);
+  background: var(--color-jade);
   transform: translateY(-2px);
 }
 .map-legend {
   grid-column: 1 / -1;
   margin-top: 12px;
-  color: #819299;
-  font-size: 10px;
+  color: var(--muted);
+  font-size: 0.75rem;
   line-height: 1.9;
 }
 .map-legend span {
@@ -1199,19 +1535,19 @@ onMounted(initialize)
   height: 8px;
   margin-right: 5px;
   border-radius: 3px;
-  background: #d9f1ea;
+  background: var(--color-success-soft);
 }
 .map-legend span:last-child i {
-  background: #247d84;
+  background: var(--color-jade);
 }
 
 .question-paper {
   min-width: 0;
   padding: 32px 36px;
-  border: 1px solid rgba(25, 77, 90, 0.1);
-  border-radius: 20px;
-  background: #fff;
-  box-shadow: 0 16px 34px rgba(31, 83, 92, 0.07);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
 }
 .question-heading {
   display: flex;
@@ -1219,28 +1555,29 @@ onMounted(initialize)
   justify-content: space-between;
 }
 .question-heading span {
-  color: #2d6a6a;
-  font-family: Georgia, serif;
-  font-size: 11px;
-  font-weight: 900;
-  letter-spacing: 0.13em;
+  color: var(--color-jade);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
 }
 .question-heading em {
   margin-left: 10px;
-  padding: 4px 8px;
-  border-radius: 999px;
-  color: #4a5d63;
-  background: #eef4f4;
-  font-size: 10px;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  color: var(--color-ink-soft);
+  background: var(--color-paper);
+  font-size: 0.75rem;
   font-style: normal;
+  font-weight: 700;
 }
 .question-heading > strong {
-  color: #2f7480;
-  font-size: 12px;
+  color: var(--color-cinnabar);
+  font-size: 0.8125rem;
 }
 .question-paper > h3 {
   margin: 22px 0 28px;
-  font-family: 'STKaiti', 'KaiTi', serif;
+  font-family: var(--font-display);
   font-size: 24px;
   line-height: 1.55;
   white-space: pre-wrap;
@@ -1256,7 +1593,7 @@ onMounted(initialize)
   min-height: 48px;
   margin: 0;
   padding: 11px 16px;
-  border-radius: 12px;
+  border-radius: var(--radius-sm);
 }
 .choice-list :deep(.el-radio__label),
 .choice-list :deep(.el-checkbox__label) {
@@ -1267,15 +1604,82 @@ onMounted(initialize)
 }
 .choice-list b {
   margin-right: 8px;
-  color: #3c7d82;
-  font-family: Georgia, serif;
+  color: var(--color-jade);
+  font-family: var(--font-display);
 }
 .text-answer :deep(.el-textarea__inner) {
   padding: 18px;
   line-height: 1.8;
-  background-image: linear-gradient(transparent 31px, #e8efed 32px);
+  background-color: var(--color-surface);
+  background-image: linear-gradient(transparent 31px, var(--color-line) 32px);
   background-size: 100% 32px;
 }
+
+.answer-review-box {
+  margin-top: 24px;
+  padding: 18px 20px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-paper);
+}
+.answer-review-box[data-outcome='correct'] {
+  border-color: color-mix(in srgb, var(--color-jade) 36%, transparent);
+  background: var(--color-success-soft);
+}
+.answer-review-box[data-outcome='incorrect'] {
+  border-color: color-mix(in srgb, var(--color-cinnabar) 36%, transparent);
+  background: var(--color-danger-soft);
+}
+.answer-review-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.outcome-pill {
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: var(--color-ink);
+  background: var(--color-surface);
+}
+.outcome-pill[data-outcome='correct'] {
+  color: var(--color-jade);
+}
+.outcome-pill[data-outcome='incorrect'] {
+  color: var(--color-cinnabar);
+}
+.answer-review-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+.answer-review-grid > div,
+.explanation-box {
+  padding: 12px 14px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+}
+.answer-review-grid small,
+.explanation-box small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.answer-review-grid p,
+.explanation-box p {
+  margin: 6px 0 0;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+.explanation-box {
+  margin-top: 12px;
+}
+
 .question-actions {
   display: grid;
   grid-template-columns: auto 1fr auto;
@@ -1283,12 +1687,12 @@ onMounted(initialize)
   gap: 16px;
   margin-top: 30px;
   padding-top: 20px;
-  border-top: 1px solid #eef2f2;
+  border-top: 1px solid var(--color-line);
 }
 .question-actions span {
   color: var(--muted);
   text-align: center;
-  font-size: 11px;
+  font-size: 0.75rem;
 }
 
 .submit-bar {
@@ -1300,9 +1704,9 @@ onMounted(initialize)
   justify-content: space-between;
   gap: 24px;
   padding: 18px 42px;
-  border-top: 1px solid rgba(29, 79, 91, 0.12);
-  background: rgba(255, 255, 255, 0.94);
-  box-shadow: 0 -12px 28px rgba(31, 76, 86, 0.07);
+  border-top: 1px solid var(--color-line);
+  background: color-mix(in srgb, var(--color-surface) 94%, transparent);
+  box-shadow: var(--shadow-sm);
   backdrop-filter: blur(14px);
 }
 .submit-bar strong,
@@ -1312,7 +1716,7 @@ onMounted(initialize)
 .submit-bar span {
   margin-top: 4px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 0.75rem;
 }
 
 @media (max-width: 1100px) {
@@ -1332,7 +1736,7 @@ onMounted(initialize)
 
 @media (max-width: 760px) {
   .homework-desk {
-    border-radius: 20px;
+    border-radius: var(--radius-md);
   }
   .desk-header {
     grid-template-columns: auto 1fr;
@@ -1346,7 +1750,7 @@ onMounted(initialize)
   }
   .assignment-rail {
     border-right: 0;
-    border-bottom: 1px solid rgba(22, 74, 86, 0.1);
+    border-bottom: 1px solid var(--color-line);
   }
   .workbook-header {
     padding: 28px 20px;
@@ -1394,6 +1798,7 @@ onMounted(initialize)
 @media (prefers-reduced-motion: reduce) {
   .back-button,
   .assignment-ticket,
+  .rail-filters button,
   .question-map > button {
     transition: none;
   }

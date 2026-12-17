@@ -36,8 +36,22 @@ export default defineConfig(({ mode }) => ({
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (!id.includes('node_modules')) return undefined
           const normalized = id.replace(/\\/g, '/')
+          if (normalized.includes('/src/i18n/locales/')) {
+            if (
+              normalized.endsWith('.zh.json') ||
+              normalized.endsWith('/zh.json')
+            ) {
+              return 'locale-zh'
+            }
+            if (
+              normalized.endsWith('.en.json') ||
+              normalized.endsWith('/en.json')
+            ) {
+              return 'locale-en'
+            }
+          }
+          if (!normalized.includes('node_modules')) return undefined
           if (
             normalized.includes('/vue/') ||
             normalized.includes('vue-router') ||

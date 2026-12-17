@@ -26,6 +26,7 @@ defineProps({
 <style scoped>
 .brand-mark {
   display: inline-flex;
+  min-width: 0;
   align-items: center;
   gap: 0.75rem;
   color: inherit;
@@ -64,6 +65,7 @@ defineProps({
 
 .brand-mark__word {
   display: grid;
+  min-width: 0;
   line-height: 1.1;
 }
 
@@ -75,10 +77,10 @@ defineProps({
 
 .brand-mark__word small {
   margin-top: 0.28rem;
-  color: var(--public-muted, #62757a);
-  font-size: 0.68rem;
+  color: var(--public-muted, #435658);
+  font-size: 0.75rem;
   font-weight: 650;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 

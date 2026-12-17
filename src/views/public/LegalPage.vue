@@ -122,7 +122,7 @@ watchEffect(() => {
 .legal-page__header > p:first-child {
   margin: 0;
   color: #edc67e;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.17em;
   text-transform: uppercase;
@@ -131,7 +131,7 @@ watchEffect(() => {
 .legal-page__header h1 {
   margin: 0.8rem 0 0;
   font-family: var(--public-display-font);
-  font-size: clamp(2.6rem, 6vw, 5rem);
+  font-size: clamp(2.35rem, 6vw, 5rem);
   font-weight: 620;
   letter-spacing: -0.045em;
 }
@@ -139,12 +139,13 @@ watchEffect(() => {
 .legal-page__header > p:nth-of-type(2) {
   max-width: 48rem;
   margin: 1rem 0 0;
-  color: rgba(255, 255, 255, 0.68);
+  color: rgba(255, 255, 255, 0.84);
   line-height: 1.85;
 }
 
 .legal-page__header dl {
   display: flex;
+  flex-wrap: wrap;
   margin: 2rem 0 0;
   gap: 2rem;
 }
@@ -155,8 +156,8 @@ watchEffect(() => {
 }
 
 .legal-page__header dt {
-  color: rgba(255, 255, 255, 0.48);
-  font-size: 0.68rem;
+  color: rgba(255, 255, 255, 0.76);
+  font-size: 0.75rem;
 }
 
 .legal-page__header dd {
@@ -260,7 +261,7 @@ watchEffect(() => {
 
 .legal-page__contact p {
   margin-top: 0.5rem;
-  color: rgba(255, 255, 255, 0.7);
+  color: rgba(255, 255, 255, 0.86);
   line-height: 1.6;
 }
 
@@ -271,9 +272,13 @@ watchEffect(() => {
   gap: 0.45rem;
   flex: 0 0 auto;
   color: #fff;
-  font-size: 0.8rem;
+  font-size: 0.82rem;
   font-weight: 760;
   text-decoration: none;
+}
+
+.legal-page__contact a:focus-visible {
+  outline-color: var(--color-focus-dark, #8cc4ff);
 }
 
 @media (max-width: 48rem) {

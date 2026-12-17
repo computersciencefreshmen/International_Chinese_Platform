@@ -16,6 +16,65 @@ const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
 const { locale, t } = useI18n()
+const { t: lt } = useI18n({
+  useScope: 'local',
+  inheritLocale: true,
+  messages: {
+    zh: {
+      elapsedLabel: '课堂计时',
+      statusOpen: '进行中',
+      statusClosed: '已结束',
+      statusScheduled: '准备中',
+      tabChat: '课堂消息',
+      tabNotes: '共享笔记',
+      notesEyebrow: '课堂板书与词句',
+      notesTitle: '共享课程笔记',
+      notesPlaceholder:
+        '在此记录本节课生词、句型、发音要点与作业提示，双方实时同步…',
+      notesSync: '立即同步',
+      notesSyncedAt: '最近更新：{time}',
+      notesExport: '导出 .md 笔记',
+      notesExported: '已导出课堂笔记文件。',
+      notesEmptyHint: '暂无笔记内容，可直接输入或导出当前课堂聊天记录。',
+      hangUp: '结束音视频',
+      mediaErrorTitle: '音视频设备暂不可用',
+      mediaRetry: '重试设备',
+      mediaDismiss: '仅用文字与笔记',
+      classroomClosedTitle: '本堂课程已结束',
+      classroomClosedBody:
+        '课堂已归档关闭，无法继续发送实时消息。你可以先导出本节课的共享笔记，再返回工作台。',
+      returnWorkspace: '返回工作台',
+      reconnectNow: '立即重连'
+    },
+    en: {
+      elapsedLabel: 'Elapsed',
+      statusOpen: 'Live',
+      statusClosed: 'Completed',
+      statusScheduled: 'Preparing',
+      tabChat: 'Chat',
+      tabNotes: 'Shared notes',
+      notesEyebrow: 'PHRASE BOARD',
+      notesTitle: 'Shared lesson notes',
+      notesPlaceholder:
+        'Capture vocabulary, sentence patterns, tone tips and takeaways — synced live for both participants…',
+      notesSync: 'Sync now',
+      notesSyncedAt: 'Updated: {time}',
+      notesExport: 'Export .md',
+      notesExported: 'Lesson notes exported.',
+      notesEmptyHint:
+        'No notes yet. Type notes above or export the session recap.',
+      hangUp: 'End A/V call',
+      mediaErrorTitle: 'Camera or microphone unavailable',
+      mediaRetry: 'Retry media',
+      mediaDismiss: 'Continue with text & notes',
+      classroomClosedTitle: 'Classroom session ended',
+      classroomClosedBody:
+        'This classroom has been completed and closed. Export your shared lesson notes before returning to your workspace.',
+      returnWorkspace: 'Return to workspace',
+      reconnectNow: 'Reconnect now'
+    }
+  }
+})
 const classroomId = computed(() =>
   String(route.query.classroomId || route.params.classroomId || '')
 )
@@ -27,11 +86,18 @@ const loadingEarlier = ref(false)
 const loading = ref(true)
 const errorMessage = ref('')
 const connectionError = ref('')
+const mediaError = ref('')
 const reconnectExhausted = ref(false)
 const connectionStatus = ref('connecting')
+const classroomStatus = ref('scheduled')
 const classroomReady = ref(false)
 const onlineUserIds = ref([])
 const raisedHands = ref([])
+const activeSideTab = ref('chat')
+const noteContent = ref('')
+const noteUpdatedAt = ref(null)
+const noteUpdatedBy = ref(null)
+const elapsedSeconds = ref(0)
 const chatInput = ref('')
 const chatBody = ref(null)
 const localVideo = ref(null)
@@ -48,6 +114,8 @@ const completing = ref(false)
 let socket = null
 let pingTimer = null
 let reconnectTimer = null
+let elapsedTimer = null
+let noteSyncTimer = null
 let reconnectAttempts = 0
 let intentionalClose = false
 let pendingCandidates = []
@@ -74,8 +142,38 @@ const connectionLabel = computed(() =>
     : connectionStatus.value
 )
 const canSend = computed(
-  () => socket?.readyState === WebSocket.OPEN && chatInput.value.trim()
+  () =>
+    classroomStatus.value !== 'closed' &&
+    socket?.readyState === WebSocket.OPEN &&
+    chatInput.value.trim()
 )
+const formattedElapsed = computed(() => {
+  const total = Math.max(0, elapsedSeconds.value)
+  const hrs = Math.floor(total / 3600)
+  const mins = Math.floor((total % 3600) / 60)
+  const secs = total % 60
+  const pad = (value) => String(value).padStart(2, '0')
+  return hrs > 0
+    ? `${pad(hrs)}:${pad(mins)}:${pad(secs)}`
+    : `${pad(mins)}:${pad(secs)}`
+})
+const hasActiveMedia = computed(() =>
+  Boolean(peerConnection.value || remoteStream.value || localStream.value)
+)
+
+function startElapsedTimer() {
+  if (elapsedTimer) return
+  elapsedTimer = window.setInterval(() => {
+    if (classroomStatus.value === 'open') {
+      elapsedSeconds.value += 1
+    }
+  }, 1000)
+}
+
+function stopElapsedTimer() {
+  window.clearInterval(elapsedTimer)
+  elapsedTimer = null
+}
 
 function formatTime(value) {
   if (!value) return ''
@@ -209,19 +307,42 @@ async function ensurePeer() {
 async function startMedia() {
   if (localStream.value) return localStream.value
   if (!navigator.mediaDevices?.getUserMedia) {
-    throw new Error(t('liveClass.messages.mediaUnsupported'))
+    const message = t('liveClass.messages.mediaUnsupported')
+    mediaError.value = message
+    throw new Error(message)
   }
-  const stream = await navigator.mediaDevices.getUserMedia({
-    audio: true,
-    video: { width: { ideal: 1280 }, height: { ideal: 720 } }
-  })
-  localStream.value = stream
-  microphoneEnabled.value = stream
-    .getAudioTracks()
-    .some((track) => track.enabled)
-  cameraEnabled.value = stream.getVideoTracks().some((track) => track.enabled)
-  if (localVideo.value) localVideo.value.srcObject = stream
-  return stream
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: true,
+      video: { width: { ideal: 1280 }, height: { ideal: 720 } }
+    })
+    mediaError.value = ''
+    localStream.value = stream
+    microphoneEnabled.value = stream
+      .getAudioTracks()
+      .some((track) => track.enabled)
+    cameraEnabled.value = stream.getVideoTracks().some((track) => track.enabled)
+    if (localVideo.value) localVideo.value.srcObject = stream
+    return stream
+  } catch (error) {
+    mediaError.value = localizedError(error, 'liveClass.messages.mediaFailed')
+    throw error
+  }
+}
+
+function cleanupMediaSession() {
+  peerConnection.value?.close()
+  peerConnection.value = null
+  remoteStream.value = null
+  if (remoteVideo.value) remoteVideo.value.srcObject = null
+  for (const track of localStream.value?.getTracks() || []) track.stop()
+  localStream.value = null
+  if (localVideo.value) localVideo.value.srcObject = null
+  microphoneEnabled.value = false
+  cameraEnabled.value = false
+  pendingOffer.value = null
+  incomingCallVisible.value = false
+  pendingCandidates = []
 }
 
 async function startCall() {
@@ -294,13 +415,30 @@ async function handleRtcEvent(event) {
 }
 
 function handleSocketEvent(event) {
-  if (
-    event.type === 'presence.snapshot' ||
-    event.type === 'presence.joined' ||
-    event.type === 'presence.left'
-  ) {
-    if (event.type === 'presence.snapshot') classroomReady.value = true
+  if (event.type === 'presence.snapshot') {
+    classroomStatus.value = 'open'
+    classroomReady.value = true
+    startElapsedTimer()
     onlineUserIds.value = event.onlineUserIds || []
+    if (Array.isArray(event.raisedHands)) {
+      raisedHands.value = [...event.raisedHands]
+    }
+    if (event.sharedNote && typeof event.sharedNote === 'object') {
+      noteContent.value = event.sharedNote.content ?? ''
+      noteUpdatedAt.value = event.sharedNote.updatedAt ?? null
+      noteUpdatedBy.value = event.sharedNote.updatedBy ?? null
+    }
+    return
+  }
+  if (event.type === 'presence.joined' || event.type === 'presence.left') {
+    onlineUserIds.value = event.onlineUserIds || []
+    if (
+      event.type === 'presence.left' &&
+      event.user?.id === otherParticipant.value?.id
+    ) {
+      pendingOffer.value = null
+      incomingCallVisible.value = false
+    }
     return
   }
   if (event.type === 'chat.message') {
@@ -312,6 +450,29 @@ function handleSocketEvent(event) {
     if (event.raised) next.add(event.user.id)
     else next.delete(event.user.id)
     raisedHands.value = [...next]
+    return
+  }
+  if (event.type === 'note.update') {
+    if (
+      event.updatedBy !== me.value.id ||
+      noteContent.value === '' ||
+      event.content === noteContent.value
+    ) {
+      noteContent.value = event.content ?? ''
+    }
+    noteUpdatedAt.value = event.updatedAt || event.sentAt || null
+    noteUpdatedBy.value = event.updatedBy || null
+    return
+  }
+  if (event.type === 'classroom.closed') {
+    classroomStatus.value = 'closed'
+    classroomReady.value = false
+    intentionalClose = true
+    stopElapsedTimer()
+    window.clearTimeout(reconnectTimer)
+    window.clearInterval(pingTimer)
+    connectionStatus.value = 'closed'
+    cleanupMediaSession()
     return
   }
   if (event.type.startsWith('rtc.')) {
@@ -357,6 +518,10 @@ async function connectSocket() {
     )
     socket.addEventListener('open', () => {
       connectionStatus.value = 'open'
+      if (classroomStatus.value === 'scheduled') {
+        classroomStatus.value = 'open'
+      }
+      startElapsedTimer()
       reconnectAttempts = 0
       reconnectExhausted.value = false
       connectionError.value = ''
@@ -379,7 +544,9 @@ async function connectSocket() {
     socket.addEventListener('close', () => {
       classroomReady.value = false
       window.clearInterval(pingTimer)
-      scheduleReconnect()
+      if (classroomStatus.value !== 'closed') {
+        scheduleReconnect()
+      }
     })
     socket.addEventListener('error', () => {
       connectionStatus.value = 'reconnecting'
@@ -450,12 +617,66 @@ function toggleHand() {
   sendEvent({ type: 'hand.raise', raised })
 }
 
+function syncSharedNoteNow() {
+  if (classroomStatus.value === 'closed') return
+  window.clearTimeout(noteSyncTimer)
+  sendEvent({
+    type: 'note.update',
+    content: noteContent.value.slice(0, 4000)
+  })
+}
+
+function handleNoteInput() {
+  window.clearTimeout(noteSyncTimer)
+  noteSyncTimer = window.setTimeout(() => {
+    syncSharedNoteNow()
+  }, 350)
+}
+
+function exportLessonNotes() {
+  const room = joinInfo.value?.roomCode || classroomId.value || 'classroom'
+  const lines = [
+    `# ${t('liveClass.title')} (${room})`,
+    '',
+    `- Date: ${new Date().toISOString()}`,
+    `- Participants: ${(joinInfo.value?.participants || [])
+      .map((p) => `${p.displayName} (${p.role})`)
+      .join(', ')}`,
+    '',
+    `## ${lt('notesTitle')}`,
+    '',
+    noteContent.value.trim() || lt('notesEmptyHint'),
+    '',
+    `## ${t('liveClass.chatTitle')}`,
+    ''
+  ]
+  for (const item of messages.value) {
+    lines.push(
+      `- **${item.sender?.displayName || t('liveClass.systemSender')}** (${formatTime(item.createdAt)}): ${item.content}`
+    )
+  }
+  const blob = new Blob([lines.join('\n')], {
+    type: 'text/markdown;charset=utf-8'
+  })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `classroom-${room}-notes.md`
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+  URL.revokeObjectURL(url)
+  ElMessage.success(lt('notesExported'))
+}
+
 function toggleTrack(kind) {
   const track = localStream.value
     ?.getTracks()
     .find((item) => item.kind === kind)
   if (!track) {
-    startMedia().catch((error) => ElMessage.error(error.message))
+    startMedia().catch((error) => {
+      ElMessage.error(localizedError(error, 'liveClass.messages.mediaFailed'))
+    })
     return
   }
   track.enabled = !track.enabled
@@ -465,6 +686,7 @@ function toggleTrack(kind) {
 
 function leaveClassroom() {
   intentionalClose = true
+  stopElapsedTimer()
   socket?.close(1000, 'User left classroom')
   router.push(
     userStore.role === 'teacher' ? '/teacher/teachingDocking' : '/student/home'
@@ -472,7 +694,7 @@ function leaveClassroom() {
 }
 
 async function finishClassroom() {
-  if (!classroomReady.value || completing.value) return
+  if (classroomStatus.value !== 'open' || completing.value) return
 
   try {
     await ElMessageBox.confirm(
@@ -490,6 +712,7 @@ async function finishClassroom() {
   completing.value = true
   try {
     await completeClassroom(classroomId.value)
+    classroomStatus.value = 'closed'
     ElMessage.success(t('liveClass.messages.finished'))
     leaveClassroom()
   } catch (error) {
@@ -502,11 +725,12 @@ async function finishClassroom() {
 onMounted(initialize)
 onBeforeUnmount(() => {
   intentionalClose = true
+  stopElapsedTimer()
   window.clearTimeout(reconnectTimer)
+  window.clearTimeout(noteSyncTimer)
   window.clearInterval(pingTimer)
   socket?.close(1000, 'Page unmounted')
-  peerConnection.value?.close()
-  for (const track of localStream.value?.getTracks() || []) track.stop()
+  cleanupMediaSession()
 })
 </script>
 
@@ -519,18 +743,33 @@ onBeforeUnmount(() => {
           {{ joinInfo?.roomCode || '------' }}</span
         >
         <h1>{{ t('liveClass.title') }}</h1>
+        <span class="session-timer" aria-live="off">
+          {{ lt('elapsedLabel') }} · {{ formattedElapsed }}
+        </span>
       </div>
       <div class="connection-pill" :class="connectionStatus" aria-live="polite">
-        <i aria-hidden="true"></i>{{ connectionLabel }} ·
-        {{ t('liveClass.onlineCount', { count: onlineUserIds.length }) }}
+        <i aria-hidden="true"></i>
+        <span>
+          {{
+            classroomStatus === 'closed' ? lt('statusClosed') : connectionLabel
+          }}
+          · {{ t('liveClass.onlineCount', { count: onlineUserIds.length }) }}
+        </span>
       </div>
       <div class="header-actions">
+        <el-button
+          v-if="connectionStatus !== 'open' && classroomStatus !== 'closed'"
+          plain
+          @click="reconnectManually"
+        >
+          {{ lt('reconnectNow') }}
+        </el-button>
         <el-button plain @click="leaveClassroom">{{
           t('liveClass.leave')
         }}</el-button>
         <el-button
           type="danger"
-          :disabled="!classroomReady"
+          :disabled="classroomStatus !== 'open'"
           :loading="completing"
           @click="finishClassroom"
         >
@@ -540,7 +779,28 @@ onBeforeUnmount(() => {
     </header>
 
     <section
-      v-if="connectionError && !loading && !errorMessage"
+      v-if="classroomStatus === 'closed'"
+      class="connection-alert connection-alert--closed"
+      role="status"
+      aria-live="polite"
+    >
+      <span class="connection-alert__mark" aria-hidden="true">✓</span>
+      <div>
+        <strong>{{ lt('classroomClosedTitle') }}</strong>
+        <p>{{ lt('classroomClosedBody') }}</p>
+      </div>
+      <div class="closed-actions">
+        <button type="button" @click="exportLessonNotes">
+          {{ lt('notesExport') }}
+        </button>
+        <button type="button" @click="leaveClassroom">
+          {{ lt('returnWorkspace') }}
+        </button>
+      </div>
+    </section>
+
+    <section
+      v-else-if="connectionError && !loading && !errorMessage"
       class="connection-alert"
       :class="{ 'connection-alert--exhausted': reconnectExhausted }"
       role="status"
@@ -560,13 +820,29 @@ onBeforeUnmount(() => {
           {{ t('liveClass.reconnectAdvice') }}
         </p>
       </div>
-      <button
-        v-if="reconnectExhausted"
-        type="button"
-        @click="reconnectManually"
-      >
+      <button type="button" @click="reconnectManually">
         {{ t('liveClass.manualReconnect') }}
       </button>
+    </section>
+
+    <section
+      v-if="mediaError && !loading && !errorMessage"
+      class="connection-alert"
+      role="alert"
+    >
+      <span class="connection-alert__mark" aria-hidden="true">!</span>
+      <div>
+        <strong>{{ lt('mediaErrorTitle') }}</strong>
+        <p>{{ mediaError }}</p>
+      </div>
+      <div class="closed-actions">
+        <button type="button" @click="startMedia">
+          {{ lt('mediaRetry') }}
+        </button>
+        <button type="button" @click="mediaError = ''">
+          {{ lt('mediaDismiss') }}
+        </button>
+      </div>
     </section>
 
     <el-skeleton v-if="loading" class="page-state" :rows="12" animated />
@@ -621,19 +897,39 @@ onBeforeUnmount(() => {
           class="media-controls"
           :aria-label="t('liveClass.mediaControlsAria')"
         >
-          <button type="button" @click="toggleTrack('audio')">
+          <button
+            type="button"
+            :disabled="classroomStatus === 'closed'"
+            @click="toggleTrack('audio')"
+          >
             {{
               microphoneEnabled ? t('liveClass.micOff') : t('liveClass.micOn')
             }}
           </button>
-          <button type="button" @click="toggleTrack('video')">
+          <button
+            type="button"
+            :disabled="classroomStatus === 'closed'"
+            @click="toggleTrack('video')"
+          >
             {{ cameraEnabled ? t('liveClass.camOff') : t('liveClass.camOn') }}
-          </button>
-          <button type="button" :disabled="!otherOnline" @click="startCall">
-            {{ t('liveClass.startCall') }}
           </button>
           <button
             type="button"
+            :disabled="!otherOnline || classroomStatus === 'closed'"
+            @click="startCall"
+          >
+            {{ t('liveClass.startCall') }}
+          </button>
+          <button
+            v-if="hasActiveMedia"
+            type="button"
+            @click="cleanupMediaSession"
+          >
+            {{ lt('hangUp') }}
+          </button>
+          <button
+            type="button"
+            :disabled="classroomStatus === 'closed'"
             :class="{ active: raisedHands.includes(me.id) }"
             :aria-pressed="raisedHands.includes(me.id)"
             @click="toggleHand"
@@ -648,63 +944,121 @@ onBeforeUnmount(() => {
       </section>
 
       <aside class="chat-panel">
-        <header>
-          <div>
-            <span>{{ t('liveClass.chatEyebrow') }}</span>
-            <h2>{{ t('liveClass.chatTitle') }}</h2>
+        <header class="side-header">
+          <div class="side-tabs" role="tablist">
+            <button
+              type="button"
+              role="tab"
+              :aria-selected="activeSideTab === 'chat'"
+              :class="{ active: activeSideTab === 'chat' }"
+              @click="activeSideTab = 'chat'"
+            >
+              {{ lt('tabChat') }} ({{ messages.length }})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              :aria-selected="activeSideTab === 'notes'"
+              :class="{ active: activeSideTab === 'notes' }"
+              @click="activeSideTab = 'notes'"
+            >
+              {{ lt('tabNotes') }}
+            </button>
           </div>
-          <b>{{ messages.length }}</b>
-        </header>
-        <div ref="chatBody" class="message-list" aria-live="polite">
-          <button
-            v-if="hasMoreHistory"
-            type="button"
-            class="load-earlier-btn"
-            :disabled="loadingEarlier"
-            data-testid="load-earlier-messages"
-            @click="loadEarlierMessages"
-          >
-            {{
-              loadingEarlier
-                ? t('liveClass.loadingEarlier')
-                : t('liveClass.loadEarlier')
-            }}
+          <button type="button" class="export-btn" @click="exportLessonNotes">
+            {{ lt('notesExport') }}
           </button>
-          <article
-            v-for="messageItem in messages"
-            :key="messageItem.id"
-            :class="{ mine: messageItem.senderId === me.id }"
-          >
-            <div class="message-meta">
-              <strong>{{
-                messageItem.sender?.displayName || t('liveClass.systemSender')
-              }}</strong>
-              <time :datetime="messageItem.createdAt">
-                {{ formatTime(messageItem.createdAt) }}
-              </time>
-            </div>
-            <p>{{ messageItem.content }}</p>
-          </article>
-          <el-empty
-            v-if="messages.length === 0"
-            :description="t('liveClass.emptyMessages')"
-          />
-        </div>
-        <form class="chat-composer" @submit.prevent="sendChat">
+        </header>
+
+        <template v-if="activeSideTab === 'chat'">
+          <div ref="chatBody" class="message-list" aria-live="polite">
+            <button
+              v-if="hasMoreHistory"
+              type="button"
+              class="load-earlier-btn"
+              :disabled="loadingEarlier"
+              data-testid="load-earlier-messages"
+              @click="loadEarlierMessages"
+            >
+              {{
+                loadingEarlier
+                  ? t('liveClass.loadingEarlier')
+                  : t('liveClass.loadEarlier')
+              }}
+            </button>
+            <article
+              v-for="messageItem in messages"
+              :key="messageItem.id"
+              :class="{ mine: messageItem.senderId === me.id }"
+            >
+              <div class="message-meta">
+                <strong>{{
+                  messageItem.sender?.displayName || t('liveClass.systemSender')
+                }}</strong>
+                <time :datetime="messageItem.createdAt">
+                  {{ formatTime(messageItem.createdAt) }}
+                </time>
+              </div>
+              <p>{{ messageItem.content }}</p>
+            </article>
+            <el-empty
+              v-if="messages.length === 0"
+              :description="t('liveClass.emptyMessages')"
+            />
+          </div>
+          <form class="chat-composer" @submit.prevent="sendChat">
+            <el-input
+              v-model="chatInput"
+              type="textarea"
+              :autosize="{ minRows: 2, maxRows: 5 }"
+              maxlength="4000"
+              show-word-limit
+              :disabled="classroomStatus === 'closed'"
+              :aria-label="t('liveClass.chatInputLabel')"
+              :placeholder="t('liveClass.chatPlaceholder')"
+              @keydown.enter.exact.prevent="sendChat"
+            />
+            <el-button type="primary" native-type="submit" :disabled="!canSend">
+              {{ t('liveClass.sendButton') }}
+            </el-button>
+          </form>
+        </template>
+
+        <div v-else class="notes-workspace">
+          <div class="notes-head">
+            <span>{{ lt('notesEyebrow') }}</span>
+            <h2>{{ lt('notesTitle') }}</h2>
+            <small v-if="noteUpdatedAt">
+              {{ lt('notesSyncedAt', { time: formatTime(noteUpdatedAt) }) }}
+            </small>
+          </div>
           <el-input
-            v-model="chatInput"
+            v-model="noteContent"
             type="textarea"
-            :autosize="{ minRows: 2, maxRows: 5 }"
+            :rows="12"
             maxlength="4000"
             show-word-limit
-            :aria-label="t('liveClass.chatInputLabel')"
-            :placeholder="t('liveClass.chatPlaceholder')"
-            @keydown.enter.exact.prevent="sendChat"
+            :disabled="classroomStatus === 'closed'"
+            :aria-label="lt('notesTitle')"
+            :placeholder="lt('notesPlaceholder')"
+            @input="handleNoteInput"
+            @blur="syncSharedNoteNow"
           />
-          <el-button type="primary" native-type="submit" :disabled="!canSend">
-            {{ t('liveClass.sendButton') }}
-          </el-button>
-        </form>
+          <div class="notes-actions">
+            <el-button
+              type="primary"
+              :disabled="
+                classroomStatus === 'closed' || connectionStatus !== 'open'
+              "
+              @click="syncSharedNoteNow"
+            >
+              {{ lt('notesSync') }}
+            </el-button>
+            <el-button plain @click="exportLessonNotes">
+              {{ lt('notesExport') }}
+            </el-button>
+          </div>
+        </div>
       </aside>
     </div>
 
@@ -736,21 +1090,22 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .classroom-shell {
-  --night: #0c2630;
-  --cyan: #71d8d4;
-  --amber: #eab768;
+  --night: var(--color-ink, #102a2f);
+  --night-deep: #0b1f23;
+  --jade-glow: #88cbb9;
+  --amber: var(--color-gold, #b88a3b);
   min-width: 0;
   min-height: 100vh;
   padding: clamp(14px, 2.5vw, 34px);
-  color: #eef8f8;
+  color: var(--color-surface, #fffdf7);
   background:
     radial-gradient(
       circle at 12% 10%,
-      rgba(113, 216, 212, 0.13),
-      transparent 27%
+      color-mix(in srgb, var(--color-jade, #2b665a) 26%, transparent),
+      transparent 30%
     ),
-    var(--night);
-  font-family: 'Noto Serif SC', 'Source Han Serif SC', serif;
+    var(--night-deep);
+  font-family: var(--font-display);
 }
 
 .classroom-header {
@@ -763,8 +1118,9 @@ onBeforeUnmount(() => {
 
 .classroom-header > div:first-child {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 14px;
+  gap: 12px 14px;
 }
 
 .classroom-header h1 {
@@ -773,11 +1129,21 @@ onBeforeUnmount(() => {
 }
 
 .room-code {
-  color: var(--cyan);
-  font:
-    9px ui-monospace,
-    monospace;
-  letter-spacing: 0.15em;
+  color: var(--jade-glow);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.session-timer {
+  padding: 4px 10px;
+  border: 1px solid rgba(255, 253, 247, 0.22);
+  border-radius: var(--radius-pill, 999px);
+  color: #f3dfb6;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
 }
 
 .classroom-header :deep(.el-button) {
@@ -787,6 +1153,7 @@ onBeforeUnmount(() => {
 
 .header-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-self: end;
   gap: 8px;
 }
@@ -795,8 +1162,9 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: #9cb3b7;
-  font-size: 12px;
+  color: #c3d5d4;
+  font-family: var(--font-body);
+  font-size: 0.75rem;
 }
 
 .connection-pill i {
@@ -807,8 +1175,8 @@ onBeforeUnmount(() => {
 }
 
 .connection-pill.open i {
-  background: var(--cyan);
-  box-shadow: 0 0 0 5px rgba(113, 216, 212, 0.12);
+  background: var(--jade-glow);
+  box-shadow: 0 0 0 5px rgba(136, 203, 185, 0.16);
 }
 
 .connection-pill.reconnecting i,
@@ -818,7 +1186,7 @@ onBeforeUnmount(() => {
 }
 
 .connection-pill.closed i {
-  background: #e77d6d;
+  background: var(--color-cinnabar, #b64738);
 }
 
 .connection-alert {
@@ -827,16 +1195,34 @@ onBeforeUnmount(() => {
   grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 12px;
   margin: 0 0 16px;
-  border: 1px solid rgba(234, 183, 104, 0.45);
+  border: 1px solid color-mix(in srgb, var(--amber) 48%, transparent);
+  border-radius: var(--radius-sm, 10px);
   padding: 12px 14px;
   color: #f5dfbd;
-  background: rgba(113, 76, 28, 0.2);
+  font-family: var(--font-body);
+  background: rgba(113, 76, 28, 0.24);
 }
 
 .connection-alert--exhausted {
-  border-color: rgba(231, 125, 109, 0.55);
+  border-color: color-mix(
+    in srgb,
+    var(--color-cinnabar, #b64738) 60%,
+    transparent
+  );
   color: #ffd7d0;
-  background: rgba(121, 45, 37, 0.24);
+  background: rgba(121, 45, 37, 0.28);
+}
+
+.connection-alert--closed {
+  border-color: color-mix(in srgb, var(--jade-glow) 50%, transparent);
+  color: #e4f4ee;
+  background: rgba(43, 102, 90, 0.28);
+}
+
+.closed-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .connection-alert__mark {
@@ -856,8 +1242,8 @@ onBeforeUnmount(() => {
 
 .connection-alert p {
   margin: 3px 0 0;
-  color: #c7d6d5;
-  font-size: 0.78rem;
+  color: #d7e4e2;
+  font-size: 0.8125rem;
   line-height: 1.5;
 }
 
@@ -869,6 +1255,7 @@ onBeforeUnmount(() => {
   min-width: 96px;
   min-height: 44px;
   border: 1px solid currentColor;
+  border-radius: var(--radius-sm, 10px);
   padding: 0 15px;
   color: inherit;
   background: transparent;
@@ -879,16 +1266,18 @@ onBeforeUnmount(() => {
 
 .connection-alert button:focus-visible,
 .media-controls button:focus-visible,
-.load-earlier-btn:focus-visible {
-  outline: 3px solid #71d8d4;
+.load-earlier-btn:focus-visible,
+.side-tabs button:focus-visible,
+.export-btn:focus-visible {
+  outline: 3px solid var(--jade-glow);
   outline-offset: 2px;
 }
 
 .classroom-grid {
   display: grid;
   min-width: 0;
-  min-height: calc(100vh - 120px);
-  grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
+  min-height: calc(100vh - 140px);
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 400px);
   gap: 16px;
 }
 
@@ -897,8 +1286,9 @@ onBeforeUnmount(() => {
   min-width: 0;
   min-height: 600px;
   overflow: hidden;
-  border: 1px solid rgba(238, 248, 248, 0.13);
-  background: #081b22;
+  border: 1px solid rgba(255, 253, 247, 0.14);
+  border-radius: var(--radius-md, 16px);
+  background: #08181c;
 }
 
 .remote-stage,
@@ -921,18 +1311,18 @@ onBeforeUnmount(() => {
   justify-content: center;
   flex-direction: column;
   background:
-    linear-gradient(rgba(8, 27, 34, 0.82), rgba(8, 27, 34, 0.92)),
+    linear-gradient(rgba(8, 24, 28, 0.84), rgba(8, 24, 28, 0.94)),
     repeating-linear-gradient(
       135deg,
       transparent 0 22px,
-      rgba(255, 255, 255, 0.025) 22px 23px
+      rgba(255, 253, 247, 0.03) 22px 23px
     );
 }
 
 .participant-placeholder img {
   width: 108px;
   height: 108px;
-  border: 2px solid rgba(113, 216, 212, 0.45);
+  border: 2px solid color-mix(in srgb, var(--jade-glow) 50%, transparent);
   border-radius: 50%;
   object-fit: cover;
 }
@@ -944,8 +1334,9 @@ onBeforeUnmount(() => {
 
 .participant-placeholder span {
   margin-top: 5px;
-  color: #8fa6aa;
-  font-size: 12px;
+  color: #b4c7c7;
+  font-family: var(--font-body);
+  font-size: 0.75rem;
 }
 
 .participant-label,
@@ -953,10 +1344,12 @@ onBeforeUnmount(() => {
   position: absolute;
   top: 18px;
   left: 18px;
-  border: 1px solid rgba(238, 248, 248, 0.2);
+  border: 1px solid rgba(255, 253, 247, 0.22);
+  border-radius: var(--radius-sm, 10px);
   padding: 6px 10px;
-  background: rgba(8, 27, 34, 0.72);
-  font-size: 11px;
+  background: rgba(11, 31, 35, 0.78);
+  font-family: var(--font-body);
+  font-size: 0.75rem;
   backdrop-filter: blur(8px);
 }
 
@@ -964,7 +1357,7 @@ onBeforeUnmount(() => {
   right: 18px;
   left: auto;
   border-color: var(--amber);
-  color: var(--amber);
+  color: #f3dfb6;
 }
 
 .local-stage {
@@ -973,9 +1366,10 @@ onBeforeUnmount(() => {
   bottom: 82px;
   width: min(27%, 260px);
   overflow: hidden;
-  border: 1px solid rgba(113, 216, 212, 0.5);
-  background: #102f39;
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.28);
+  border: 1px solid color-mix(in srgb, var(--jade-glow) 55%, transparent);
+  border-radius: var(--radius-sm, 10px);
+  background: var(--night);
+  box-shadow: var(--shadow-md);
   aspect-ratio: 16 / 10;
 }
 
@@ -996,7 +1390,11 @@ onBeforeUnmount(() => {
   position: absolute;
   bottom: 6px;
   left: 8px;
-  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(11, 31, 35, 0.72);
+  font-family: var(--font-body);
+  font-size: 0.75rem;
 }
 
 .media-controls {
@@ -1013,23 +1411,27 @@ onBeforeUnmount(() => {
 
 .media-controls button {
   min-height: 44px;
-  border: 1px solid rgba(238, 248, 248, 0.25);
+  border: 1px solid rgba(255, 253, 247, 0.25);
+  border-radius: var(--radius-sm, 10px);
   padding: 9px 13px;
-  color: #e6f3f2;
-  background: rgba(12, 38, 48, 0.72);
+  color: var(--color-surface, #fffdf7);
+  background: rgba(16, 42, 47, 0.8);
+  font-family: var(--font-body);
+  font-size: 0.8125rem;
+  font-weight: 600;
   cursor: pointer;
 }
 
-.media-controls button:hover,
+.media-controls button:hover:not(:disabled),
 .media-controls button.active {
-  border-color: var(--cyan);
-  color: var(--night);
-  background: var(--cyan);
+  border-color: var(--jade-glow);
+  color: var(--night-deep);
+  background: var(--jade-glow);
 }
 
 .media-controls button:disabled {
   cursor: not-allowed;
-  opacity: 0.4;
+  opacity: 0.45;
 }
 
 .chat-panel {
@@ -1037,36 +1439,50 @@ onBeforeUnmount(() => {
   min-width: 0;
   min-height: 0;
   grid-template-rows: auto 1fr auto;
-  border: 1px solid rgba(238, 248, 248, 0.13);
-  background: rgba(7, 27, 34, 0.74);
+  border: 1px solid rgba(255, 253, 247, 0.14);
+  border-radius: var(--radius-md, 16px);
+  overflow: hidden;
+  font-family: var(--font-body);
+  background: rgba(16, 42, 47, 0.72);
 }
 
-.chat-panel > header {
+.side-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 1px solid rgba(238, 248, 248, 0.12);
-  padding: 18px;
+  gap: 8px;
+  border-bottom: 1px solid rgba(255, 253, 247, 0.12);
+  padding: 12px 14px;
 }
 
-.chat-panel header span {
-  color: var(--cyan);
-  font:
-    8px ui-monospace,
-    monospace;
-  letter-spacing: 0.15em;
+.side-tabs {
+  display: flex;
+  gap: 6px;
 }
 
-.chat-panel h2 {
-  margin: 3px 0 0;
-  font-size: 19px;
+.side-tabs button,
+.export-btn {
+  min-height: 40px;
+  padding: 6px 12px;
+  border: 1px solid rgba(255, 253, 247, 0.2);
+  border-radius: var(--radius-sm, 10px);
+  color: #d6e4e2;
+  background: transparent;
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
 }
 
-.chat-panel header b {
-  color: #8fa5a8;
-  font:
-    13px ui-monospace,
-    monospace;
+.side-tabs button.active {
+  border-color: var(--jade-glow);
+  color: var(--night-deep);
+  background: var(--jade-glow);
+}
+
+.export-btn {
+  color: #f3dfb6;
+  border-color: color-mix(in srgb, var(--amber) 45%, transparent);
 }
 
 .message-list {
@@ -1075,17 +1491,22 @@ onBeforeUnmount(() => {
   padding: 18px;
 }
 
+.message-list :deep(.el-empty__description p) {
+  color: #d6e4e2;
+}
+
 .load-earlier-btn {
   display: block;
   width: 100%;
   min-height: 44px;
   margin-bottom: 14px;
-  border: 1px dashed rgba(113, 216, 212, 0.38);
+  border: 1px dashed color-mix(in srgb, var(--jade-glow) 45%, transparent);
+  border-radius: var(--radius-sm, 10px);
   padding: 8px 12px;
-  color: var(--cyan);
-  background: rgba(113, 216, 212, 0.06);
+  color: var(--jade-glow);
+  background: rgba(136, 203, 185, 0.08);
   font: inherit;
-  font-size: 12px;
+  font-size: 0.75rem;
   cursor: pointer;
 }
 
@@ -1102,45 +1523,84 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  color: #789096;
-  font-size: 10px;
+  color: #a9c0bf;
+  font-size: 0.75rem;
 }
 
 .message-list article.mine .message-meta strong {
-  color: var(--cyan);
+  color: var(--jade-glow);
 }
 
 .message-list p {
   margin: 6px 0 0;
-  border-left: 2px solid rgba(238, 248, 248, 0.18);
+  border-left: 2px solid rgba(255, 253, 247, 0.22);
   padding-left: 10px;
-  color: #d5e6e5;
+  color: #e6f0ee;
   line-height: 1.65;
   overflow-wrap: anywhere;
 }
 
 .message-list article.mine p {
-  border-color: var(--cyan);
+  border-color: var(--jade-glow);
 }
 
 .chat-composer {
   display: grid;
   gap: 9px;
-  border-top: 1px solid rgba(238, 248, 248, 0.12);
+  border-top: 1px solid rgba(255, 253, 247, 0.12);
   padding: 12px;
 }
 
-.chat-composer :deep(.el-textarea__inner) {
-  color: #e4f1ef;
-  background: rgba(255, 255, 255, 0.05);
+.chat-composer :deep(.el-textarea__inner),
+.notes-workspace :deep(.el-textarea__inner) {
+  color: var(--color-surface, #fffdf7);
+  background: rgba(255, 253, 247, 0.06);
   box-shadow: none;
 }
 
-.chat-composer :deep(.el-button--primary) {
+.chat-composer :deep(.el-button--primary),
+.notes-actions :deep(.el-button--primary) {
   min-height: 44px;
-  border-color: var(--cyan);
-  background: var(--cyan);
-  color: var(--night);
+  border-color: var(--jade-glow);
+  background: var(--jade-glow);
+  color: var(--night-deep);
+  font-weight: 700;
+}
+
+.notes-workspace {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+}
+
+.notes-head span {
+  color: #f3dfb6;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+
+.notes-head h2 {
+  margin: 4px 0;
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+}
+
+.notes-head small {
+  color: #b4c7c7;
+  font-size: 0.75rem;
+}
+
+.notes-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.notes-actions :deep(.el-button) {
+  min-height: 44px;
 }
 
 .page-state {
@@ -1181,7 +1641,8 @@ onBeforeUnmount(() => {
     grid-template-columns: auto 1fr;
   }
 
-  .connection-alert button {
+  .connection-alert button,
+  .closed-actions {
     grid-column: 1 / -1;
     width: 100%;
   }

@@ -7,6 +7,7 @@
 html {
   min-width: 320px;
   min-height: 100%;
+  overflow-x: clip;
   scroll-behavior: smooth;
   text-size-adjust: 100%;
 }
@@ -15,12 +16,19 @@ body {
   min-width: 320px;
   min-height: 100vh;
   margin: 0;
+  overflow-x: clip;
   color: var(--color-ink);
   background: var(--color-paper);
   font-family: var(--font-body);
   line-height: 1.6;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
 }
 
 button,
@@ -54,11 +62,17 @@ a {
 :focus-visible {
   outline: 3px solid var(--color-focus);
   outline-offset: 3px;
+  border-radius: 4px;
 }
 
 ::selection {
   color: var(--color-surface);
   background: var(--color-cinnabar);
+}
+
+.el-empty__description,
+.el-empty__description p {
+  color: var(--color-ink-muted);
 }
 
 @media (prefers-reduced-motion: reduce) {

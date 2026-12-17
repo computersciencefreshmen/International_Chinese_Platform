@@ -1,5 +1,12 @@
+import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { detectInitialLocale, normalizeLocale } from './index'
+import { useLocaleStore } from '@/stores/modules/localeStore'
+import i18n, {
+  detectInitialLocale,
+  ensureLocaleLoaded,
+  isLocaleLoaded,
+  normalizeLocale
+} from './index'
 
 describe('locale detection', () => {
   beforeEach(() => {
@@ -38,5 +45,30 @@ describe('locale detection', () => {
     })
 
     expect(detectInitialLocale()).toBe('zh')
+  })
+
+  it('lazy-loads target locale messages when switching via localeStore', async () => {
+    setActivePinia(createPinia())
+    const localeStore = useLocaleStore()
+
+    await localeStore.setLocale('en')
+    expect(isLocaleLoaded('en')).toBe(true)
+    expect(i18n.global.locale.value).toBe('en')
+    expect(document.documentElement.lang).toBe('en')
+    expect(window.localStorage.getItem('lang')).toBe('en')
+    expect(i18n.global.t('public.nav.home')).toBe('Home')
+
+    const [firstLoad, secondLoad] = await Promise.all([
+      ensureLocaleLoaded('zh'),
+      ensureLocaleLoaded('zh')
+    ])
+    expect(firstLoad).toEqual(secondLoad)
+
+    await localeStore.setLocale('zh')
+    expect(isLocaleLoaded('zh')).toBe(true)
+    expect(i18n.global.locale.value).toBe('zh')
+    expect(document.documentElement.lang).toBe('zh-CN')
+    expect(window.localStorage.getItem('lang')).toBe('zh')
+    expect(i18n.global.t('public.nav.home')).toBe('首页')
   })
 })

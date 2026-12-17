@@ -9,11 +9,57 @@ import PublicAsyncState from '@/components/public/PublicAsyncState.vue'
 import PublicCourseCard from '@/components/public/PublicCourseCard.vue'
 import { usePublicMeta } from '@/components/public/usePublicMeta'
 import { useUserStore } from '@/stores'
+import request from '@/utils/request'
+
+const availabilityMessages = {
+  zh: {
+    availability: {
+      title: '已被预约时段',
+      loading: '正在查看教师近期日程…',
+      empty: '近期暂无已确认占用的时段，提交后仍需教师确认。',
+      hint: '为避免时间冲突，请避开以上已确认时段。',
+      overlapWarning: '所选时间与上方已被预约时段重叠，建议调整开始时间或时长。'
+    },
+    errors: {
+      unverified: '该教师尚未通过平台认证，暂不可预约',
+      validation:
+        '请检查学习主题、开始时间（需为未来一年内）与课堂时长后再试。',
+      rateLimited: '提交过于频繁，请稍候片刻再试。',
+      sessionExpired: '登录状态已失效，请重新登录后再发送预约请求。'
+    }
+  },
+  en: {
+    availability: {
+      title: 'Occupied windows',
+      loading: 'Checking upcoming schedule…',
+      empty:
+        'No upcoming occupied windows listed yet. Requests still require teacher confirmation.',
+      hint: 'Choose a time outside these confirmed slots to avoid scheduling conflicts.',
+      overlapWarning:
+        'Your selected time overlaps an occupied window above. Consider adjusting your start time or duration.'
+    },
+    errors: {
+      unverified:
+        'This teacher has not completed platform verification and cannot be booked yet.',
+      validation:
+        'Check your learning topic, future start time (within 1 year), and duration, then try again.',
+      rateLimited:
+        'Too many booking requests in a short time. Please wait a moment and try again.',
+      sessionExpired:
+        'Your session has expired. Sign in again to submit your request.'
+    }
+  }
+}
 
 const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
 const { t, locale } = useI18n()
+const { t: localT } = useI18n({
+  inheritLocale: true,
+  useScope: 'local',
+  messages: availabilityMessages
+})
 
 const teacher = ref(null)
 const status = ref('loading')
@@ -23,6 +69,8 @@ const submitting = ref(false)
 const bookingState = ref('form')
 const bookingError = ref('')
 const createdAppointment = ref(null)
+const busySlots = ref([])
+const availabilityStatus = ref('idle')
 const durationOptions = [30, 45, 60, 90]
 
 const roleHome = {
@@ -171,6 +219,91 @@ const successTime = computed(() => {
   }).format(date)
 })
 
+const formattedBusySlots = computed(() => {
+  const intlLocale = locale.value === 'zh' ? 'zh-CN' : 'en-US'
+  const dateFormatter = new Intl.DateTimeFormat(intlLocale, {
+    month: 'short',
+    day: 'numeric'
+  })
+  const timeFormatter = new Intl.DateTimeFormat(intlLocale, {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false
+  })
+
+  return busySlots.value.map((slot) => {
+    const startDate = new Date(slot.startMs)
+    const endDate = new Date(slot.endMs)
+    const sameDay =
+      startDate.getFullYear() === endDate.getFullYear() &&
+      startDate.getMonth() === endDate.getMonth() &&
+      startDate.getDate() === endDate.getDate()
+
+    const label = sameDay
+      ? `${dateFormatter.format(startDate)} · ${timeFormatter.format(startDate)}–${timeFormatter.format(endDate)}`
+      : `${dateFormatter.format(startDate)} ${timeFormatter.format(startDate)} – ${dateFormatter.format(endDate)} ${timeFormatter.format(endDate)}`
+
+    return {
+      key: `${slot.startMs}-${slot.endMs}`,
+      startMs: slot.startMs,
+      endMs: slot.endMs,
+      label
+    }
+  })
+})
+
+const hasSlotOverlap = computed(() => {
+  if (!busySlots.value.length || !form.scheduledStart) return false
+  const startMs = Date.parse(form.scheduledStart)
+  if (!Number.isFinite(startMs)) return false
+  const endMs = startMs + Number(form.durationMinutes || 60) * 60 * 1000
+  return busySlots.value.some(
+    (slot) => startMs < slot.endMs && endMs > slot.startMs
+  )
+})
+
+let latestAvailabilityRequest = 0
+
+const loadAvailability = async (teacherId) => {
+  if (!teacherId) return
+  const requestId = ++latestAvailabilityRequest
+  availabilityStatus.value = 'loading'
+  try {
+    const response = await request({
+      method: 'GET',
+      url: `/teachers/${teacherId}/availability`,
+      suppressGlobalError: true
+    })
+    if (requestId !== latestAvailabilityRequest) return
+    const payload = response?.data?.data ?? response?.data
+    const rawSlots = Array.isArray(payload?.busySlots)
+      ? payload.busySlots
+      : Array.isArray(payload)
+        ? payload
+        : []
+    const nowMs = Date.now()
+    busySlots.value = rawSlots
+      .map((slot) => ({
+        startMs: Date.parse(slot?.start),
+        endMs: Date.parse(slot?.end)
+      }))
+      .filter(
+        (slot) =>
+          Number.isFinite(slot.startMs) &&
+          Number.isFinite(slot.endMs) &&
+          slot.endMs > slot.startMs &&
+          slot.endMs > nowMs
+      )
+      .sort((a, b) => a.startMs - b.startMs)
+      .slice(0, 8)
+    availabilityStatus.value = 'ready'
+  } catch {
+    if (requestId !== latestAvailabilityRequest) return
+    busySlots.value = []
+    availabilityStatus.value = 'unavailable'
+  }
+}
+
 const resetBooking = () => {
   const selected = courses.value.find(
     (course) => course.id === route.query.courseId
@@ -189,6 +322,7 @@ const openBooking = () => {
   if (!teacher.value || submitting.value) return
   resetBooking()
   bookingVisible.value = true
+  loadAvailability(teacher.value.id)
 }
 
 const bookingIntentTarget = () =>
@@ -283,10 +417,31 @@ const submitBooking = async () => {
     })
     bookingState.value = 'success'
   } catch (error) {
-    bookingError.value =
-      Number(error?.response?.status) === 409
-        ? t('public.booking.errors.conflict')
-        : t('public.booking.errors.submitFailed')
+    const httpStatus = Number(error?.response?.status)
+    const serverMsg = String(error?.response?.data?.msg || '').trim()
+
+    if (httpStatus === 409) {
+      if (
+        serverMsg.includes('尚未通过平台认证') ||
+        /not verified|unverified/i.test(serverMsg)
+      ) {
+        bookingError.value = localT('errors.unverified')
+      } else {
+        bookingError.value = t('public.booking.errors.conflict')
+        loadAvailability(teacher.value.id)
+      }
+    } else if (httpStatus === 400 || httpStatus === 422) {
+      bookingError.value =
+        locale.value === 'zh' && serverMsg
+          ? serverMsg
+          : localT('errors.validation')
+    } else if (httpStatus === 429) {
+      bookingError.value = localT('errors.rateLimited')
+    } else if (httpStatus === 401) {
+      bookingError.value = localT('errors.sessionExpired')
+    } else {
+      bookingError.value = t('public.booking.errors.submitFailed')
+    }
   } finally {
     submitting.value = false
   }
@@ -569,6 +724,8 @@ watchEffect(() => {
       :close-on-backdrop="false"
       :cancel-text="bookingCancelLabel"
       :confirm-text="bookingConfirmLabel"
+      :confirm-disabled="submitting"
+      :cancel-disabled="submitting"
       @close="closeBooking"
       @confirm="handleBookingConfirm"
     >
@@ -621,6 +778,44 @@ watchEffect(() => {
               <p>{{ t('public.booking.confirmationNotice') }}</p>
               <p>{{ t('public.booking.noChargeNotice') }}</p>
             </div>
+
+            <section
+              v-if="
+                availabilityStatus !== 'unavailable' &&
+                availabilityStatus !== 'idle'
+              "
+              class="booking-availability"
+              aria-live="polite"
+            >
+              <div class="booking-availability__header">
+                <strong>{{ localT('availability.title') }}</strong>
+                <span v-if="availabilityStatus === 'loading'">{{
+                  localT('availability.loading')
+                }}</span>
+              </div>
+              <ul
+                v-if="formattedBusySlots.length"
+                class="booking-availability__list"
+              >
+                <li v-for="slot in formattedBusySlots" :key="slot.key">
+                  {{ slot.label }}
+                </li>
+              </ul>
+              <p
+                v-if="
+                  availabilityStatus === 'ready' && !formattedBusySlots.length
+                "
+                class="booking-availability__note"
+              >
+                {{ localT('availability.empty') }}
+              </p>
+              <p
+                v-else-if="formattedBusySlots.length"
+                class="booking-availability__note"
+              >
+                {{ localT('availability.hint') }}
+              </p>
+            </section>
 
             <label class="booking-field" for="booking-course">
               <span>{{ t('public.booking.courseLabel') }}</span>
@@ -676,6 +871,14 @@ watchEffect(() => {
                   })
                 }}
               </small>
+              <p
+                v-if="hasSlotOverlap"
+                class="booking-form__overlap"
+                role="status"
+                aria-live="polite"
+              >
+                {{ localT('availability.overlapWarning') }}
+              </p>
             </label>
 
             <fieldset class="booking-duration" :disabled="submitting">
@@ -853,7 +1056,7 @@ watchEffect(() => {
 .teacher-profile__title,
 .teacher-profile__school {
   margin: 0.5rem 0 0;
-  color: rgba(255, 255, 255, 0.72);
+  color: rgba(255, 255, 255, 0.85);
 }
 
 .teacher-profile__school {
@@ -869,9 +1072,9 @@ watchEffect(() => {
 
 .teacher-profile__tags span {
   padding: 0.4rem 0.7rem;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.25);
   border-radius: 999px;
-  color: rgba(255, 255, 255, 0.82);
+  color: rgba(255, 255, 255, 0.9);
   font-size: 0.75rem;
 }
 
@@ -912,6 +1115,14 @@ watchEffect(() => {
   font-weight: 780;
   text-decoration: none;
   background: var(--public-vermilion);
+  transition:
+    background-color var(--transition-fast, 160ms ease),
+    transform var(--transition-fast, 160ms ease);
+}
+
+.booking-panel > .booking-cta:hover {
+  background: #9c382a;
+  transform: translateY(-1px);
 }
 
 .booking-panel ul {
@@ -920,7 +1131,7 @@ watchEffect(() => {
   padding: 0;
   gap: 0.45rem;
   color: var(--public-muted);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   line-height: 1.5;
   list-style: none;
 }
@@ -949,7 +1160,7 @@ watchEffect(() => {
 .detail-eyebrow {
   margin: 0;
   color: var(--public-vermilion);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 820;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -994,7 +1205,7 @@ watchEffect(() => {
 
 .teacher-story__facts dt {
   color: var(--public-muted);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
 }
 
 .teacher-story__facts dd {
@@ -1012,7 +1223,7 @@ watchEffect(() => {
 }
 
 .teacher-method > p:last-child {
-  color: rgba(255, 255, 255, 0.7);
+  color: rgba(255, 255, 255, 0.86);
 }
 
 .teacher-method__list {
@@ -1143,6 +1354,68 @@ watchEffect(() => {
   content: '✓';
 }
 
+.booking-availability {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--public-line);
+  border-radius: var(--public-radius-md);
+  background: var(--color-paper, #f5f1e8);
+}
+
+.booking-availability__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.78rem;
+}
+
+.booking-availability__header span {
+  color: var(--public-muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.booking-availability__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.booking-availability__list li {
+  padding: 0.28rem 0.65rem;
+  border: 1px solid
+    color-mix(in srgb, var(--public-vermilion) 28%, var(--public-line));
+  border-radius: 999px;
+  color: var(--public-ink);
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: var(--public-surface);
+}
+
+.booking-availability__note {
+  margin: 0;
+  color: var(--public-muted);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.booking-form__overlap {
+  margin: 0.2rem 0 0;
+  padding: 0.55rem 0.75rem;
+  border-left: 3px solid var(--public-gold);
+  border-radius: var(--public-radius-sm);
+  color: var(--color-gold-ink, #7d5b1a);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.5;
+  background: color-mix(in srgb, var(--public-gold) 12%, transparent);
+}
+
 .booking-field {
   display: grid;
   gap: 0.45rem;
@@ -1185,7 +1458,7 @@ watchEffect(() => {
 
 .booking-field small {
   color: var(--public-muted);
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 500;
   line-height: 1.5;
 }
@@ -1227,7 +1500,7 @@ watchEffect(() => {
   border: 1px solid var(--public-line);
   border-radius: 999px;
   color: var(--public-muted);
-  font-size: 0.73rem;
+  font-size: 0.75rem;
   font-weight: 700;
 }
 
@@ -1302,7 +1575,7 @@ watchEffect(() => {
 
 .booking-success dt {
   color: var(--public-muted);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 
 .booking-success dd {

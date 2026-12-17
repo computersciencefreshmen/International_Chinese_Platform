@@ -11,7 +11,34 @@ import { useStudentStore, useUserStore } from '@/stores'
 const emit = defineEmits(['switch-to-login'])
 const route = useRoute()
 const router = useRouter()
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const { t: localT } = useI18n({
+  inheritLocale: true,
+  useScope: 'local',
+  messages: {
+    zh: {
+      errors: {
+        emailRegistered: '该邮箱已注册对应角色账号，请直接登录或更换邮箱。',
+        codeRateLimited: '验证码发送过于频繁，请稍后再试。',
+        codeOrValidation:
+          '注册信息或验证码无效，请返回核对邮箱与验证码后重试。',
+        registerRateLimited: '提交过于频繁，请稍候片刻再试。'
+      }
+    },
+    en: {
+      errors: {
+        emailRegistered:
+          'This email is already registered for that role. Sign in instead or use another email.',
+        codeRateLimited:
+          'Too many verification code requests. Please wait a moment and try again.',
+        codeOrValidation:
+          'Some registration details or the verification code are invalid or expired. Check Step 1 and try again.',
+        registerRateLimited:
+          'Too many registration attempts. Please wait a moment and try again.'
+      }
+    }
+  }
+})
 const studentStore = useStudentStore()
 const userStore = useUserStore()
 
@@ -111,6 +138,7 @@ const memberErrors = ref({
   age: ''
 })
 const profileErrors = ref({ level: '', teacherReview: '' })
+const submitError = ref('')
 
 const steps = [
   { number: 1, key: 'auth.register.steps.account' },
@@ -260,10 +288,12 @@ watch(
   () => {
     sentEmail.value = ''
     credentials.value.code = ''
+    submitError.value = ''
   }
 )
 
 watch(currentStep, async () => {
+  submitError.value = ''
   await nextTick()
   stepHeading.value?.focus()
 })
@@ -305,8 +335,26 @@ const requestVerificationCode = async () => {
     }
     return true
   } catch (error) {
-    if (!error.messageShown) {
-      ElMessage.error(t('auth.errors.codeSendFailed'))
+    const statusCode = Number(error?.response?.status)
+    const serverMsg = String(error?.response?.data?.msg || '').trim()
+    let message = t('auth.errors.codeSendFailed')
+
+    if (statusCode === 409) {
+      message = localT('errors.emailRegistered')
+    } else if (statusCode === 429) {
+      message = localT('errors.codeRateLimited')
+    } else if (
+      statusCode >= 400 &&
+      statusCode < 500 &&
+      locale.value === 'zh' &&
+      serverMsg
+    ) {
+      message = serverMsg
+    }
+
+    credentialErrors.value.email = message
+    if (!error?.messageShown) {
+      ElMessage.error(message)
     }
     return false
   }
@@ -393,6 +441,7 @@ const previousStep = () => {
 }
 
 const handleRegister = async () => {
+  submitError.value = ''
   if (!validateFinalStep() || isSubmitting.value) return
 
   isSubmitting.value = true
@@ -433,12 +482,33 @@ const handleRegister = async () => {
       await router.replace(roleRoutes[profile.role] || '/')
     }
   } catch (error) {
-    if (!error.messageShown) {
-      ElMessage.error(
-        error.message === t('auth.errors.invalidProfile')
-          ? error.message
-          : t('auth.errors.registerFailed')
-      )
+    const statusCode = Number(error?.response?.status)
+    const serverMsg = String(error?.response?.data?.msg || '').trim()
+    let message = t('auth.errors.registerFailed')
+
+    if (error?.message === t('auth.errors.invalidProfile')) {
+      message = error.message
+    } else if (statusCode === 409) {
+      message = localT('errors.emailRegistered')
+    } else if (statusCode === 429) {
+      message = localT('errors.registerRateLimited')
+    } else if (statusCode === 400 || statusCode === 422) {
+      message =
+        locale.value === 'zh' && serverMsg
+          ? serverMsg
+          : localT('errors.codeOrValidation')
+    } else if (
+      statusCode >= 400 &&
+      statusCode < 500 &&
+      locale.value === 'zh' &&
+      serverMsg
+    ) {
+      message = serverMsg
+    }
+
+    submitError.value = message
+    if (!error?.messageShown) {
+      ElMessage.error(message)
     }
   } finally {
     isSubmitting.value = false
@@ -579,13 +649,19 @@ const handleRegister = async () => {
             <input v-model="agreedToTerms" type="checkbox" required />
             <span>
               {{ t('auth.register.agreePrefix') }}
-              <RouterLink to="/legal/terms" target="_blank">{{
-                t('auth.terms')
-              }}</RouterLink>
+              <RouterLink
+                to="/legal/terms"
+                target="_blank"
+                rel="noopener noreferrer"
+                >{{ t('auth.terms') }}</RouterLink
+              >
               {{ t('auth.register.and') }}
-              <RouterLink to="/legal/privacy" target="_blank">{{
-                t('auth.privacy')
-              }}</RouterLink>
+              <RouterLink
+                to="/legal/privacy"
+                target="_blank"
+                rel="noopener noreferrer"
+                >{{ t('auth.privacy') }}</RouterLink
+              >
             </span>
           </label>
           <p v-if="credentialErrors.terms" class="inline-error" role="alert">
@@ -753,6 +829,15 @@ const handleRegister = async () => {
         </div>
       </Transition>
 
+      <p
+        v-if="submitError"
+        class="inline-error submit-error"
+        role="alert"
+        aria-live="assertive"
+      >
+        {{ submitError }}
+      </p>
+
       <div class="wizard-actions">
         <MyButton
           v-if="currentStep > 1"
@@ -797,7 +882,7 @@ const handleRegister = async () => {
 .register-heading > p {
   margin: 0 0 10px;
   color: #b64738;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 750;
   letter-spacing: 0.17em;
   text-transform: uppercase;
@@ -813,7 +898,7 @@ const handleRegister = async () => {
 .register-heading > span {
   display: block;
   margin-top: 7px;
-  color: #62757a;
+  color: var(--color-ink-muted, #435658);
   line-height: 1.6;
 }
 
@@ -830,8 +915,8 @@ const handleRegister = async () => {
   display: grid;
   justify-items: center;
   gap: 6px;
-  color: #56696b;
-  font-size: 0.7rem;
+  color: var(--color-ink-muted, #435658);
+  font-size: 0.75rem;
   text-align: center;
 }
 
@@ -905,7 +990,7 @@ const handleRegister = async () => {
 
 .step-heading p {
   margin: 5px 0 0;
-  color: #62757a;
+  color: var(--color-ink-muted, #435658);
   font-size: 0.875rem;
   line-height: 1.55;
 }
@@ -977,8 +1062,8 @@ const handleRegister = async () => {
 
 .registration-role-grid small,
 .level-grid small {
-  color: #566b70;
-  font-size: 0.7rem;
+  color: var(--color-ink-muted, #435658);
+  font-size: 0.75rem;
   line-height: 1.4;
 }
 
@@ -1039,7 +1124,7 @@ const handleRegister = async () => {
   border-radius: 50%;
   color: #fffdf7;
   background: #2f746b;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 750;
 }
 
@@ -1053,7 +1138,7 @@ const handleRegister = async () => {
 .code-notice small {
   display: block;
   margin-top: 2px;
-  color: #62757a;
+  color: var(--color-ink-muted, #435658);
 }
 
 .terms-check,
@@ -1088,6 +1173,16 @@ const handleRegister = async () => {
   margin: 7px 0 0;
   color: #9f352b;
   font-size: 0.8rem;
+}
+
+.submit-error {
+  margin: 18px 0 0;
+  padding: 10px 12px;
+  border-left: 3px solid var(--color-cinnabar, #b64738);
+  border-radius: 0 8px 8px 0;
+  background: var(--color-danger-soft, #f8e9e5);
+  font-size: 0.84rem;
+  line-height: 1.5;
 }
 
 .level-grid {
@@ -1129,13 +1224,13 @@ const handleRegister = async () => {
 
 .textarea-field small {
   justify-self: end;
-  color: #7a898c;
+  color: var(--color-ink-muted, #435658);
   font-weight: 400;
 }
 
 .certificate-fieldset > p {
   margin: -3px 0 14px;
-  color: #62757a;
+  color: var(--color-ink-muted, #435658);
   font-size: 0.8rem;
   line-height: 1.55;
 }
@@ -1187,7 +1282,7 @@ const handleRegister = async () => {
 
 .login-switch {
   margin: 24px 0 0;
-  color: #62757a;
+  color: var(--color-ink-muted, #435658);
   text-align: center;
   font-size: 0.88rem;
 }
@@ -1229,7 +1324,7 @@ const handleRegister = async () => {
   }
 
   .stepper li b {
-    font-size: 0.64rem;
+    font-size: 0.75rem;
   }
 
   .wizard-actions :deep(.app-button) {

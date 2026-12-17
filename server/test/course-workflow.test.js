@@ -577,6 +577,11 @@ test('course workflow enforces ownership and closes the reject-revise-approve lo
   })
   assert.equal(metrics.statusCode, 200)
   assert.equal(metrics.json().data.users.total, 4)
+  assert.deepEqual(metrics.json().data.teachers, {
+    total: 2,
+    verified: 2,
+    pendingVerification: 0
+  })
   assert.equal(metrics.json().data.courses.total, 1)
   assert.equal(metrics.json().data.courses.published, 1)
   assert.equal(metrics.json().data.reviews.total, 2)
@@ -690,4 +695,269 @@ test('public course endpoints ignore stale session cookies, clear them, and supp
   const allIds = allQueue.json().data.items.map((item) => item.course.id)
   assert.ok(allIds.includes(courseId))
   assert.ok(allIds.includes(draftCourseId))
+})
+
+test('courses can be archived when published and deleted safely when unreferenced draft or rejected', async (t) => {
+  const { app, db, accounts, now } = await createCourseTestApp(t)
+  const coverFileId = await addFile(db, accounts.teacher.id, 'course_cover')
+
+  const draftResponse = await app.inject({
+    method: 'POST',
+    url: '/api/v1/courses',
+    headers: accounts.teacher.headers,
+    payload: {
+      title: '可归档与可删除测试课程',
+      coverFileId
+    }
+  })
+  assert.equal(draftResponse.statusCode, 201)
+  const courseId = draftResponse.json().data.id
+
+  const archiveDraft = await app.inject({
+    method: 'POST',
+    url: `/api/v1/courses/${courseId}/archive`,
+    headers: accounts.teacher.headers
+  })
+  assert.equal(archiveDraft.statusCode, 409)
+
+  assert.equal(
+    (
+      await app.inject({
+        method: 'POST',
+        url: `/api/v1/courses/${courseId}/submit`,
+        headers: accounts.teacher.headers
+      })
+    ).statusCode,
+    200
+  )
+  assert.equal(
+    (
+      await app.inject({
+        method: 'POST',
+        url: `/api/v1/admin/course-reviews/${courseId}`,
+        headers: accounts.administrator.headers,
+        payload: { action: 'approve', note: '批准发布' }
+      })
+    ).statusCode,
+    200
+  )
+
+  const deletePublished = await app.inject({
+    method: 'DELETE',
+    url: `/api/v1/courses/${courseId}`,
+    headers: accounts.teacher.headers
+  })
+  assert.equal(deletePublished.statusCode, 409)
+
+  for (const forbiddenActor of [accounts.otherTeacher, accounts.student]) {
+    const forbiddenArchive = await app.inject({
+      method: 'POST',
+      url: `/api/v1/courses/${courseId}/archive`,
+      headers: forbiddenActor.headers
+    })
+    assert.equal(forbiddenArchive.statusCode, 403)
+  }
+
+  const teacherArchived = await app.inject({
+    method: 'POST',
+    url: `/api/v1/courses/${courseId}/archive`,
+    headers: accounts.teacher.headers
+  })
+  assert.equal(teacherArchived.statusCode, 200)
+  assert.equal(teacherArchived.json().data.course.status, 'archived')
+  assert.equal(teacherArchived.json().data.course.publishedAt, null)
+
+  const adminArchiveAlreadyArchived = await app.inject({
+    method: 'POST',
+    url: `/api/v1/courses/${courseId}/archive`,
+    headers: accounts.administrator.headers
+  })
+  assert.equal(adminArchiveAlreadyArchived.statusCode, 409)
+
+  // Admin can archive a published course directly
+  const adminTarget = await app.inject({
+    method: 'POST',
+    url: '/api/v1/courses',
+    headers: accounts.teacher.headers,
+    payload: { title: '管理员归档测试课程' }
+  })
+  const adminTargetId = adminTarget.json().data.id
+  await app.inject({
+    method: 'POST',
+    url: `/api/v1/courses/${adminTargetId}/submit`,
+    headers: accounts.teacher.headers
+  })
+  await app.inject({
+    method: 'POST',
+    url: `/api/v1/admin/course-reviews/${adminTargetId}`,
+    headers: accounts.administrator.headers,
+    payload: { action: 'approve' }
+  })
+  const adminArchived = await app.inject({
+    method: 'POST',
+    url: `/api/v1/courses/${adminTargetId}/archive`,
+    headers: accounts.administrator.headers
+  })
+  assert.equal(adminArchived.statusCode, 200)
+  assert.equal(adminArchived.json().data.course.status, 'archived')
+
+  // Draft deletion with cover_file_id and RBAC checks
+  const deletableDraft = await app.inject({
+    method: 'POST',
+    url: '/api/v1/courses',
+    headers: accounts.teacher.headers,
+    payload: {
+      title: '带封面的草稿课程',
+      coverFileId
+    }
+  })
+  assert.equal(deletableDraft.statusCode, 201)
+  const deletableDraftId = deletableDraft.json().data.id
+
+  for (const forbiddenActor of [
+    accounts.otherTeacher,
+    accounts.student,
+    accounts.administrator
+  ]) {
+    const forbiddenDelete = await app.inject({
+      method: 'DELETE',
+      url: `/api/v1/courses/${deletableDraftId}`,
+      headers: forbiddenActor.headers
+    })
+    assert.equal(forbiddenDelete.statusCode, 403)
+  }
+
+  const deletedDraft = await app.inject({
+    method: 'DELETE',
+    url: `/api/v1/courses/${deletableDraftId}`,
+    headers: accounts.teacher.headers
+  })
+  assert.equal(deletedDraft.statusCode, 200)
+  assert.equal(deletedDraft.json().data.deletedId, deletableDraftId)
+  assert.equal(
+    (
+      await db
+        .prepare('SELECT COUNT(*) AS count FROM courses WHERE id = ?')
+        .get(deletableDraftId)
+    ).count,
+    0
+  )
+  assert.equal(
+    (
+      await db
+        .prepare('SELECT COUNT(*) AS count FROM files WHERE id = ?')
+        .get(coverFileId)
+    ).count,
+    1
+  )
+
+  // Rejected course can also be deleted unless linked appointments/assignments exist
+  const referencedCourse = await app.inject({
+    method: 'POST',
+    url: '/api/v1/courses',
+    headers: accounts.teacher.headers,
+    payload: { title: '有关联预约的驳回课程' }
+  })
+  const referencedCourseId = referencedCourse.json().data.id
+  await app.inject({
+    method: 'POST',
+    url: `/api/v1/courses/${referencedCourseId}/submit`,
+    headers: accounts.teacher.headers
+  })
+  await app.inject({
+    method: 'POST',
+    url: `/api/v1/admin/course-reviews/${referencedCourseId}`,
+    headers: accounts.administrator.headers,
+    payload: { action: 'reject', note: '需要修改' }
+  })
+
+  await db
+    .prepare(
+      `INSERT INTO appointments (
+        id, student_id, teacher_id, course_id, scheduled_start, scheduled_end,
+        topic, status
+      ) VALUES (?, ?, ?, ?, ?, ?, '关联预约', 'pending')`
+    )
+    .run(
+      randomUUID(),
+      accounts.student.id,
+      accounts.teacher.id,
+      referencedCourseId,
+      now,
+      new Date(Date.now() + 3600_000).toISOString()
+    )
+
+  const deleteWithAppointment = await app.inject({
+    method: 'DELETE',
+    url: `/api/v1/courses/${referencedCourseId}`,
+    headers: accounts.teacher.headers
+  })
+  assert.equal(deleteWithAppointment.statusCode, 409)
+
+  const assignmentBlockedCourse = await app.inject({
+    method: 'POST',
+    url: '/api/v1/courses',
+    headers: accounts.teacher.headers,
+    payload: { title: '有关联作业的草稿课程' }
+  })
+  const assignmentBlockedId = assignmentBlockedCourse.json().data.id
+  await db
+    .prepare(
+      `INSERT INTO assignments (
+        id, course_id, teacher_id, title, instructions, max_score, status
+      ) VALUES (?, ?, ?, '关联作业', '', 100, 'draft')`
+    )
+    .run(randomUUID(), assignmentBlockedId, accounts.teacher.id)
+
+  const deleteWithAssignment = await app.inject({
+    method: 'DELETE',
+    url: `/api/v1/courses/${assignmentBlockedId}`,
+    headers: accounts.teacher.headers
+  })
+  assert.equal(deleteWithAssignment.statusCode, 409)
+
+  const cleanRejected = await app.inject({
+    method: 'POST',
+    url: '/api/v1/courses',
+    headers: accounts.teacher.headers,
+    payload: { title: '无关联的驳回课程' }
+  })
+  const cleanRejectedId = cleanRejected.json().data.id
+  await app.inject({
+    method: 'POST',
+    url: `/api/v1/courses/${cleanRejectedId}/submit`,
+    headers: accounts.teacher.headers
+  })
+  await app.inject({
+    method: 'POST',
+    url: `/api/v1/admin/course-reviews/${cleanRejectedId}`,
+    headers: accounts.administrator.headers,
+    payload: { action: 'reject', note: '暂不发布' }
+  })
+  const deletedRejected = await app.inject({
+    method: 'DELETE',
+    url: `/api/v1/courses/${cleanRejectedId}`,
+    headers: accounts.teacher.headers
+  })
+  assert.equal(deletedRejected.statusCode, 200)
+  assert.equal(deletedRejected.json().data.deletedId, cleanRejectedId)
+})
+
+test('GET /api/v1/admin/metrics reports verified and pendingVerification active teachers', async (t) => {
+  const { app, db, accounts } = await createCourseTestApp(t)
+  await db
+    .prepare('UPDATE teacher_profiles SET verified_at = NULL WHERE user_id = ?')
+    .run(accounts.otherTeacher.id)
+
+  const metrics = await app.inject({
+    method: 'GET',
+    url: '/api/v1/admin/metrics',
+    headers: accounts.administrator.headers
+  })
+  assert.equal(metrics.statusCode, 200)
+  assert.deepEqual(metrics.json().data.teachers, {
+    total: 2,
+    verified: 1,
+    pendingVerification: 1
+  })
 })

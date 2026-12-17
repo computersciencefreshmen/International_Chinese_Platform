@@ -81,11 +81,11 @@ defineProps({
 }
 
 .brand-mark__wordmark small {
-  color: var(--color-muted, #62757a);
+  color: var(--color-muted, #53696b);
   font-family: var(--font-body, sans-serif);
-  font-size: 0.5rem;
+  font-size: 0.75rem;
   font-weight: 700;
-  letter-spacing: 0.13em;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   white-space: nowrap;
 }

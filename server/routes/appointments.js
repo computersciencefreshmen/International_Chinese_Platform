@@ -2,6 +2,8 @@ import { randomBytes, randomUUID } from 'node:crypto'
 
 import { z } from 'zod'
 
+import { notifyClassroomClosed } from '../lib/classroom-sync.js'
+
 const identifierSchema = z.string().trim().uuid('ID 格式不正确')
 const idParamsSchema = z.object({ id: identifierSchema }).strict()
 const CLASSROOM_JOIN_EARLY_MS = 30 * 60 * 1000
@@ -544,7 +546,7 @@ export async function appointmentRoutes(app) {
 
       const respond = db.transaction(async () => {
         const appointment = await db
-          .prepare('SELECT * FROM appointments WHERE id = ? LIMIT 1')
+          .prepare('SELECT * FROM appointments WHERE id = ? LIMIT 1 FOR UPDATE')
           .get(appointmentId)
 
         if (!appointment) {
@@ -745,7 +747,7 @@ export async function appointmentRoutes(app) {
 
       const cancel = db.transaction(async () => {
         const appointment = await db
-          .prepare('SELECT * FROM appointments WHERE id = ? LIMIT 1')
+          .prepare('SELECT * FROM appointments WHERE id = ? LIMIT 1 FOR UPDATE')
           .get(paramsResult.data.id)
         if (!appointment) {
           return { error: 'NOT_FOUND' }
@@ -776,16 +778,17 @@ export async function appointmentRoutes(app) {
           return { error: 'INVALID_STATE' }
         }
 
-        await db
+        const closedClassroom = await db
           .prepare(
             `UPDATE classrooms
            SET status = 'closed',
                opened_at = COALESCE(opened_at, ?),
                closed_at = ?,
                updated_at = ?
-           WHERE appointment_id = ? AND status <> 'closed'`
+           WHERE appointment_id = ? AND status <> 'closed'
+           RETURNING id`
           )
-          .run(timestamp, timestamp, timestamp, appointment.id)
+          .get(timestamp, timestamp, timestamp, appointment.id)
 
         const otherParticipantId =
           role === 'student' ? appointment.teacher_id : appointment.student_id
@@ -807,7 +810,11 @@ export async function appointmentRoutes(app) {
           }
         })
 
-        return { appointmentId: appointment.id }
+        return {
+          appointmentId: appointment.id,
+          closedClassroomId: closedClassroom?.id ?? null,
+          closedAt: timestamp
+        }
       })
 
       const outcome = await cancel()
@@ -820,6 +827,13 @@ export async function appointmentRoutes(app) {
       if (outcome.error === 'INVALID_STATE') {
         return responseError(reply, 409, '当前预约状态不能取消', {
           status: outcome.status ?? null
+        })
+      }
+
+      if (outcome.closedClassroomId) {
+        notifyClassroomClosed(db, outcome.closedClassroomId, {
+          reason: 'cancelled',
+          closedAt: outcome.closedAt
         })
       }
 
@@ -850,7 +864,8 @@ export async function appointmentRoutes(app) {
             FROM classrooms AS classroom
             INNER JOIN appointments AS a ON a.id = classroom.appointment_id
             WHERE classroom.id = ?
-            LIMIT 1`
+            LIMIT 1
+            FOR UPDATE OF classroom, a`
           )
           .get(paramsResult.data.id)
 
@@ -921,7 +936,11 @@ export async function appointmentRoutes(app) {
           }
         })
 
-        return { appointmentId: classroom.id }
+        return {
+          appointmentId: classroom.id,
+          classroomId: classroom.classroom_id,
+          closedAt: timestamp
+        }
       })
 
       let outcome
@@ -950,6 +969,11 @@ export async function appointmentRoutes(app) {
           classroomStatus: outcome.classroomStatus
         })
       }
+
+      notifyClassroomClosed(db, outcome.classroomId, {
+        reason: 'completed',
+        closedAt: outcome.closedAt
+      })
 
       return responseData(
         reply,

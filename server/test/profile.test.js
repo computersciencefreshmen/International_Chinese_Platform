@@ -105,6 +105,7 @@ test('teacher can read and update professional profile fields atomically', async
     '商务中文'
   ])
   assert.equal(updated.json().data.teacherProfile.verifiedAt, null)
+  assert.equal(updated.json().data.verificationReset, true)
   assert.equal(
     (
       await db
@@ -150,8 +151,8 @@ test('student cannot write teacher profile fields', async (t) => {
   )
 })
 
-test('profile avatarUrl rejects dangerous schemes and allows https or internal file routes', async (t) => {
-  const { app, users } = await createTestApp(t)
+test('profile avatarUrl rejects dangerous schemes and allows https or owned avatar file routes', async (t) => {
+  const { app, db, users } = await createTestApp(t)
   const headers = authorization(users.student.token)
 
   for (const unsafeUrl of [
@@ -171,8 +172,22 @@ test('profile avatarUrl rejects dangerous schemes and allows https or internal f
     assert.equal(rejected.statusCode, 400, unsafeUrl)
   }
 
-  const fileAvatar =
-    '/api/v1/files/00000000-0000-4000-8000-000000000099/content'
+  const ownedAvatarId = randomUUID()
+  await db
+    .prepare(
+      `INSERT INTO files (
+        id, owner_id, storage_key, original_name, mime_type,
+        size_bytes, sha256, category
+      ) VALUES (?, ?, ?, 'avatar.png', 'image/png', 128, ?, 'avatar')`
+    )
+    .run(
+      ownedAvatarId,
+      users.student.id,
+      `files/${users.student.id}/${ownedAvatarId}`,
+      'a'.repeat(64)
+    )
+
+  const fileAvatar = `/api/v1/files/${ownedAvatarId}/content`
   const relativeUpdate = await app.inject({
     method: 'PATCH',
     url: '/api/v1/me',
@@ -207,4 +222,199 @@ test('profile avatarUrl rejects dangerous schemes and allows https or internal f
     true
   )
   assert.equal(isSafeAvatarUrl(fileAvatar, { isProduction: true }), true)
+})
+
+test('PATCH /api/v1/me rejects missing, foreign-owned, or non-avatar file IDs in avatarUrl', async (t) => {
+  const { app, db, users } = await createTestApp(t)
+  const foreignAvatarId = randomUUID()
+  const wrongCategoryId = randomUUID()
+
+  await db
+    .prepare(
+      `INSERT INTO files (
+        id, owner_id, storage_key, original_name, mime_type,
+        size_bytes, sha256, category
+      ) VALUES (?, ?, ?, 'foreign.png', 'image/png', 128, ?, 'avatar')`
+    )
+    .run(
+      foreignAvatarId,
+      users.teacher.id,
+      `files/${users.teacher.id}/${foreignAvatarId}`,
+      'b'.repeat(64)
+    )
+
+  await db
+    .prepare(
+      `INSERT INTO files (
+        id, owner_id, storage_key, original_name, mime_type,
+        size_bytes, sha256, category
+      ) VALUES (?, ?, ?, 'cover.png', 'image/png', 128, ?, 'course_cover')`
+    )
+    .run(
+      wrongCategoryId,
+      users.student.id,
+      `files/${users.student.id}/${wrongCategoryId}`,
+      'c'.repeat(64)
+    )
+
+  const missingFile = await app.inject({
+    method: 'PATCH',
+    url: '/api/v1/me',
+    headers: authorization(users.student.token),
+    payload: { avatarUrl: `/api/v1/files/${randomUUID()}/content` }
+  })
+  assert.equal(missingFile.statusCode, 400)
+
+  const foreignFile = await app.inject({
+    method: 'PATCH',
+    url: '/api/v1/me',
+    headers: authorization(users.student.token),
+    payload: { avatarUrl: `/api/v1/files/${foreignAvatarId}/content` }
+  })
+  assert.equal(foreignFile.statusCode, 403)
+
+  const wrongCategory = await app.inject({
+    method: 'PATCH',
+    url: '/api/v1/me',
+    headers: authorization(users.student.token),
+    payload: { avatarUrl: `/api/v1/files/${wrongCategoryId}/content` }
+  })
+  assert.equal(wrongCategory.statusCode, 400)
+})
+
+test('cosmetic teacher updates keep verified_at while core credential updates reset it and notify active admins', async (t) => {
+  const { app, db, users } = await createTestApp(t)
+  const now = new Date().toISOString()
+  const activeAdminId = randomUUID()
+  const disabledAdminId = randomUUID()
+  const passwordHash = await hashPassword('ProfileAdmin123!')
+
+  for (const [id, email, status] of [
+    [activeAdminId, 'active-admin@profile.test', 'active'],
+    [disabledAdminId, 'disabled-admin@profile.test', 'disabled']
+  ]) {
+    await db
+      .prepare(
+        `INSERT INTO users (
+          id, email, password_hash, role, display_name, status, created_at, updated_at
+        ) VALUES (?, ?, ?, 'administrator', 'Admin', ?, ?, ?)`
+      )
+      .run(id, email, passwordHash, status, now, now)
+  }
+
+  const teacherAvatarId = randomUUID()
+  await db
+    .prepare(
+      `INSERT INTO files (
+        id, owner_id, storage_key, original_name, mime_type,
+        size_bytes, sha256, category
+      ) VALUES (?, ?, ?, 'teacher-avatar.png', 'image/png', 128, ?, 'avatar')`
+    )
+    .run(
+      teacherAvatarId,
+      users.teacher.id,
+      `files/${users.teacher.id}/${teacherAvatarId}`,
+      'd'.repeat(64)
+    )
+
+  const cosmetic = await app.inject({
+    method: 'PATCH',
+    url: '/api/v1/me',
+    headers: authorization(users.teacher.token),
+    payload: {
+      bio: '专注高效中文口语与文化交流。',
+      avatarUrl: `/api/v1/files/${teacherAvatarId}/content`,
+      teacherProfile: {
+        school: '初始学校',
+        title: '讲师',
+        experienceYears: 2,
+        certificates: [],
+        hourlyRateCents: 22000,
+        languages: ['中文', '英语', '法语'],
+        specialties: ['HSK', '口语']
+      }
+    }
+  })
+  assert.equal(cosmetic.statusCode, 200)
+  assert.equal(cosmetic.json().data.verificationReset, false)
+  assert.ok(cosmetic.json().data.teacherProfile.verifiedAt)
+  assert.equal(cosmetic.json().data.teacherProfile.hourlyRateCents, 22000)
+  assert.equal(
+    (
+      await db
+        .prepare(
+          "SELECT COUNT(*) AS count FROM notifications WHERE type = 'teacher.verification_requested'"
+        )
+        .get()
+    ).count,
+    0
+  )
+
+  for (const [label, patch] of [
+    ['certificates', { certificates: ['国际中文教师证书'] }],
+    ['title', { title: '高级讲师' }],
+    ['school', { school: '新学院' }],
+    ['experienceYears', { experienceYears: 8 }]
+  ]) {
+    await db
+      .prepare('UPDATE teacher_profiles SET verified_at = ? WHERE user_id = ?')
+      .run(now, users.teacher.id)
+
+    const resetResponse = await app.inject({
+      method: 'PATCH',
+      url: '/api/v1/me',
+      headers: authorization(users.teacher.token),
+      payload: { teacherProfile: patch }
+    })
+    assert.equal(resetResponse.statusCode, 200, label)
+    assert.equal(resetResponse.json().data.verificationReset, true, label)
+    assert.equal(
+      resetResponse.json().data.teacherProfile.verifiedAt,
+      null,
+      label
+    )
+  }
+
+  assert.equal(
+    (
+      await db
+        .prepare(
+          "SELECT COUNT(*) AS count FROM notifications WHERE user_id = ? AND type = 'teacher.verification_requested'"
+        )
+        .get(activeAdminId)
+    ).count,
+    4
+  )
+  assert.equal(
+    (
+      await db
+        .prepare(
+          "SELECT COUNT(*) AS count FROM notifications WHERE user_id = ? AND type = 'teacher.verification_requested'"
+        )
+        .get(disabledAdminId)
+    ).count,
+    0
+  )
+})
+
+test('PATCH /api/v1/me accepts HSK3 and native chineseLevel values cleanly', async (t) => {
+  const { app, users } = await createTestApp(t)
+
+  const hsk3 = await app.inject({
+    method: 'PATCH',
+    url: '/api/v1/me',
+    headers: authorization(users.student.token),
+    payload: { chineseLevel: 'HSK3' }
+  })
+  assert.equal(hsk3.statusCode, 200)
+  assert.equal(hsk3.json().data.chineseLevel, 'HSK3')
+
+  const native = await app.inject({
+    method: 'PATCH',
+    url: '/api/v1/me',
+    headers: authorization(users.teacher.token),
+    payload: { chineseLevel: 'native' }
+  })
+  assert.equal(native.statusCode, 200)
+  assert.equal(native.json().data.chineseLevel, 'native')
 })

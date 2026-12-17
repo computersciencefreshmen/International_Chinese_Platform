@@ -10,7 +10,7 @@ vi.mock('element-plus/es/components/message/index', () => ({
   }
 }))
 
-import request, { extractErrorMessage } from './request'
+import request, { extractApiError, extractErrorMessage } from './request'
 
 describe('request utility', () => {
   const originalAdapter = request.defaults.adapter
@@ -128,7 +128,7 @@ describe('request utility', () => {
     }
   })
 
-  it('surfaces network errors and shows feedback for non-401 failures', async () => {
+  it('surfaces network errors, 429, and 5xx failures while suppressing handled 4xx global toasts', async () => {
     const networkEvents = []
     const onNetworkError = (event) => networkEvents.push(event.detail)
     window.addEventListener('network:unavailable', onNetworkError)
@@ -139,6 +139,21 @@ describe('request utility', () => {
         err.config = config
         throw err
       }
+      if (config.url === '/conflict') {
+        const err = new Error('Conflict')
+        err.config = config
+        err.response = {
+          status: 409,
+          data: { code: 409, msg: '预约时间冲突' }
+        }
+        throw err
+      }
+      if (config.url === '/rate-limit') {
+        const err = new Error('Too Many Requests')
+        err.config = config
+        err.response = { status: 429, data: { code: 429, msg: '请求过多' } }
+        throw err
+      }
       const err = new Error('Server Error')
       err.config = config
       err.response = { status: 500, data: { code: 500, msg: 'Internal error' } }
@@ -147,16 +162,64 @@ describe('request utility', () => {
 
     try {
       await expect(request.get('/offline')).rejects.toMatchObject({
-        isNetworkError: true
+        isNetworkError: true,
+        messageShown: true
       })
       expect(networkEvents).toEqual([{ requestPath: '/offline' }])
+
+      for (const status of [400, 403, 404, 409, 422]) {
+        request.defaults.adapter = async (config) => {
+          const err = new Error('Client Error')
+          err.config = config
+          err.response = {
+            status,
+            data: { code: status, msg: '预约时间冲突' }
+          }
+          throw err
+        }
+        const caught = await request.get('/conflict').catch((err) => err)
+        expect(caught.response.status).toBe(status)
+        expect(caught.messageShown).toBeUndefined()
+      }
+      expect(elMessageErrorMock).toHaveBeenCalledTimes(1)
+
+      request.defaults.adapter = async (config) => {
+        if (config.url === '/rate-limit') {
+          const err = new Error('Too Many Requests')
+          err.config = config
+          err.response = { status: 429, data: { code: 429, msg: '请求过多' } }
+          throw err
+        }
+        const err = new Error('Server Error')
+        err.config = config
+        err.response = {
+          status: 500,
+          data: { code: 500, msg: 'Internal error' }
+        }
+        throw err
+      }
+
+      await expect(
+        request.get('/appointments', { suppressGlobalError: true })
+      ).rejects.toBeTruthy()
+      expect(elMessageErrorMock).toHaveBeenCalledTimes(1)
+
+      await expect(request.get('/rate-limit')).rejects.toMatchObject({
+        messageShown: true
+      })
 
       await expect(request.get('/appointments')).rejects.toMatchObject({
         messageShown: true
       })
       await vi.waitFor(() => {
-        expect(elMessageErrorMock).toHaveBeenCalledTimes(1)
+        expect(elMessageErrorMock).toHaveBeenCalledTimes(3)
       })
+
+      expect(
+        extractApiError({
+          response: { status: 409, data: { msg: '预约时间冲突' } }
+        })
+      ).toContain('conflicts')
     } finally {
       window.removeEventListener('network:unavailable', onNetworkError)
     }

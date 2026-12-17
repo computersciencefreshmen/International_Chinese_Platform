@@ -153,13 +153,14 @@ usePublicMeta('public.recovery.metaTitle', 'public.recovery.metaDescription')
 }
 
 .recovery-page__content {
+  min-width: 0;
   padding: clamp(2rem, 5vw, 4.5rem);
 }
 
 .recovery-page__content > p:first-child {
   margin: 0;
   color: var(--public-vermilion);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 820;
   letter-spacing: 0.17em;
   text-transform: uppercase;
@@ -263,7 +264,8 @@ usePublicMeta('public.recovery.metaTitle', 'public.recovery.metaDescription')
 .recovery-page__address {
   margin: 1rem 0 0 !important;
   color: var(--public-muted);
-  font-size: 0.75rem;
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
 }
 
 .recovery-page__address a {

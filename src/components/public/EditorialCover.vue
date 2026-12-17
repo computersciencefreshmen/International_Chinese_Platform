@@ -142,9 +142,9 @@ defineProps({
   position: absolute;
   right: 1rem;
   bottom: 0.9rem;
-  max-width: 42%;
+  max-width: 48%;
   overflow: hidden;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 750;
   letter-spacing: 0.08em;
   text-overflow: ellipsis;

@@ -34,6 +34,12 @@
         "createCourse": "Create a course",
         "courses": "Manage courses"
       },
+      "verification": {
+        "verifiedBadge": "Verified instructor",
+        "pendingTitle": "Teacher verification pending",
+        "pendingBody": "Your public profile and course publishing open to learners once an administrator verifies your credentials. You can prepare course drafts in the meantime.",
+        "manageProfile": "View verification profile"
+      },
       "profileTitle": "International Chinese teacher",
       "nextClass": "Next lesson · {topic}",
       "noNextClass": "No confirmed lesson yet",
@@ -138,7 +144,12 @@
         "enter": "Enter live classroom"
       },
       "dateUnavailable": "Time to be confirmed",
-      "paginationLabel": "Teaching request pages"
+      "paginationLabel": "Teaching request pages",
+      "verification": {
+        "pendingTitle": "Verification required before accepting requests",
+        "pendingBody": "Learners can only book verified instructors. Review your teaching credentials in your profile while verification is pending.",
+        "goToProfile": "Open profile"
+      }
     },
     "courses": {
       "eyebrow": "Course studio",
@@ -179,7 +190,23 @@
       "copySuccess": "Course ID copied.",
       "copyFailed": "Automatic copy is unavailable in this browser.",
       "dateUnavailable": "Not updated yet",
-      "paginationLabel": "Course pages"
+      "paginationLabel": "Course pages",
+      "actions": {
+        "archive": "Archive",
+        "delete": "Delete",
+        "archiveTitle": "Archive published course",
+        "archiveBody": "Archive “{title}”? It will be removed from public discovery while preserving existing bookings and assignments.",
+        "archiveConfirm": "Archive course",
+        "cancel": "Cancel",
+        "archivedSuccess": "Course archived",
+        "archiveFailed": "Could not archive course. Please try again.",
+        "deleteTitle": "Delete course",
+        "deleteBody": "Permanently delete “{title}”? This action cannot be undone.",
+        "deleteConfirm": "Delete course",
+        "deletedSuccess": "Course deleted",
+        "deleteBlocked": "This course already has bookings or assignments and cannot be deleted.",
+        "deleteFailed": "Could not delete course. Please try again."
+      }
     }
   },
   "accountOperations": {
@@ -364,12 +391,17 @@
       "closeAssignment": "Assignment could not be closed. Please try again.",
       "loadSubmissions": "Submissions could not be loaded. Please try again.",
       "scoreRange": "Score must be between 0 and {max}",
-      "gradeSubmission": "Grade could not be saved. Please try again."
+      "gradeSubmission": "Grade could not be saved. Please try again.",
+      "archiveCourse": "Course could not be archived. Please try again.",
+      "deleteCourse": "Course could not be deleted. Please try again.",
+      "deleteBlocked": "This course already has bookings or assignments and cannot be deleted."
     },
     "messages": {
       "courseSaved": "Course changes saved",
       "courseSubmitted": "Course submitted for review",
       "courseStatusUpdated": "Course status updated",
+      "courseArchived": "Course archived and removed from public listing",
+      "courseDeleted": "Course permanently deleted",
       "assignmentUpdated": "Assignment draft updated",
       "assignmentCreated": "Assignment draft created",
       "assignmentPublished": "Assignment published and synced with learners",
@@ -384,9 +416,18 @@
       "closeTitle": "Close assignment",
       "closeBody": "After closing “{title}”, learners cannot save or submit new answers, while existing submissions can still be graded.",
       "closeConfirm": "Close assignment",
-      "closeCancel": "Keep open"
+      "closeCancel": "Keep open",
+      "archiveTitle": "Archive published course",
+      "archiveBody": "Archive “{title}”? It will be removed from public discovery while preserving existing bookings and assignments.",
+      "archiveConfirm": "Archive course",
+      "archiveCancel": "Keep published",
+      "deleteTitle": "Delete course",
+      "deleteBody": "Permanently delete “{title}”? Draft content cannot be recovered.",
+      "deleteConfirm": "Delete course",
+      "deleteCancel": "Keep course"
     },
     "header": {
+      "courseFile": "COURSE FILE · {id}",
       "errorTitle": "Unable to open course",
       "backToList": "Back to list",
       "reload": "Reload",
@@ -399,6 +440,8 @@
       "reviewedAt": "Reviewed at {date}"
     },
     "overview": {
+      "coverKicker": "INTERNATIONAL CHINESE COURSE",
+      "kicker": "COURSE OVERVIEW",
       "noSummary": "No course summary provided yet",
       "noDescription": "No course details provided yet.",
       "category": "Category",
@@ -411,6 +454,7 @@
       "updatedAt": "Last updated"
     },
     "edit": {
+      "kicker": "EDIT COURSE",
       "reviseTitle": "Revise course from feedback",
       "draftTitle": "Edit course draft",
       "cancel": "Cancel editing",
@@ -424,6 +468,9 @@
       "description": "Course details"
     },
     "sidebar": {
+      "instructorKicker": "INSTRUCTOR",
+      "historyKicker": "STATUS HISTORY",
+      "archived": "Archived",
       "avatarFallback": "T",
       "teacherFallback": "Instructor",
       "titleFallback": "International Chinese teacher",
@@ -440,6 +487,7 @@
       "awaitingReview": "Awaiting review"
     },
     "assignments": {
+      "kicker": "ASSIGNMENT WORKFLOW",
       "title": "Assignments & grading",
       "subtitle": "Course ownership is verified server-side. Drafts stay private until published to learners.",
       "total": "All assignments",
@@ -481,6 +529,8 @@
       "unanswered": "No answer"
     },
     "editor": {
+      "kicker": "ASSIGNMENT BUILDER",
+      "questionSetKicker": "QUESTION SET",
       "editTitle": "Edit assignment draft",
       "createTitle": "Create assignment",
       "titleLabel": "Assignment title (required)",
@@ -513,6 +563,7 @@
       "questionPrefix": "Question {index}"
     },
     "submissions": {
+      "kicker": "SUBMISSION REVIEW",
       "fallbackTitle": "Submissions & grading",
       "loadErrorTitle": "Submissions could not be loaded",
       "validCount": "Submitted",
@@ -541,12 +592,16 @@
     "footer": {
       "rejectedTitle": "Resubmit once changes are complete",
       "draftTitle": "This course is still editable",
+      "publishedTitle": "This course is publicly listed",
+      "publishedHint": "Archive the course to remove it from public discovery while keeping existing bookings and assignments.",
       "editingHint": "Save your changes, or save and submit for review.",
       "viewHint": "Editing is locked while under administrator review.",
       "editCourse": "Edit course",
       "saveChanges": "Save changes",
       "saveAndResubmit": "Save & resubmit",
-      "submitForReview": "Submit for review"
+      "submitForReview": "Submit for review",
+      "archiveCourse": "Archive course",
+      "deleteCourse": "Delete course"
     }
   }
 }

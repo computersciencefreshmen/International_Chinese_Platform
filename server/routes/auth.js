@@ -51,7 +51,16 @@ function createRegisterSchema({ isProduction = false } = {}) {
     region: z.string().trim().max(120).nullable().optional(),
     age: z.coerce.number().int().min(6).max(120).nullable().optional(),
     chineseLevel: z
-      .enum(['beginner', 'HSK1', 'HSK2', 'HSK3', 'HSK4', 'HSK5', 'HSK6'])
+      .enum([
+        'beginner',
+        'HSK1',
+        'HSK2',
+        'HSK3',
+        'HSK4',
+        'HSK5',
+        'HSK6',
+        'native'
+      ])
       .nullable()
       .optional(),
     bio: z.string().trim().max(500).optional(),

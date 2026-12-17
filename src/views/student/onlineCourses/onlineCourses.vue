@@ -9,6 +9,20 @@ import { getCourse, getCourses } from '@/api/platform'
 
 const router = useRouter()
 const { locale, t } = useI18n()
+const { t: lt } = useI18n({
+  useScope: 'local',
+  inheritLocale: true,
+  messages: {
+    zh: {
+      tuitionHint: '参考学费 · 公开测试阶段不在线收款',
+      bookWithTeacher: '预约教师课程'
+    },
+    en: {
+      tuitionHint: 'Reference tuition · no payment taken in Beta',
+      bookWithTeacher: 'Book with teacher'
+    }
+  }
+})
 const courses = ref([])
 const loading = ref(false)
 const loadError = ref('')
@@ -20,6 +34,19 @@ const total = ref(0)
 const detailVisible = ref(false)
 const detailLoading = ref(false)
 const selectedCourse = ref(null)
+
+const CATEGORY_MAP = {
+  综合汉语: 'courseCreate.categories.general',
+  生活口语: 'courseCreate.categories.daily',
+  文化口语: 'courseCreate.categories.culture',
+  语法精讲: 'courseCreate.categories.grammar',
+  'HSK 备考': 'courseCreate.categories.hsk'
+}
+
+const categoryLabel = (value) =>
+  CATEGORY_MAP[value]
+    ? t(CATEGORY_MAP[value])
+    : value || t('courseCreate.categories.general')
 
 const categories = computed(() => [
   { label: t('onlineCourses.allCategories'), value: '' },
@@ -113,7 +140,12 @@ const startHomework = (courseId) => {
 
 const viewTeacher = (teacherId) => {
   detailVisible.value = false
-  router.push({ name: 'teacherDetail', query: { teacherId } })
+  router.push({ name: 'publicTeacherDetail', params: { teacherId } })
+}
+
+const openPublicCourse = (courseId) => {
+  detailVisible.value = false
+  router.push({ name: 'publicCourseDetail', params: { courseId } })
 }
 
 onMounted(() => loadCourses())
@@ -188,18 +220,19 @@ onMounted(() => loadCourses())
       </el-skeleton>
     </div>
 
-    <el-result
-      v-else-if="loadError"
-      icon="error"
-      :title="t('onlineCourses.loadErrorTitle')"
-      :sub-title="loadError"
-    >
-      <template #extra>
-        <el-button type="primary" :icon="Refresh" @click="loadCourses()">
-          {{ t('onlineCourses.reload') }}
-        </el-button>
-      </template>
-    </el-result>
+    <div v-else-if="loadError" class="state-panel" role="alert">
+      <el-result
+        icon="error"
+        :title="t('onlineCourses.loadErrorTitle')"
+        :sub-title="loadError"
+      >
+        <template #extra>
+          <el-button type="primary" :icon="Refresh" @click="loadCourses()">
+            {{ t('onlineCourses.reload') }}
+          </el-button>
+        </template>
+      </el-result>
+    </div>
 
     <el-empty
       v-else-if="courses.length === 0"
@@ -226,7 +259,7 @@ onMounted(() => loadCourses())
               decoding="async"
             />
             <div v-else class="cover-fallback" aria-hidden="true">
-              <span>{{ course.category }}</span>
+              <span>{{ categoryLabel(course.category) }}</span>
               <strong>{{ course.title.slice(0, 2) }}</strong>
             </div>
             <span class="level-chip">{{ levelLabel(course.level) }}</span>
@@ -280,7 +313,7 @@ onMounted(() => loadCourses())
       <div v-loading="detailLoading" class="course-detail">
         <template v-if="selectedCourse">
           <div class="detail-banner">
-            <span>{{ selectedCourse.category }}</span>
+            <span>{{ categoryLabel(selectedCourse.category) }}</span>
             <strong>{{ levelLabel(selectedCourse.level) }}</strong>
           </div>
           <p class="detail-summary">{{ selectedCourse.summary }}</p>
@@ -333,16 +366,27 @@ onMounted(() => loadCourses())
           </button>
 
           <div class="drawer-actions">
-            <span class="detail-price">{{
-              formatPrice(selectedCourse.priceCents)
-            }}</span>
-            <el-button
-              type="primary"
-              size="large"
-              @click="startHomework(selectedCourse.id)"
-            >
-              {{ t('onlineCourses.startHomework') }}
-            </el-button>
+            <div>
+              <span class="detail-price">{{
+                formatPrice(selectedCourse.priceCents)
+              }}</span>
+              <small class="detail-price-hint">{{ lt('tuitionHint') }}</small>
+            </div>
+            <div class="drawer-buttons">
+              <el-button
+                size="large"
+                @click="openPublicCourse(selectedCourse.id)"
+              >
+                {{ lt('bookWithTeacher') }}
+              </el-button>
+              <el-button
+                type="primary"
+                size="large"
+                @click="startHomework(selectedCourse.id)"
+              >
+                {{ t('onlineCourses.startHomework') }}
+              </el-button>
+            </div>
           </div>
         </template>
       </div>
@@ -354,11 +398,10 @@ onMounted(() => loadCourses())
 .course-page {
   min-width: 0;
   min-height: calc(100vh - 120px);
-  padding: 28px;
-  color: #183153;
-  background:
-    radial-gradient(circle at 8% 0%, rgba(83, 183, 255, 0.16), transparent 28%),
-    #f7fbff;
+  padding: clamp(16px, 3vw, 28px);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  background: var(--color-paper);
 }
 
 .hero-panel {
@@ -366,24 +409,38 @@ onMounted(() => loadCourses())
   align-items: flex-end;
   justify-content: space-between;
   gap: 24px;
-  padding: 30px 34px;
-  border: 1px solid rgba(47, 128, 237, 0.14);
-  border-radius: 24px;
-  background: linear-gradient(120deg, #ffffff 0%, #edf8ff 100%);
-  box-shadow: 0 18px 50px rgba(35, 90, 130, 0.08);
+  padding: clamp(22px, 4vw, 34px);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  color: var(--color-surface);
+  background:
+    radial-gradient(
+      circle at 86% 18%,
+      color-mix(in srgb, var(--color-gold) 24%, transparent),
+      transparent 34%
+    ),
+    linear-gradient(125deg, var(--color-ink) 0%, var(--color-ink-soft) 100%);
+  box-shadow: var(--shadow-md);
 }
 
 .eyebrow,
 .drawer-eyebrow {
   margin: 0 0 8px;
-  color: #1d85c9;
-  font-size: 12px;
+  color: color-mix(in srgb, var(--color-paper) 72%, var(--color-gold));
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
   font-weight: 800;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.drawer-eyebrow {
+  color: var(--color-cinnabar);
 }
 
 .hero-panel h1 {
   margin: 0;
+  font-family: var(--font-display);
   font-size: clamp(26px, 3vw, 40px);
   line-height: 1.2;
 }
@@ -391,17 +448,18 @@ onMounted(() => loadCourses())
 .hero-copy {
   max-width: 680px;
   margin: 12px 0 0;
-  color: #60758c;
+  color: color-mix(in srgb, var(--color-surface) 78%, transparent);
   line-height: 1.8;
 }
 
 .hero-stat {
-  min-width: 130px;
+  min-width: 136px;
   padding: 18px 22px;
-  border-radius: 18px;
-  color: white;
+  border: 1px solid color-mix(in srgb, var(--color-gold) 45%, transparent);
+  border-radius: var(--radius-md);
+  color: var(--color-surface);
   text-align: center;
-  background: linear-gradient(145deg, #1588d0, #50b6e8);
+  background: color-mix(in srgb, var(--color-surface) 10%, transparent);
 }
 
 .hero-stat strong,
@@ -410,13 +468,15 @@ onMounted(() => loadCourses())
 }
 
 .hero-stat strong {
+  font-family: var(--font-display);
   font-size: 34px;
+  color: var(--color-surface);
 }
 
 .hero-stat span {
   margin-top: 2px;
-  font-size: 13px;
-  opacity: 0.86;
+  font-size: 0.8125rem;
+  color: color-mix(in srgb, var(--color-surface) 84%, transparent);
 }
 
 .toolbar {
@@ -432,31 +492,42 @@ onMounted(() => loadCourses())
   flex-wrap: wrap;
   gap: 8px;
   padding: 5px;
-  border-radius: 14px;
-  background: #eaf4fb;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-paper-soft, var(--color-surface));
 }
 
 .category-tabs button {
   min-height: 44px;
   padding: 9px 16px;
-  border: 0;
-  border-radius: 10px;
-  color: #577089;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  color: var(--color-muted);
   background: transparent;
+  font-weight: 600;
   cursor: pointer;
+  transition:
+    background var(--transition-fast),
+    color var(--transition-fast),
+    border-color var(--transition-fast);
+}
+
+.category-tabs button:hover {
+  color: var(--color-ink);
 }
 
 .category-tabs button.active {
-  color: #176da7;
+  border-color: color-mix(in srgb, var(--color-jade) 32%, transparent);
+  color: var(--color-jade);
   font-weight: 700;
-  background: white;
-  box-shadow: 0 4px 14px rgba(31, 105, 150, 0.12);
+  background: var(--color-paper);
+  box-shadow: var(--shadow-sm);
 }
 
 .category-tabs button:focus-visible,
 .course-card-trigger:focus-visible,
 .teacher-card:focus-visible {
-  outline: 3px solid var(--color-focus, #1769d2);
+  outline: 3px solid var(--color-focus);
   outline-offset: 2px;
 }
 
@@ -471,12 +542,23 @@ onMounted(() => loadCourses())
 
 .course-search :deep(.el-input-group__append),
 .course-search :deep(.el-input-group__append .el-button) {
-  color: #3f4b57;
+  color: var(--color-ink);
+  background: var(--color-paper);
 }
 
 .course-search :deep(.el-input__wrapper),
 .course-search :deep(.el-input-group__append .el-button) {
   min-height: 44px;
+}
+
+.state-panel {
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-paper-soft, var(--color-surface));
+}
+
+.course-page :deep(.el-empty__description p) {
+  color: var(--color-ink-muted, #435658);
 }
 
 .course-grid {
@@ -489,20 +571,23 @@ onMounted(() => loadCourses())
 .skeleton-card {
   min-width: 0;
   overflow: hidden;
-  border: 1px solid rgba(43, 113, 158, 0.12);
-  border-radius: 20px;
-  background: white;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-paper-soft, var(--color-surface));
+  box-shadow: var(--shadow-sm);
 }
 
 .course-card {
   transition:
-    transform 180ms ease,
-    box-shadow 180ms ease;
+    transform var(--transition-base),
+    box-shadow var(--transition-base),
+    border-color var(--transition-base);
 }
 
 .course-card:hover {
+  border-color: color-mix(in srgb, var(--color-jade) 42%, transparent);
   transform: translateY(-4px);
-  box-shadow: 0 20px 40px rgba(36, 92, 128, 0.13);
+  box-shadow: var(--shadow-md);
 }
 
 .course-card-trigger {
@@ -535,19 +620,25 @@ onMounted(() => loadCourses())
   justify-content: space-between;
   height: 100%;
   padding: 22px;
-  color: white;
+  color: var(--color-surface);
   background:
-    linear-gradient(145deg, rgba(17, 117, 172, 0.92), rgba(83, 188, 207, 0.85)),
-    radial-gradient(circle at 80% 20%, white, transparent 30%);
+    radial-gradient(
+      circle at 82% 20%,
+      color-mix(in srgb, var(--color-gold) 30%, transparent),
+      transparent 36%
+    ),
+    linear-gradient(135deg, var(--color-ink), var(--color-jade));
 }
 
 .cover-fallback span {
-  font-size: 13px;
+  font-size: 0.8125rem;
+  font-weight: 700;
   letter-spacing: 0.08em;
 }
 
 .cover-fallback strong {
   align-self: flex-end;
+  font-family: var(--font-display);
   font-size: 54px;
   line-height: 1;
   opacity: 0.28;
@@ -558,11 +649,12 @@ onMounted(() => loadCourses())
   top: 14px;
   right: 14px;
   padding: 5px 10px;
-  border-radius: 999px;
-  color: #15577d;
-  font-size: 12px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-pill);
+  color: var(--color-ink);
+  font-size: 0.75rem;
   font-weight: 700;
-  background: rgba(255, 255, 255, 0.9);
+  background: color-mix(in srgb, var(--color-surface) 92%, transparent);
   backdrop-filter: blur(8px);
 }
 
@@ -580,14 +672,16 @@ onMounted(() => loadCourses())
 
 .course-heading h2 {
   margin: 0;
-  font-size: 18px;
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  line-height: 1.35;
   overflow-wrap: anywhere;
 }
 
 .course-heading strong {
   flex: none;
-  color: #b54708;
-  font-size: 14px;
+  color: var(--color-cinnabar);
+  font-size: 0.875rem;
 }
 
 .course-body > p {
@@ -595,8 +689,8 @@ onMounted(() => loadCourses())
   min-height: 44px;
   margin: 10px 0 16px;
   overflow: hidden;
-  color: #4c6173;
-  font-size: 14px;
+  color: var(--color-muted);
+  font-size: 0.875rem;
   line-height: 1.6;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -606,8 +700,8 @@ onMounted(() => loadCourses())
   display: flex;
   justify-content: space-between;
   gap: 10px;
-  color: #4d6275;
-  font-size: 12px;
+  color: var(--color-muted);
+  font-size: 0.75rem;
 }
 
 .course-meta span {
@@ -623,7 +717,8 @@ onMounted(() => loadCourses())
 
 .drawer-title {
   margin: 0;
-  color: #183153;
+  font-family: var(--font-display);
+  color: var(--color-ink);
 }
 
 .course-detail {
@@ -636,26 +731,34 @@ onMounted(() => loadCourses())
   justify-content: space-between;
   min-height: 150px;
   padding: 24px;
-  border-radius: 20px;
-  color: white;
-  background: linear-gradient(135deg, #147ebd, #5ec0cb);
+  border-radius: var(--radius-md);
+  color: var(--color-surface);
+  background:
+    radial-gradient(
+      circle at 82% 20%,
+      color-mix(in srgb, var(--color-gold) 28%, transparent),
+      transparent 38%
+    ),
+    linear-gradient(135deg, var(--color-ink), var(--color-jade));
 }
 
 .detail-banner strong {
+  font-family: var(--font-display);
   font-size: 28px;
-  opacity: 0.45;
+  opacity: 0.55;
 }
 
 .detail-summary {
   margin: 22px 0 10px;
-  color: #26445e;
-  font-size: 18px;
+  color: var(--color-ink);
+  font-family: var(--font-display);
+  font-size: 1.125rem;
   font-weight: 700;
   line-height: 1.7;
 }
 
 .detail-description {
-  color: #687e92;
+  color: var(--color-muted);
   line-height: 1.8;
   white-space: pre-wrap;
 }
@@ -672,13 +775,15 @@ onMounted(() => loadCourses())
   flex-direction: column;
   gap: 8px;
   padding: 14px;
-  border-radius: 14px;
-  color: #4f6d83;
-  background: #eef7fb;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  color: var(--color-ink-soft);
+  background: var(--color-paper);
 }
 
 .detail-facts svg {
   width: 18px;
+  color: var(--color-jade);
 }
 
 .teacher-card {
@@ -687,11 +792,11 @@ onMounted(() => loadCourses())
   width: 100%;
   min-height: 44px;
   padding: 14px;
-  border: 1px solid #dcebf3;
-  border-radius: 16px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
   color: inherit;
   text-align: left;
-  background: white;
+  background: var(--color-paper-soft, var(--color-surface));
   cursor: pointer;
 }
 
@@ -701,10 +806,11 @@ onMounted(() => loadCourses())
   height: 44px;
   margin-right: 12px;
   border-radius: 50%;
-  color: white;
+  color: var(--color-surface);
+  font-family: var(--font-display);
   font-weight: 800;
   place-items: center;
-  background: #38a2d2;
+  background: var(--color-jade);
 }
 
 .teacher-card strong,
@@ -714,23 +820,32 @@ onMounted(() => loadCourses())
 
 .teacher-card small {
   margin-top: 4px;
-  color: #7c91a3;
+  color: var(--color-muted);
+  font-size: 0.75rem;
 }
 
 .teacher-link {
   margin-left: auto;
-  color: #1b82bd;
-  font-size: 13px;
+  color: var(--color-jade);
+  font-size: 0.8125rem;
+  font-weight: 700;
 }
 
 .drawer-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
   margin-top: 24px;
   padding-top: 18px;
-  border-top: 1px solid #e7eff4;
+  border-top: 1px solid var(--color-line);
+}
+
+.drawer-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
 .drawer-actions :deep(.el-button) {
@@ -738,9 +853,18 @@ onMounted(() => loadCourses())
 }
 
 .detail-price {
-  color: #e8773d;
+  display: block;
+  color: var(--color-cinnabar);
+  font-family: var(--font-display);
   font-size: 24px;
   font-weight: 800;
+}
+
+.detail-price-hint {
+  display: block;
+  margin-top: 2px;
+  color: var(--color-muted);
+  font-size: 0.75rem;
 }
 
 @media (max-width: 760px) {
@@ -777,7 +901,8 @@ onMounted(() => loadCourses())
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .course-card {
+  .course-card,
+  .category-tabs button {
     transition: none;
   }
 }

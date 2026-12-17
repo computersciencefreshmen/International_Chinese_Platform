@@ -82,7 +82,7 @@ button {
   border: 0;
   border-bottom: 3px solid transparent;
   padding: 11px 18px;
-  color: var(--color-text-muted, #66757b);
+  color: var(--color-muted, #53696b);
   white-space: nowrap;
   background: transparent;
   cursor: pointer;

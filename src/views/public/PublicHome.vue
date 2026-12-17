@@ -12,34 +12,93 @@ import { usePublicMeta } from '@/components/public/usePublicMeta'
 import { ChatLineRound, Collection, Reading } from '@element-plus/icons-vue'
 import HomeFieldNote from './HomeFieldNote.vue'
 
+const homeMessages = {
+  zh: {
+    eyebrow: '国际中文教育',
+    hero: {
+      zhPrefix: '和可信赖的老师一起，',
+      zhStrong: '把中文学到',
+      zhEm: '真实场景里。',
+      lead: '从一句日常对话开始，遇见合适的中文老师，找到适合自己水平的课程。',
+      startPractising: '开始情境练习'
+    },
+    paths: {
+      heading: '选择你的起点',
+      practiceTitle: '试一节情境练习',
+      practiceDescription: '从生活场景入手，练习一句今天就能用的中文。',
+      teachersTitle: '认识中文教师',
+      teachersDescription: '了解老师的授课语言和专长，找到合适的学习伙伴。',
+      coursesDescription: '浏览不同主题的中文课，了解课程水平与学习重点。'
+    },
+    empty: {
+      teachersBody: '教师通过资质审核后，你可以在这里查看资料并预约。',
+      coursesBody: '老师发布课程后，你可以在这里查看课程详情。'
+    },
+    join: {
+      title: '加入中文学习空间',
+      lead: '学生账户可以预约与提交作业，教师账户可以申请认证并开课。'
+    }
+  },
+  en: {
+    eyebrow: 'International Chinese Education',
+    hero: {
+      enStrong: 'Learn Chinese',
+      enEm: 'for real life,',
+      enLine: 'with teachers you can trust.',
+      lead: 'Start with an everyday conversation. Discover the teachers and courses that fit the Chinese you want to speak.',
+      startPractising: 'Start practising'
+    },
+    paths: {
+      heading: 'Choose your starting point',
+      practiceTitle: 'Try a practice lesson',
+      practiceDescription:
+        'Work through an everyday situation, one short exchange at a time.',
+      teachersTitle: 'Meet your teacher',
+      teachersDescription:
+        'Compare teaching styles, spoken languages and areas of expertise.',
+      coursesDescription:
+        'Browse topics and compare lesson levels before choosing a course.'
+    },
+    empty: {
+      teachersBody:
+        'Teacher profiles will appear here as soon as their credentials have been reviewed.',
+      coursesBody:
+        'Course details will appear here when teachers publish their lessons.'
+    },
+    join: {
+      title: 'Join the learning community',
+      lead: 'Book lessons and submit assignments as a learner, or apply to teach and publish your courses.'
+    }
+  }
+}
+
 const router = useRouter()
 const { locale, t } = useI18n()
+const { t: localT } = useI18n({
+  inheritLocale: true,
+  useScope: 'local',
+  messages: homeMessages
+})
 
-const chinese = computed(() => locale.value === 'zh')
+const isChinese = computed(() => locale.value === 'zh')
 const paths = computed(() => [
   {
     to: '/practice',
     icon: ChatLineRound,
-    title: chinese.value ? '试一节情境练习' : 'Try a practice lesson',
-    description: chinese.value
-      ? '从生活场景入手，练习一句今天就能用的中文。'
-      : 'Work through an everyday situation, one short exchange at a time.'
+    title: localT('paths.practiceTitle'),
+    description: localT('paths.practiceDescription')
   },
   {
     to: '/teachers',
     icon: Reading,
-    title: chinese.value ? '认识中文教师' : 'Meet your teacher',
-    description: chinese.value
-      ? '了解老师的授课语言和专长，找到合适的学习伙伴。'
-      : 'Compare teaching styles, spoken languages and areas of expertise.'
+    title: localT('paths.teachersTitle'),
+    description: localT('paths.teachersDescription')
   },
   {
     to: '/courses',
     icon: Collection,
     title: t('public.home.exploreCourses'),
-    description: chinese.value
-      ? '浏览不同主题的中文课，了解课程水平与学习重点。'
-      : 'Browse topics and compare lesson levels before choosing a course.'
+    description: localT('paths.coursesDescription')
   }
 ])
 
@@ -106,28 +165,29 @@ onMounted(() => {
     <section class="home-hero" aria-labelledby="home-hero-title">
       <div class="home-hero__copy">
         <p class="home-eyebrow">
-          {{ chinese ? '国际中文教育' : 'International Chinese Education' }}
+          {{ localT('eyebrow') }}
         </p>
         <h1 id="home-hero-title" :aria-label="t('public.home.title')">
-          <template v-if="chinese"
-            ><span>和可信赖的老师一起，</span
-            ><strong>把中文学到<em>真实场景里。</em></strong></template
+          <template v-if="isChinese"
+            ><span>{{ localT('hero.zhPrefix') }}</span
+            ><strong
+              >{{ localT('hero.zhStrong')
+              }}<em>{{ localT('hero.zhEm') }}</em></strong
+            ></template
           >
           <template v-else
-            ><strong>Learn Chinese <em>for real life,</em></strong
-            ><span>with teachers you can trust.</span></template
+            ><strong
+              >{{ localT('hero.enStrong') }}
+              <em>{{ localT('hero.enEm') }}</em></strong
+            ><span>{{ localT('hero.enLine') }}</span></template
           >
         </h1>
         <p class="home-hero__lead">
-          {{
-            chinese
-              ? '从一句日常对话开始，遇见合适的中文老师，找到适合自己水平的课程。'
-              : 'Start with an everyday conversation. Discover the teachers and courses that fit the Chinese you want to speak.'
-          }}
+          {{ localT('hero.lead') }}
         </p>
         <div class="home-hero__actions">
           <RouterLink to="/practice" class="home-button home-button--primary">
-            {{ chinese ? '开始情境练习' : 'Start practising' }}
+            {{ localT('hero.startPractising') }}
             <span aria-hidden="true">→</span>
           </RouterLink>
           <RouterLink to="/teachers" class="home-button home-button--quiet">
@@ -141,7 +201,7 @@ onMounted(() => {
     <section class="home-paths" aria-labelledby="home-paths-title">
       <div class="home-paths__inner">
         <h2 id="home-paths-title">
-          {{ chinese ? '选择你的起点' : 'Choose your starting point' }}
+          {{ localT('paths.heading') }}
         </h2>
         <div class="home-paths__grid">
           <RouterLink
@@ -193,9 +253,7 @@ onMounted(() => {
           teacherResource.status === 'error'
             ? t('public.common.loadErrorBody')
             : teacherResource.status === 'empty'
-              ? chinese
-                ? '教师通过资质审核后，你可以在这里查看资料并预约。'
-                : 'Teacher profiles will appear here as soon as their credentials have been reviewed.'
+              ? localT('empty.teachersBody')
               : ''
         "
         :action-label="
@@ -251,9 +309,7 @@ onMounted(() => {
           courseResource.status === 'error'
             ? t('public.common.loadErrorBody')
             : courseResource.status === 'empty'
-              ? chinese
-                ? '老师发布课程后，你可以在这里查看课程详情。'
-                : 'Course details will appear here when teachers publish their lessons.'
+              ? localT('empty.coursesBody')
               : ''
         "
         :action-label="
@@ -281,14 +337,10 @@ onMounted(() => {
     <section class="home-join" aria-labelledby="home-join-title">
       <div>
         <h2 id="home-join-title">
-          {{ chinese ? '加入中文学习空间' : 'Join the learning community' }}
+          {{ localT('join.title') }}
         </h2>
         <p>
-          {{
-            chinese
-              ? '学生账户可以预约与提交作业，教师账户可以申请认证并开课。'
-              : 'Book lessons and submit assignments as a learner, or apply to teach and publish your courses.'
-          }}
+          {{ localT('join.lead') }}
         </p>
       </div>
       <div class="home-join__actions">
@@ -311,9 +363,9 @@ onMounted(() => {
 .public-home {
   color: #263c30;
   background: #f8f6ed;
-  --home-muted: #4e6054;
+  --home-muted: #43564a;
   --home-line: #d4d6c8;
-  --home-accent: #ab4232;
+  --home-accent: #a63d2d;
 }
 .home-hero,
 .home-paths__inner,
@@ -334,9 +386,9 @@ onMounted(() => {
   align-items: center;
   gap: 0.7rem;
   color: var(--home-accent);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 750;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
 }
 .home-eyebrow::before {
@@ -411,6 +463,13 @@ onMounted(() => {
   font-size: 0.9rem;
   font-weight: 650;
   text-decoration: none;
+  transition:
+    background-color var(--transition-fast, 160ms ease),
+    border-color var(--transition-fast, 160ms ease),
+    transform var(--transition-fast, 160ms ease);
+}
+.home-button:hover {
+  transform: translateY(-1px);
 }
 .home-button--primary {
   background: #284a39;
@@ -567,7 +626,7 @@ onMounted(() => {
     gap: 2rem;
   }
   .home-hero h1 strong {
-    font-size: clamp(3.5rem, 10vw, 4.8rem);
+    font-size: clamp(2.65rem, 10vw, 4.8rem);
   }
   .home-hero h1 {
     margin: 1rem 0;
@@ -605,7 +664,9 @@ onMounted(() => {
     gap: 0.5rem;
   }
   .home-join__actions {
+    width: 100%;
     flex-direction: row;
+    flex-wrap: wrap;
     flex-shrink: 1;
     margin-top: 1rem;
   }

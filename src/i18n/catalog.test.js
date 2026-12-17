@@ -1,7 +1,7 @@
 import { createI18n } from 'vue-i18n'
 import { describe, expect, it } from 'vitest'
 
-import { messages } from '@/i18n'
+import { loadLocaleMessages } from '@/i18n'
 import administratorEn from '@/i18n/locales/administrator.en.json'
 import administratorZh from '@/i18n/locales/administrator.zh.json'
 import courseEn from '@/i18n/locales/course.en.json'
@@ -11,7 +11,9 @@ import teacherEn from '@/i18n/locales/teacher.en.json'
 import teacherZh from '@/i18n/locales/teacher.zh.json'
 import zhBase from '@/i18n/locales/zh.json'
 
-const { en, zh } = messages
+const en = { ...enBase, ...teacherEn, ...administratorEn, ...courseEn }
+const zh = { ...zhBase, ...teacherZh, ...administratorZh, ...courseZh }
+const messages = { en, zh }
 
 const flattenEntries = (value, prefix = '') =>
   Object.entries(value).flatMap(([key, child]) => {
@@ -93,4 +95,31 @@ describe('i18n catalogue', () => {
       expect(i18n.global.t('auth.placeholders.email')).toBe('you@example.com')
     }
   )
+
+  it('lazy-loads merged locale bundles matching the static JSON catalogues', async () => {
+    const [loadedEn, loadedZh] = await Promise.all([
+      loadLocaleMessages('en'),
+      loadLocaleMessages('zh')
+    ])
+
+    expect(flattenKeys(loadedEn).sort()).toEqual(flattenKeys(en).sort())
+    expect(flattenKeys(loadedZh).sort()).toEqual(flattenKeys(zh).sort())
+  })
+
+  it('preserves matching interpolation placeholders across en and zh catalogues', () => {
+    const extractPlaceholders = (text) =>
+      [...String(text).matchAll(/\{([a-zA-Z0-9_]+)\}/g)]
+        .map((match) => match[1])
+        .sort()
+
+    const enMap = Object.fromEntries(flattenEntries(en))
+    const zhMap = Object.fromEntries(flattenEntries(zh))
+
+    for (const key of Object.keys(enMap)) {
+      expect(
+        extractPlaceholders(enMap[key]),
+        `placeholder parity for ${key}`
+      ).toEqual(extractPlaceholders(zhMap[key]))
+    }
+  })
 })

@@ -62,7 +62,7 @@ const changeLanguage = (value) => {
   border: 0;
   border-radius: var(--radius-pill, 999px);
   padding: 7px 9px;
-  color: var(--color-muted, #62757a);
+  color: var(--color-muted, #53696b);
   background: transparent;
   font-size: 0.75rem;
   font-weight: 750;
@@ -71,6 +71,11 @@ const changeLanguage = (value) => {
     color var(--transition-fast, 160ms ease),
     background var(--transition-fast, 160ms ease),
     box-shadow var(--transition-fast, 160ms ease);
+}
+
+.language-toggle button:focus-visible {
+  outline: 3px solid var(--color-focus, #1769d2);
+  outline-offset: 2px;
 }
 
 .language-toggle button:hover {
@@ -85,8 +90,8 @@ const changeLanguage = (value) => {
 
 @media (max-width: 400px) {
   .language-toggle button {
-    min-width: 40px;
-    padding-inline: 7px;
+    min-width: 44px;
+    padding-inline: 6px;
   }
 }
 </style>

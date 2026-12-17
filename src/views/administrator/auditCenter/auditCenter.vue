@@ -9,12 +9,16 @@ import {
   Search
 } from '@element-plus/icons-vue'
 
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { getCourseReviewQueue, reviewCourse } from '@/api/platform'
 import TeacherVerificationPanel from './teacherVerificationPanel.vue'
 
+const VALID_MODES = ['courses', 'teachers']
+const VALID_STATUSES = ['pending', 'published', 'rejected']
+
 const { locale, t } = useI18n()
 const route = useRoute()
+const router = useRouter()
 const reviewMode = ref('courses')
 const queue = ref([])
 const loading = ref(false)
@@ -154,10 +158,74 @@ const loadQueue = async ({ resetPage = false } = {}) => {
   }
 }
 
-const selectStatus = (value) => {
-  status.value = value
-  loadQueue({ resetPage: true })
+const selectReviewMode = async (mode) => {
+  const nextMode = VALID_MODES.includes(mode) ? mode : 'courses'
+  if (reviewMode.value === nextMode) return
+  reviewMode.value = nextMode
+  await updateQuery({ tab: nextMode, courseId: '' })
 }
+
+const selectStatus = async (value) => {
+  status.value = value
+  currentPage.value = 1
+  await updateQuery({ tab: 'courses', status: value, page: 1 })
+}
+
+const submitSearch = () =>
+  updateQuery({ tab: 'courses', q: search.value.trim(), page: 1 })
+
+const clearSearch = () => {
+  search.value = ''
+  return updateQuery({ tab: 'courses', q: '', page: 1 })
+}
+
+const changePage = (page) => updateQuery({ tab: 'courses', page })
+
+function hydrateFromRoute() {
+  const courseId = queryValue(route.query.courseId)
+  const rawTab = queryValue(route.query.tab)
+  reviewMode.value = courseId
+    ? 'courses'
+    : VALID_MODES.includes(rawTab)
+      ? rawTab
+      : 'courses'
+  const rawStatus = queryValue(route.query.status)
+  status.value = VALID_STATUSES.includes(rawStatus) ? rawStatus : 'pending'
+  search.value = queryValue(route.query.q).slice(0, 160)
+  const parsedPage = Number(queryValue(route.query.page))
+  currentPage.value =
+    Number.isInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1
+}
+
+function buildQuery(overrides = {}) {
+  const nextTab = overrides.tab ?? reviewMode.value
+  const nextStatus = overrides.status ?? status.value
+  const nextSearch = (overrides.q ?? search.value).trim().slice(0, 160)
+  const nextPage = overrides.page ?? currentPage.value
+  const nextCourseId =
+    overrides.courseId !== undefined
+      ? overrides.courseId
+      : queryValue(route.query.courseId)
+
+  const query = {}
+  if (nextTab === 'teachers') query.tab = 'teachers'
+  if (nextStatus && nextStatus !== 'pending') query.status = nextStatus
+  if (nextSearch) query.q = nextSearch
+  if (nextPage > 1) query.page = String(nextPage)
+  if (nextCourseId) query.courseId = nextCourseId
+
+  for (const key of ['vStatus', 'vQ', 'vPage']) {
+    const val = queryValue(route.query[key])
+    if (val && nextTab === 'teachers') query[key] = val
+  }
+  return query
+}
+
+async function updateQuery(overrides = {}, { replace = false } = {}) {
+  const query = buildQuery(overrides)
+  await (replace ? router.replace : router.push)({ query })
+}
+
 const openDetail = (item) => {
   selectedItem.value = item
   detailVisible.value = true
@@ -199,14 +267,12 @@ const submitReview = async () => {
 }
 
 watch(
-  () => notificationCourseId.value,
-  (courseId) => {
-    if (courseId) {
-      reviewMode.value = 'courses'
-      status.value = 'pending'
-      currentPage.value = 1
+  () => route.fullPath,
+  () => {
+    hydrateFromRoute()
+    if (reviewMode.value === 'courses' || notificationCourseId.value) {
+      void loadQueue()
     }
-    void loadQueue()
   },
   { immediate: true }
 )
@@ -232,14 +298,14 @@ watch(
       <button
         type="button"
         :class="{ active: reviewMode === 'courses' }"
-        @click="reviewMode = 'courses'"
+        @click="selectReviewMode('courses')"
       >
         {{ t('administratorOperations.audit.courseTab') }}
       </button>
       <button
         type="button"
         :class="{ active: reviewMode === 'teachers' }"
-        @click="reviewMode = 'teachers'"
+        @click="selectReviewMode('teachers')"
       >
         {{ t('administratorOperations.audit.teacherTab') }}
       </button>
@@ -260,11 +326,7 @@ watch(
             {{ tab.label }}
           </button>
         </div>
-        <form
-          role="search"
-          class="search-form"
-          @submit.prevent="loadQueue({ resetPage: true })"
-        >
+        <form role="search" class="search-form" @submit.prevent="submitSearch">
           <el-input
             v-model="search"
             clearable
@@ -272,7 +334,7 @@ watch(
             :placeholder="t('administratorOperations.audit.searchPlaceholder')"
             :aria-label="t('administratorOperations.common.search')"
             :prefix-icon="Search"
-            @clear="loadQueue({ resetPage: true })"
+            @clear="clearSearch"
           />
           <el-button native-type="submit" type="primary">
             {{ t('administratorOperations.common.search') }}
@@ -443,18 +505,15 @@ watch(
         :page-size="pageSize"
         :total="total"
         :current-page="currentPage"
-        @current-change="
-          (page) => {
-            currentPage = page
-            loadQueue()
-          }
-        "
+        @current-change="changePage"
       />
 
       <el-drawer v-model="detailVisible" size="min(620px, 94vw)">
         <template #header>
           <div>
-            <p class="drawer-eyebrow">REVIEW DETAILS</p>
+            <p class="drawer-eyebrow">
+              {{ t('administratorOperations.audit.reviewDetailsEyebrow') }}
+            </p>
             <h2>{{ selectedItem?.course.title }}</h2>
           </div>
         </template>
@@ -615,9 +674,12 @@ watch(
 .drawer-eyebrow {
   margin: 0 0 6px;
   color: var(--color-gold);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 800;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.16em;
+}
+.drawer-eyebrow {
+  color: var(--color-cinnabar);
 }
 .audit-header h1,
 .drawer-eyebrow + h2 {
@@ -628,7 +690,7 @@ watch(
   display: block;
   max-width: 760px;
   margin-top: 10px;
-  color: rgb(255 253 247 / 74%);
+  color: rgb(255 253 247 / 86%);
 }
 .audit-mark {
   display: grid;

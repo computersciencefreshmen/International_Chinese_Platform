@@ -1,12 +1,4 @@
 import { createI18n } from 'vue-i18n'
-import zh from '@/i18n/locales/zh.json'
-import en from '@/i18n/locales/en.json'
-import teacherEn from '@/i18n/locales/teacher.en.json'
-import teacherZh from '@/i18n/locales/teacher.zh.json'
-import administratorEn from '@/i18n/locales/administrator.en.json'
-import administratorZh from '@/i18n/locales/administrator.zh.json'
-import courseEn from '@/i18n/locales/course.en.json'
-import courseZh from '@/i18n/locales/course.zh.json'
 
 export const supportedLocales = ['zh', 'en']
 
@@ -34,10 +26,35 @@ export function detectInitialLocale() {
 }
 
 const initialLocale = detectInitialLocale()
+const loadedLocales = new Set()
+const pendingLocaleLoads = new Map()
 
-export const messages = {
-  zh: { ...zh, ...teacherZh, ...administratorZh, ...courseZh },
-  en: { ...en, ...teacherEn, ...administratorEn, ...courseEn }
+const localeImporters = {
+  zh: () =>
+    Promise.all([
+      import('@/i18n/locales/zh.json'),
+      import('@/i18n/locales/teacher.zh.json'),
+      import('@/i18n/locales/administrator.zh.json'),
+      import('@/i18n/locales/course.zh.json')
+    ]),
+  en: () =>
+    Promise.all([
+      import('@/i18n/locales/en.json'),
+      import('@/i18n/locales/teacher.en.json'),
+      import('@/i18n/locales/administrator.en.json'),
+      import('@/i18n/locales/course.en.json')
+    ])
+}
+
+export async function loadLocaleMessages(locale) {
+  const target = normalizeLocale(locale) || 'en'
+  const [base, teacher, administrator, course] = await localeImporters[target]()
+  return {
+    ...base.default,
+    ...teacher.default,
+    ...administrator.default,
+    ...course.default
+  }
 }
 
 const i18n = createI18n({
@@ -45,7 +62,36 @@ const i18n = createI18n({
   globalInjection: true,
   locale: initialLocale,
   fallbackLocale: 'en',
-  messages
+  messages: {}
 })
+
+export async function ensureLocaleLoaded(locale) {
+  const target = normalizeLocale(locale) || 'en'
+  if (loadedLocales.has(target)) {
+    return i18n.global.getLocaleMessage(target)
+  }
+
+  if (pendingLocaleLoads.has(target)) {
+    return pendingLocaleLoads.get(target)
+  }
+
+  const loadPromise = loadLocaleMessages(target)
+    .then((bundle) => {
+      i18n.global.setLocaleMessage(target, bundle)
+      loadedLocales.add(target)
+      return bundle
+    })
+    .finally(() => {
+      pendingLocaleLoads.delete(target)
+    })
+
+  pendingLocaleLoads.set(target, loadPromise)
+  return loadPromise
+}
+
+export function isLocaleLoaded(locale) {
+  const target = normalizeLocale(locale)
+  return target ? loadedLocales.has(target) : false
+}
 
 export default i18n

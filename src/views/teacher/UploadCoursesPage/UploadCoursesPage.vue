@@ -8,7 +8,7 @@ import { createCourse, submitCourse } from '@/api/platform'
 import CourseCoverUploader from '@/components/course/CourseCoverUploader.vue'
 
 const router = useRouter()
-const { t } = useI18n()
+const { locale, t } = useI18n()
 const courseFormRef = ref(null)
 const coverUploaderRef = ref(null)
 const isSubmitting = ref(false)
@@ -156,10 +156,15 @@ const saveCourse = async (shouldSubmit) => {
     selectedCover.value = null
 
     if (!error?.messageShown) {
+      const serverMsg =
+        locale.value === 'zh' && error?.response?.data?.msg
+          ? error.response.data.msg
+          : null
       ElMessage.error(
-        shouldSubmit
-          ? t('courseCreate.messages.submitFailed')
-          : t('courseCreate.messages.saveFailed')
+        serverMsg ||
+          (shouldSubmit
+            ? t('courseCreate.messages.submitFailed')
+            : t('courseCreate.messages.saveFailed'))
       )
     }
   } finally {
@@ -387,12 +392,14 @@ const saveCourse = async (shouldSubmit) => {
 
 <style lang="scss" scoped>
 .course-create {
-  --ink: #173247;
-  --muted: #657d8d;
+  --ink: var(--color-ink);
+  --muted: var(--color-muted);
   max-width: 1720px;
+  border: 1px solid var(--color-line);
   color: var(--ink);
-  background: #edf8fb;
-  box-shadow: 0 28px 70px rgba(32, 87, 107, 0.15);
+  font-family: var(--font-body);
+  background: var(--color-paper);
+  box-shadow: var(--shadow-md);
 }
 
 .create-header {
@@ -401,16 +408,16 @@ const saveCourse = async (shouldSubmit) => {
   grid-template-columns: auto 1fr auto;
   align-items: start;
   gap: 22px;
-  padding: 42px 48px;
+  padding: clamp(26px, 4vw, 42px) clamp(20px, 4vw, 48px);
   overflow: hidden;
-  color: #f6fdff;
+  color: var(--color-surface);
   background:
     radial-gradient(
-      circle at 84% 10%,
-      rgba(120, 221, 230, 0.36),
-      transparent 28%
+      circle at 84% 12%,
+      color-mix(in srgb, var(--color-gold) 24%, transparent),
+      transparent 30%
     ),
-    #123f58;
+    linear-gradient(125deg, var(--color-ink), var(--color-ink-soft));
 }
 
 .create-header::after {
@@ -419,7 +426,7 @@ const saveCourse = async (shouldSubmit) => {
   bottom: -92px;
   width: 290px;
   height: 180px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid color-mix(in srgb, var(--color-gold) 30%, transparent);
   border-radius: 50%;
   content: '';
   transform: rotate(-12deg);
@@ -429,51 +436,54 @@ const saveCourse = async (shouldSubmit) => {
   display: grid;
   width: 44px;
   height: 44px;
-  border: 1px solid rgba(255, 255, 255, 0.32);
+  border: 1px solid color-mix(in srgb, var(--color-surface) 32%, transparent);
   border-radius: 50%;
-  color: #fff;
-  background: rgba(255, 255, 255, 0.08);
+  color: var(--color-surface);
+  background: color-mix(in srgb, var(--color-surface) 10%, transparent);
   place-items: center;
-  font-size: 22px;
+  font-size: 20px;
   transition:
-    background 160ms ease,
-    transform 160ms ease;
+    background var(--transition-fast),
+    transform var(--transition-fast);
 }
 
 .back-button:hover {
-  background: rgba(255, 255, 255, 0.18);
+  background: color-mix(in srgb, var(--color-surface) 20%, transparent);
   transform: translateX(-2px);
 }
 
 .eyebrow {
   margin: 0 0 9px;
-  color: #8cd6e4;
-  font-size: 12px;
-  font-weight: 900;
-  letter-spacing: 0.18em;
+  color: color-mix(in srgb, var(--color-paper) 72%, var(--color-gold));
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
 }
 
 .create-header h1 {
   margin: 0;
-  font-family: 'STKaiti', 'KaiTi', serif;
-  font-size: clamp(32px, 3vw, 48px);
+  font-family: var(--font-display);
+  font-size: clamp(28px, 3vw, 46px);
   line-height: 1.2;
 }
 
 .create-header p:last-child {
   margin: 12px 0 0;
-  color: rgba(238, 250, 255, 0.72);
+  color: color-mix(in srgb, var(--color-surface) 78%, transparent);
 }
 
 .draft-mark {
   z-index: 1;
-  padding: 7px 12px;
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  border-radius: 999px;
-  color: #bcecf3;
-  font-size: 11px;
-  font-weight: 900;
-  letter-spacing: 0.14em;
+  padding: 7px 14px;
+  border: 1px solid color-mix(in srgb, var(--color-gold) 45%, transparent);
+  border-radius: var(--radius-pill);
+  color: color-mix(in srgb, var(--color-paper) 78%, var(--color-gold));
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
 }
 
 .create-body {
@@ -489,95 +499,48 @@ const saveCourse = async (shouldSubmit) => {
   align-self: start;
 }
 
-.cover-preview {
-  aspect-ratio: 4 / 3;
-  overflow: hidden;
-  border: 10px solid #fff;
-  border-radius: 5px;
-  background: #b8e3eb;
-  box-shadow: 18px 22px 0 rgba(29, 96, 119, 0.1);
-  transform: rotate(-1.1deg);
-}
-
-.cover-preview img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.cover-placeholder {
-  display: flex;
-  height: 100%;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 30px;
-  text-align: center;
-  background:
-    repeating-linear-gradient(
-      135deg,
-      transparent 0 24px,
-      rgba(17, 76, 98, 0.07) 24px 25px
-    ),
-    linear-gradient(145deg, #dff5f7, #8dcbd9);
-}
-
-.cover-placeholder small {
-  margin-bottom: 24px;
-  color: #397b91;
-  font-size: 10px;
-  font-weight: 900;
-  letter-spacing: 0.18em;
-}
-
-.cover-placeholder strong {
-  font-family: 'STKaiti', 'KaiTi', serif;
-  font-size: clamp(34px, 4vw, 54px);
-  line-height: 1.12;
-}
-
-.cover-placeholder span {
-  margin-top: 22px;
-  color: #456f80;
-  font-size: 13px;
-}
-
 .preview-note {
   display: flex;
   gap: 15px;
-  margin: 34px 0 22px;
+  margin: 0 0 22px;
   padding: 18px;
-  border-left: 3px solid #2b819d;
-  background: rgba(255, 255, 255, 0.64);
+  border: 1px solid var(--color-line);
+  border-left: 3px solid var(--color-jade);
+  border-radius: var(--radius-sm);
+  background: var(--color-paper-soft, var(--color-surface));
 }
 
 .note-index {
-  color: #4f9cb3;
-  font-family: Georgia, serif;
+  color: var(--color-cinnabar);
+  font-family: var(--font-display);
   font-size: 28px;
 }
 
 .preview-note h2 {
   margin: 2px 0 5px;
-  font-size: 16px;
+  font-family: var(--font-display);
+  font-size: 1rem;
 }
 .preview-note p {
   margin: 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 0.8125rem;
   line-height: 1.6;
 }
 
 .cover-uploader {
-  padding-left: 18px;
+  padding: 20px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-paper-soft, var(--color-surface));
 }
 
 .form-column {
   padding: 30px 34px;
-  border: 1px solid rgba(25, 79, 100, 0.1);
-  border-radius: 22px;
-  background: rgba(255, 255, 255, 0.92);
-  box-shadow: 0 18px 40px rgba(32, 87, 107, 0.08);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-paper-soft, var(--color-surface));
+  box-shadow: var(--shadow-sm);
 }
 
 .section-heading {
@@ -586,16 +549,17 @@ const saveCourse = async (shouldSubmit) => {
   justify-content: space-between;
   margin-bottom: 26px;
   padding-bottom: 18px;
-  border-bottom: 1px solid rgba(35, 91, 111, 0.12);
+  border-bottom: 1px solid var(--color-line);
 }
 
 .section-heading span {
-  font-family: 'STKaiti', 'KaiTi', serif;
+  font-family: var(--font-display);
   font-size: 28px;
   font-weight: 800;
 }
 .section-heading small {
-  color: #8395a0;
+  color: var(--muted);
+  font-size: 0.75rem;
 }
 
 .form-grid {
@@ -617,18 +581,20 @@ const saveCourse = async (shouldSubmit) => {
   flex-direction: column;
   justify-content: center;
   margin-top: 30px;
-  padding: 10px 16px;
-  border-radius: 12px;
-  color: #2e6579;
-  background: #e8f6f8;
+  padding: 12px 16px;
+  border: 1px solid color-mix(in srgb, var(--color-jade) 24%, transparent);
+  border-radius: var(--radius-sm);
+  color: var(--color-ink);
+  background: var(--color-success-soft);
 }
 
 .process-card strong {
-  font-size: 13px;
+  font-size: 0.8125rem;
+  color: var(--color-jade);
 }
 .process-card span {
   margin-top: 4px;
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 
 .action-bar {
@@ -638,18 +604,19 @@ const saveCourse = async (shouldSubmit) => {
   gap: 24px;
   margin-top: 14px;
   padding-top: 24px;
-  border-top: 1px solid rgba(35, 91, 111, 0.12);
+  border-top: 1px solid var(--color-line);
 }
 
 .action-bar p {
   max-width: 430px;
   margin: 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 .action-buttons {
   display: flex;
   flex: 0 0 auto;
+  gap: 10px;
 }
 
 @media (max-width: 1180px) {
@@ -664,7 +631,6 @@ const saveCourse = async (shouldSubmit) => {
   }
   .cover-uploader {
     grid-column: 2;
-    padding-left: 0;
   }
 }
 

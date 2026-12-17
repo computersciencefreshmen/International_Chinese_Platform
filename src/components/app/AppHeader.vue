@@ -321,6 +321,7 @@ onBeforeUnmount(() => {
 .app-header__inner {
   display: flex;
   width: min(100%, 1380px);
+  min-width: 0;
   min-height: var(--header-height);
   align-items: center;
   gap: var(--space-3);
@@ -330,20 +331,30 @@ onBeforeUnmount(() => {
 
 .app-header__brand {
   flex: 0 0 auto;
+  min-width: 0;
   border-radius: var(--radius-sm);
   text-decoration: none;
 }
 
+.app-header__brand:focus-visible,
+.app-header__icon-button:focus-visible,
+.app-header__profile:focus-visible,
+.app-header__logout:focus-visible,
+.app-header__drawer-account button:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
 .app-header__role-chip {
   flex: 0 0 auto;
-  border: 1px solid rgba(184, 138, 59, 0.28);
+  border: 1px solid rgba(184, 138, 59, 0.34);
   border-radius: var(--radius-pill);
-  padding: 4px 8px;
-  color: var(--color-gold);
-  background: rgba(184, 138, 59, 0.07);
-  font-size: 0.69rem;
+  padding: 4px 10px;
+  color: #785416;
+  background: rgba(184, 138, 59, 0.1);
+  font-size: 0.75rem;
   font-weight: 750;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   white-space: nowrap;
 }
 
@@ -424,11 +435,11 @@ onBeforeUnmount(() => {
   place-items: center;
   border: 2px solid var(--color-surface);
   border-radius: var(--radius-pill);
-  padding-inline: 4px;
-  color: white;
+  padding-inline: 5px;
+  color: var(--color-surface);
   background: var(--color-cinnabar);
   font-family: var(--font-mono);
-  font-size: 0.62rem;
+  font-size: 0.75rem;
   line-height: 1;
 }
 
@@ -514,12 +525,13 @@ onBeforeUnmount(() => {
   overflow-y: auto;
   border-left: 1px solid var(--color-line);
   padding: var(--space-5);
+  color: var(--color-ink);
   background:
-    linear-gradient(rgba(255, 253, 247, 0.96), rgba(255, 253, 247, 0.96)),
+    linear-gradient(rgba(255, 253, 247, 0.98), rgba(255, 253, 247, 0.98)),
     repeating-linear-gradient(
       90deg,
       transparent 0 31px,
-      rgba(16, 42, 47, 0.05) 31px 32px
+      rgba(16, 42, 47, 0.04) 31px 32px
     );
   box-shadow: var(--shadow-lg);
 }
@@ -541,11 +553,11 @@ onBeforeUnmount(() => {
 
 .app-header__drawer-heading span,
 .app-header__drawer-account small {
-  color: var(--color-gold);
+  color: var(--color-cinnabar);
   font-family: var(--font-mono);
-  font-size: 0.67rem;
+  font-size: 0.75rem;
   font-weight: 700;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 
@@ -568,33 +580,35 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-line-strong);
   border-radius: var(--radius-sm);
   padding: 6px 12px;
   color: var(--color-ink);
-  background: rgba(255, 253, 247, 0.7);
+  background: var(--color-paper);
   font-weight: 700;
   text-align: left;
 }
 
 .app-header__drawer-account button:hover {
-  border-color: rgba(47, 116, 107, 0.32);
-  background: rgba(47, 116, 107, 0.08);
+  border-color: rgba(47, 116, 107, 0.36);
+  background: var(--color-success-soft);
 }
 
 .app-header__drawer-account button.is-danger {
   justify-content: center;
+  border-color: rgba(182, 71, 56, 0.3);
   color: var(--color-cinnabar);
+  background: var(--color-danger-soft);
 }
 
 .app-header__drawer-account b {
   min-width: 24px;
   border-radius: var(--radius-pill);
   padding: 2px 6px;
-  color: white;
+  color: var(--color-surface);
   background: var(--color-cinnabar);
   font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   text-align: center;
 }
 

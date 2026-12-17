@@ -218,6 +218,7 @@ watch(
   --public-shadow-md: 0 18px 45px rgba(16, 42, 47, 0.11);
   min-width: 0;
   min-height: 100vh;
+  overflow-x: clip;
   color: var(--public-ink);
   font-family: var(--public-body-font);
   background:
@@ -292,6 +293,7 @@ watch(
 
 .public-shell__brand {
   flex: 0 1 15rem;
+  min-width: 0;
   color: var(--public-ink);
   text-decoration: none;
 }
@@ -312,6 +314,9 @@ watch(
   font-size: 0.87rem;
   font-weight: 700;
   text-decoration: none;
+  transition:
+    color var(--transition-fast, 160ms ease),
+    background-color var(--transition-fast, 160ms ease);
 }
 
 .public-shell__desktop-nav a:hover,
@@ -344,10 +349,13 @@ watch(
   border: 0;
   border-radius: 999px;
   color: var(--public-muted);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 800;
   background: transparent;
   cursor: pointer;
+  transition:
+    color var(--transition-fast, 160ms ease),
+    background-color var(--transition-fast, 160ms ease);
 }
 
 .public-shell__language button.active {
@@ -368,6 +376,10 @@ watch(
   font-weight: 760;
   text-decoration: none;
   cursor: pointer;
+  transition:
+    color var(--transition-fast, 160ms ease),
+    background-color var(--transition-fast, 160ms ease),
+    border-color var(--transition-fast, 160ms ease);
 }
 
 .public-shell__login {
@@ -376,11 +388,21 @@ watch(
   background: transparent;
 }
 
+.public-shell__login:hover {
+  background: color-mix(in srgb, var(--public-ink) 6%, transparent);
+}
+
 .public-shell__register,
 .public-shell__dashboard {
   border: 1px solid var(--public-ink);
   color: #fff;
   background: var(--public-ink);
+}
+
+.public-shell__register:hover,
+.public-shell__dashboard:hover {
+  border-color: var(--public-jade);
+  background: var(--public-jade);
 }
 
 .public-shell__menu {
@@ -421,7 +443,11 @@ watch(
 .public-shell__footer .brand-mark__word small,
 .public-shell__footer p,
 .public-shell__footer a {
-  color: rgba(255, 253, 247, 0.62);
+  color: rgba(255, 253, 247, 0.82);
+}
+
+.public-shell__footer a:focus-visible {
+  outline-color: var(--color-focus-dark, #8cc4ff);
 }
 
 .public-shell__footer p {
@@ -446,6 +472,7 @@ watch(
   min-height: 2.75rem;
   align-items: center;
   text-decoration: none;
+  transition: color var(--transition-fast, 160ms ease);
 }
 
 .public-shell__footer-links a:hover {
@@ -457,8 +484,8 @@ watch(
   padding: 1rem 0 1.5rem;
   justify-content: space-between;
   gap: 1rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.12);
-  color: rgba(255, 253, 247, 0.52);
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  color: rgba(255, 253, 247, 0.78);
   font-size: 0.75rem;
 }
 
@@ -504,6 +531,10 @@ watch(
 }
 
 @media (max-width: 42rem) {
+  .public-shell__header-inner {
+    gap: 0.65rem;
+  }
+
   .public-shell__header-inner,
   .public-shell__footer-inner,
   .public-shell__footer-base,

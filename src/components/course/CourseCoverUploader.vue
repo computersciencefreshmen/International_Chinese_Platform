@@ -307,13 +307,14 @@ defineExpose({ discardPending, markAttached })
 
 <style scoped>
 .cover-uploader {
-  --cover-ink: #102a2f;
-  --cover-jade: #2f746b;
-  --cover-cinnabar: #b64738;
-  --cover-paper: #fffdf7;
+  --cover-ink: var(--color-ink, #102a2f);
+  --cover-jade: var(--color-jade, #2b665a);
+  --cover-cinnabar: var(--color-cinnabar, #b64738);
+  --cover-paper: var(--color-paper-soft, var(--color-surface, #fffdf7));
   display: grid;
   gap: 16px;
   color: var(--cover-ink);
+  font-family: var(--font-body);
 }
 .cover-uploader__heading {
   display: flex;
@@ -326,12 +327,12 @@ defineExpose({ discardPending, markAttached })
   margin: 0;
 }
 .cover-uploader__heading h3 {
-  font-family: 'Iowan Old Style', 'Noto Serif CJK SC', 'Songti SC', serif;
+  font-family: var(--font-display);
   font-size: 1.08rem;
 }
 .cover-uploader__heading p {
   margin-top: 5px;
-  color: #62757a;
+  color: var(--color-muted, #53696b);
   font-size: 0.82rem;
   line-height: 1.55;
 }
@@ -340,10 +341,10 @@ defineExpose({ discardPending, markAttached })
   width: 38px;
   height: 38px;
   flex: 0 0 auto;
-  border: 1px solid rgba(182, 71, 56, 0.5);
+  border: 1px solid color-mix(in srgb, var(--cover-cinnabar) 50%, transparent);
   color: var(--cover-cinnabar);
   place-items: center;
-  font-family: 'STKaiti', 'KaiTi', serif;
+  font-family: var(--font-display);
   font-size: 1.2rem;
   transform: rotate(2deg);
 }
@@ -351,9 +352,9 @@ defineExpose({ discardPending, markAttached })
   position: relative;
   aspect-ratio: 4 / 3;
   overflow: hidden;
-  border: 1px solid rgba(16, 42, 47, 0.14);
-  border-radius: 16px;
-  background: #e6e1d4;
+  border: 1px solid var(--color-line, rgba(16, 42, 47, 0.14));
+  border-radius: var(--radius-md, 16px);
+  background: var(--color-paper, #f5f1e8);
 }
 .cover-uploader__preview img {
   width: 100%;
@@ -366,26 +367,30 @@ defineExpose({ discardPending, markAttached })
   place-content: center;
   text-align: center;
   background:
-    linear-gradient(135deg, rgba(255, 253, 247, 0.9), transparent 60%),
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--cover-paper) 90%, transparent),
+      transparent 60%
+    ),
     repeating-linear-gradient(
       90deg,
       transparent 0 31px,
-      rgba(23, 58, 64, 0.07) 31px 32px
+      var(--color-line, rgba(16, 42, 47, 0.08)) 31px 32px
     ),
-    #dce9e3;
+    var(--color-success-soft, #e4f0ea);
 }
 .cover-uploader__empty span {
   color: var(--cover-jade);
-  font-family: 'STKaiti', 'KaiTi', serif;
+  font-family: var(--font-display);
   font-size: clamp(3rem, 12vw, 5.5rem);
   line-height: 1;
 }
 .cover-uploader__empty small {
   margin-top: 12px;
-  color: #62757a;
-  font-size: 0.62rem;
+  color: var(--color-muted, #53696b);
+  font-size: 0.75rem;
   font-weight: 800;
-  letter-spacing: 0.17em;
+  letter-spacing: 0.14em;
 }
 .cover-uploader__progress {
   position: absolute;
@@ -395,16 +400,16 @@ defineExpose({ discardPending, markAttached })
   display: grid;
   gap: 8px;
   padding: 12px 14px;
-  border-radius: 10px;
-  color: white;
-  background: rgba(16, 42, 47, 0.9);
+  border-radius: var(--radius-sm, 10px);
+  color: var(--cover-paper);
+  background: color-mix(in srgb, var(--cover-ink) 92%, transparent);
   backdrop-filter: blur(8px);
   font-size: 0.78rem;
 }
 .cover-uploader__progress progress {
   width: 100%;
   height: 5px;
-  accent-color: #86b9a8;
+  accent-color: var(--color-gold, #b88a3b);
 }
 .cover-uploader__dropzone {
   display: flex;
@@ -414,23 +419,23 @@ defineExpose({ discardPending, markAttached })
   justify-content: center;
   gap: 8px;
   padding: 18px;
-  border: 1px dashed rgba(47, 116, 107, 0.46);
-  border-radius: 16px;
-  background: rgba(255, 253, 247, 0.72);
+  border: 1px dashed color-mix(in srgb, var(--cover-jade) 46%, transparent);
+  border-radius: var(--radius-md, 16px);
+  background: color-mix(in srgb, var(--cover-paper) 80%, transparent);
   transition:
-    border-color 160ms ease,
-    background 160ms ease,
-    transform 160ms ease;
+    border-color var(--transition-fast, 160ms ease),
+    background var(--transition-fast, 160ms ease),
+    transform var(--transition-fast, 160ms ease);
 }
 .cover-uploader.is-dragging .cover-uploader__dropzone {
   border-color: var(--cover-jade);
-  background: #edf5ef;
+  background: var(--color-success-soft, #e4f0ea);
   transform: translateY(-2px);
 }
 .cover-uploader__dropzone p,
 .cover-uploader__dropzone > span {
   margin: 0;
-  color: #62757a;
+  color: var(--color-muted, #53696b);
   font-size: 0.82rem;
 }
 .cover-uploader__choose,
@@ -440,8 +445,8 @@ defineExpose({ discardPending, markAttached })
   align-items: center;
   justify-content: center;
   padding: 0 16px;
-  border: 1px solid rgba(16, 42, 47, 0.24);
-  border-radius: 999px;
+  border: 1px solid var(--color-line-strong, rgba(16, 42, 47, 0.24));
+  border-radius: var(--radius-pill, 999px);
   color: var(--cover-ink);
   background: var(--cover-paper);
   cursor: pointer;
@@ -451,7 +456,7 @@ defineExpose({ discardPending, markAttached })
 }
 .cover-uploader__choose {
   border-color: var(--cover-jade);
-  color: white;
+  color: var(--cover-paper);
   background: var(--cover-jade);
 }
 .cover-uploader__choose input {
@@ -464,7 +469,7 @@ defineExpose({ discardPending, markAttached })
 }
 .cover-uploader__choose:focus-within,
 .cover-action:focus-visible {
-  outline: 3px solid #1769d2;
+  outline: 3px solid var(--color-focus, #1769d2);
   outline-offset: 3px;
 }
 .cover-uploader__choose.is-disabled,
@@ -478,10 +483,10 @@ defineExpose({ discardPending, markAttached })
   line-height: 1.5;
 }
 .cover-uploader__message.is-error {
-  color: #9f342a;
+  color: var(--cover-cinnabar);
 }
 .cover-uploader__message.is-ready {
-  color: #23665c;
+  color: var(--cover-jade);
 }
 .cover-uploader__actions {
   display: flex;

@@ -1105,3 +1105,103 @@ test('non-UUID :id params return 400 and teacher search escapes wildcards case-i
     [matchingTeacher.id]
   )
 })
+
+test('GET /api/v1/teachers/:id/availability returns only upcoming accepted busy intervals without student PII', async (t) => {
+  const { app, database } = await createTestApp(t)
+  const student = await addUser(database, {
+    role: 'student',
+    displayName: '机密学生姓名'
+  })
+  const verifiedTeacher = await addUser(database, {
+    role: 'teacher',
+    displayName: '公开时段教师'
+  })
+  const unverifiedTeacher = await addUser(database, {
+    role: 'teacher',
+    displayName: '未认证教师'
+  })
+  await addTeacherProfile(database, verifiedTeacher.id)
+  await database
+    .prepare(
+      `INSERT INTO teacher_profiles (user_id, verified_at) VALUES (?, NULL)`
+    )
+    .run(unverifiedTeacher.id)
+  const courseId = await addCourse(database, verifiedTeacher.id)
+
+  const invalidUuid = await app.inject({
+    method: 'GET',
+    url: '/api/v1/teachers/not-a-uuid/availability'
+  })
+  assert.equal(invalidUuid.statusCode, 400)
+
+  const missingTeacher = await app.inject({
+    method: 'GET',
+    url: `/api/v1/teachers/${randomUUID()}/availability`
+  })
+  assert.equal(missingTeacher.statusCode, 404)
+
+  const unverifiedResponse = await app.inject({
+    method: 'GET',
+    url: `/api/v1/teachers/${unverifiedTeacher.id}/availability`
+  })
+  assert.equal(unverifiedResponse.statusCode, 404)
+
+  const upcomingStart = futureIso(240)
+  const upcomingEnd = new Date(
+    Date.parse(upcomingStart) + 60 * 60_000
+  ).toISOString()
+
+  // Past accepted (excluded)
+  await insertAppointment(database, {
+    studentId: student.id,
+    teacherId: verifiedTeacher.id,
+    courseId,
+    scheduledStart: new Date(Date.now() - 120 * 60_000).toISOString(),
+    durationMinutes: 30,
+    topic: '已结束过去课程',
+    status: 'accepted'
+  })
+  // Upcoming pending, rejected, cancelled, completed (excluded)
+  for (const [offset, status] of [
+    [120, 'pending'],
+    [160, 'rejected'],
+    [200, 'cancelled'],
+    [360, 'completed']
+  ]) {
+    await insertAppointment(database, {
+      studentId: student.id,
+      teacherId: verifiedTeacher.id,
+      courseId,
+      scheduledStart: futureIso(offset),
+      durationMinutes: 30,
+      topic: `非已确认状态-${status}`,
+      status
+    })
+  }
+  // Upcoming accepted (included)
+  await insertAppointment(database, {
+    studentId: student.id,
+    teacherId: verifiedTeacher.id,
+    courseId,
+    scheduledStart: upcomingStart,
+    durationMinutes: 60,
+    topic: '机密预约主题',
+    status: 'accepted'
+  })
+
+  const availability = await app.inject({
+    method: 'GET',
+    url: `/api/v1/teachers/${verifiedTeacher.id}/availability`
+  })
+  assert.equal(availability.statusCode, 200)
+  const data = readBody(availability).data
+  assert.equal(data.teacherId, verifiedTeacher.id)
+  assert.equal(data.busySlots.length, 1)
+  assert.deepEqual(Object.keys(data.busySlots[0]).sort(), ['end', 'start'])
+  assert.equal(Date.parse(data.busySlots[0].start), Date.parse(upcomingStart))
+  assert.equal(Date.parse(data.busySlots[0].end), Date.parse(upcomingEnd))
+  assert.doesNotMatch(
+    availability.body,
+    /机密学生姓名|机密预约主题|studentId|appointmentId/i
+  )
+})
