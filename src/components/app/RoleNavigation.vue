@@ -47,7 +47,7 @@ const matchesPath = (item) => {
       :aria-current="matchesPath(item) ? 'page' : undefined"
       @click="emit('navigate', item)"
     >
-      <span class="role-navigation__index" aria-hidden="true">
+      <span class="role-navigation__index tabular-nums" aria-hidden="true">
         {{ String(index + 1).padStart(2, '0') }}
       </span>
       <span>{{ item.label }}</span>
@@ -59,7 +59,7 @@ const matchesPath = (item) => {
 .role-navigation {
   display: flex;
   min-width: 0;
-  gap: 2px;
+  gap: 4px;
 }
 
 .role-navigation--horizontal {
@@ -77,24 +77,25 @@ const matchesPath = (item) => {
   display: inline-flex;
   min-height: 44px;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   border-radius: var(--radius-sm);
-  padding: 8px 10px;
-  color: var(--color-muted);
+  padding: 8px 12px;
+  color: var(--color-ink-muted);
   font-size: 0.875rem;
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1.2;
   text-decoration: none;
   white-space: nowrap;
   transition:
     color var(--transition-fast),
-    background var(--transition-fast);
+    background-color var(--transition-fast),
+    transform var(--transition-fast);
 }
 
 .role-navigation__link::after {
   position: absolute;
   right: 12px;
-  bottom: 3px;
+  bottom: 4px;
   left: 12px;
   height: 2px;
   border-radius: var(--radius-pill);
@@ -107,16 +108,23 @@ const matchesPath = (item) => {
 
 .role-navigation__link:hover {
   color: var(--color-ink);
-  background: rgba(47, 116, 107, 0.08);
+  background: rgba(36, 94, 83, 0.08);
+}
+
+.role-navigation__link:active {
+  transform: translateY(0) scale(0.985);
 }
 
 .role-navigation__link:focus-visible {
   outline: 3px solid var(--color-focus);
   outline-offset: 2px;
+  box-shadow: var(--shadow-focus);
 }
 
 .role-navigation__link.is-active {
   color: var(--color-ink);
+  background: rgba(36, 94, 83, 0.09);
+  font-weight: 700;
 }
 
 .role-navigation__link.is-active::after {
@@ -124,11 +132,16 @@ const matchesPath = (item) => {
 }
 
 .role-navigation__index {
-  color: var(--color-muted);
+  color: var(--color-ink-subtle);
   font-family: var(--font-mono);
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.04em;
+  transition: color var(--transition-fast);
+}
+
+.role-navigation__link.is-active .role-navigation__index {
+  color: var(--color-jade);
 }
 
 .role-navigation--vertical {
@@ -157,8 +170,8 @@ const matchesPath = (item) => {
 }
 
 .role-navigation--vertical .role-navigation__link.is-active {
-  border-color: rgba(47, 116, 107, 0.14);
-  background: rgba(47, 116, 107, 0.09);
+  border-color: var(--color-line-jade);
+  background: var(--color-jade-soft);
 }
 
 .role-navigation--vertical .role-navigation__link.is-active::after {

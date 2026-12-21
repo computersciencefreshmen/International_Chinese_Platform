@@ -162,7 +162,7 @@ onMounted(() => loadCourses())
         </p>
       </div>
       <div class="hero-stat" aria-live="polite">
-        <strong>{{ total }}</strong>
+        <strong class="tabular-nums">{{ total }}</strong>
         <span>{{ t('onlineCourses.publishedCountLabel') }}</span>
       </div>
     </header>
@@ -267,7 +267,9 @@ onMounted(() => loadCourses())
           <div class="course-body">
             <div class="course-heading">
               <h2>{{ course.title }}</h2>
-              <strong>{{ formatPrice(course.priceCents) }}</strong>
+              <strong class="tabular-nums">{{
+                formatPrice(course.priceCents)
+              }}</strong>
             </div>
             <p>{{ course.summary || t('onlineCourses.summaryFallback') }}</p>
             <div class="course-meta">
@@ -275,7 +277,7 @@ onMounted(() => loadCourses())
                 ><el-icon aria-hidden="true"><User /></el-icon
                 >{{ course.teacher.displayName }}</span
               >
-              <span
+              <span class="tabular-nums"
                 ><el-icon aria-hidden="true"><Clock /></el-icon
                 >{{
                   t('onlineCourses.minutes', { count: course.durationMinutes })
@@ -367,7 +369,7 @@ onMounted(() => loadCourses())
 
           <div class="drawer-actions">
             <div>
-              <span class="detail-price">{{
+              <span class="detail-price tabular-nums">{{
                 formatPrice(selectedCourse.priceCents)
               }}</span>
               <small class="detail-price-hint">{{ lt('tuitionHint') }}</small>
@@ -409,15 +411,15 @@ onMounted(() => loadCourses())
   align-items: flex-end;
   justify-content: space-between;
   gap: 24px;
-  padding: clamp(22px, 4vw, 34px);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-lg);
-  color: var(--color-surface);
+  padding: clamp(22px, 4vw, 36px);
+  border: 1px solid color-mix(in srgb, var(--color-gold) 32%, transparent);
+  border-radius: var(--radius-xl);
+  color: #fffdf8;
   background:
     radial-gradient(
       circle at 86% 18%,
       color-mix(in srgb, var(--color-gold) 24%, transparent),
-      transparent 34%
+      transparent 36%
     ),
     linear-gradient(125deg, var(--color-ink) 0%, var(--color-ink-soft) 100%);
   box-shadow: var(--shadow-md);
@@ -429,7 +431,7 @@ onMounted(() => loadCourses())
   color: color-mix(in srgb, var(--color-paper) 72%, var(--color-gold));
   font-family: var(--font-mono);
   font-size: 0.75rem;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.16em;
   text-transform: uppercase;
 }
@@ -441,25 +443,27 @@ onMounted(() => loadCourses())
 .hero-panel h1 {
   margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(26px, 3vw, 40px);
-  line-height: 1.2;
+  font-size: clamp(1.65rem, 3vw, 2.5rem);
+  font-weight: 700;
+  line-height: 1.18;
 }
 
 .hero-copy {
   max-width: 680px;
   margin: 12px 0 0;
-  color: color-mix(in srgb, var(--color-surface) 78%, transparent);
-  line-height: 1.8;
+  color: rgba(255, 253, 248, 0.84);
+  line-height: 1.75;
 }
 
 .hero-stat {
-  min-width: 136px;
+  min-width: 140px;
   padding: 18px 22px;
   border: 1px solid color-mix(in srgb, var(--color-gold) 45%, transparent);
   border-radius: var(--radius-md);
-  color: var(--color-surface);
+  color: #fffdf8;
   text-align: center;
-  background: color-mix(in srgb, var(--color-surface) 10%, transparent);
+  background: rgba(255, 253, 248, 0.1);
+  backdrop-filter: blur(8px);
 }
 
 .hero-stat strong,
@@ -469,14 +473,16 @@ onMounted(() => loadCourses())
 
 .hero-stat strong {
   font-family: var(--font-display);
-  font-size: 34px;
-  color: var(--color-surface);
+  font-size: 2.125rem;
+  font-weight: 700;
+  line-height: 1.1;
+  color: #fffdf8;
 }
 
 .hero-stat span {
-  margin-top: 2px;
+  margin-top: 4px;
   font-size: 0.8125rem;
-  color: color-mix(in srgb, var(--color-surface) 84%, transparent);
+  color: rgba(255, 253, 248, 0.86);
 }
 
 .toolbar {
@@ -490,11 +496,12 @@ onMounted(() => loadCourses())
 .category-tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
   padding: 5px;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-md);
-  background: var(--color-paper-soft, var(--color-surface));
+  background: var(--color-paper-soft);
+  box-shadow: var(--shadow-xs);
 }
 
 .category-tabs button {
@@ -502,26 +509,27 @@ onMounted(() => loadCourses())
   padding: 9px 16px;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
-  color: var(--color-muted);
+  color: var(--color-ink-muted);
   background: transparent;
   font-weight: 600;
   cursor: pointer;
   transition:
-    background var(--transition-fast),
+    background-color var(--transition-fast),
     color var(--transition-fast),
     border-color var(--transition-fast);
 }
 
 .category-tabs button:hover {
   color: var(--color-ink);
+  background: var(--color-paper-tint);
 }
 
 .category-tabs button.active {
-  border-color: color-mix(in srgb, var(--color-jade) 32%, transparent);
-  color: var(--color-jade);
+  border-color: var(--color-line-jade);
+  color: var(--color-jade-hover);
   font-weight: 700;
-  background: var(--color-paper);
-  box-shadow: var(--shadow-sm);
+  background: var(--color-jade-soft);
+  box-shadow: var(--shadow-xs);
 }
 
 .category-tabs button:focus-visible,
@@ -543,7 +551,7 @@ onMounted(() => loadCourses())
 .course-search :deep(.el-input-group__append),
 .course-search :deep(.el-input-group__append .el-button) {
   color: var(--color-ink);
-  background: var(--color-paper);
+  background: var(--color-paper-tint);
 }
 
 .course-search :deep(.el-input__wrapper),
@@ -554,16 +562,16 @@ onMounted(() => loadCourses())
 .state-panel {
   border: 1px solid var(--color-line);
   border-radius: var(--radius-md);
-  background: var(--color-paper-soft, var(--color-surface));
+  background: var(--color-paper-soft);
 }
 
 .course-page :deep(.el-empty__description p) {
-  color: var(--color-ink-muted, #435658);
+  color: var(--color-ink-muted);
 }
 
 .course-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(268px, 1fr));
   gap: 20px;
 }
 
@@ -573,7 +581,7 @@ onMounted(() => loadCourses())
   overflow: hidden;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-md);
-  background: var(--color-paper-soft, var(--color-surface));
+  background: var(--color-paper-soft);
   box-shadow: var(--shadow-sm);
 }
 
@@ -585,7 +593,7 @@ onMounted(() => loadCourses())
 }
 
 .course-card:hover {
-  border-color: color-mix(in srgb, var(--color-jade) 42%, transparent);
+  border-color: var(--color-line-jade);
   transform: translateY(-4px);
   box-shadow: var(--shadow-md);
 }
@@ -605,13 +613,19 @@ onMounted(() => loadCourses())
 .skeleton-cover {
   position: relative;
   width: 100%;
-  height: 168px;
+  height: 172px;
+  overflow: hidden;
 }
 
 .course-cover img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  transition: transform var(--transition-slow);
+}
+
+.course-card:hover .course-cover img {
+  transform: scale(1.04);
 }
 
 .cover-fallback {
@@ -620,7 +634,7 @@ onMounted(() => loadCourses())
   justify-content: space-between;
   height: 100%;
   padding: 22px;
-  color: var(--color-surface);
+  color: #fffdf8;
   background:
     radial-gradient(
       circle at 82% 20%,
@@ -639,7 +653,8 @@ onMounted(() => loadCourses())
 .cover-fallback strong {
   align-self: flex-end;
   font-family: var(--font-display);
-  font-size: 54px;
+  font-size: 3.25rem;
+  font-weight: 700;
   line-height: 1;
   opacity: 0.28;
 }
@@ -648,13 +663,13 @@ onMounted(() => loadCourses())
   position: absolute;
   top: 14px;
   right: 14px;
-  padding: 5px 10px;
+  padding: 5px 11px;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-pill);
   color: var(--color-ink);
   font-size: 0.75rem;
   font-weight: 700;
-  background: color-mix(in srgb, var(--color-surface) 92%, transparent);
+  background: rgba(255, 253, 248, 0.92);
   backdrop-filter: blur(8px);
 }
 
@@ -674,6 +689,7 @@ onMounted(() => loadCourses())
   margin: 0;
   font-family: var(--font-display);
   font-size: 1.125rem;
+  font-weight: 700;
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
@@ -681,7 +697,8 @@ onMounted(() => loadCourses())
 .course-heading strong {
   flex: none;
   color: var(--color-cinnabar);
-  font-size: 0.875rem;
+  font-size: 0.9rem;
+  font-weight: 700;
 }
 
 .course-body > p {
@@ -689,7 +706,7 @@ onMounted(() => loadCourses())
   min-height: 44px;
   margin: 10px 0 16px;
   overflow: hidden;
-  color: var(--color-muted);
+  color: var(--color-ink-muted);
   font-size: 0.875rem;
   line-height: 1.6;
   -webkit-box-orient: vertical;
@@ -700,8 +717,10 @@ onMounted(() => loadCourses())
   display: flex;
   justify-content: space-between;
   gap: 10px;
-  color: var(--color-muted);
-  font-size: 0.75rem;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-line);
+  color: var(--color-ink-muted);
+  font-size: 0.78rem;
 }
 
 .course-meta span {
@@ -718,6 +737,7 @@ onMounted(() => loadCourses())
 .drawer-title {
   margin: 0;
   font-family: var(--font-display);
+  font-weight: 700;
   color: var(--color-ink);
 }
 
@@ -732,7 +752,7 @@ onMounted(() => loadCourses())
   min-height: 150px;
   padding: 24px;
   border-radius: var(--radius-md);
-  color: var(--color-surface);
+  color: #fffdf8;
   background:
     radial-gradient(
       circle at 82% 20%,
@@ -740,12 +760,14 @@ onMounted(() => loadCourses())
       transparent 38%
     ),
     linear-gradient(135deg, var(--color-ink), var(--color-jade));
+  box-shadow: var(--shadow-sm);
 }
 
 .detail-banner strong {
   font-family: var(--font-display);
-  font-size: 28px;
-  opacity: 0.55;
+  font-size: 1.75rem;
+  font-weight: 700;
+  opacity: 0.65;
 }
 
 .detail-summary {
@@ -754,12 +776,12 @@ onMounted(() => loadCourses())
   font-family: var(--font-display);
   font-size: 1.125rem;
   font-weight: 700;
-  line-height: 1.7;
+  line-height: 1.65;
 }
 
 .detail-description {
-  color: var(--color-muted);
-  line-height: 1.8;
+  color: var(--color-ink-muted);
+  line-height: 1.75;
   white-space: pre-wrap;
 }
 
@@ -778,7 +800,9 @@ onMounted(() => loadCourses())
   border: 1px solid var(--color-line);
   border-radius: var(--radius-sm);
   color: var(--color-ink-soft);
-  background: var(--color-paper);
+  background: var(--color-paper-tint);
+  font-size: 0.85rem;
+  font-weight: 500;
 }
 
 .detail-facts svg {
@@ -791,13 +815,21 @@ onMounted(() => loadCourses())
   align-items: center;
   width: 100%;
   min-height: 44px;
-  padding: 14px;
+  padding: 14px 16px;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-md);
   color: inherit;
   text-align: left;
-  background: var(--color-paper-soft, var(--color-surface));
+  background: var(--color-paper-soft);
   cursor: pointer;
+  transition:
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast);
+}
+
+.teacher-card:hover {
+  border-color: var(--color-line-jade);
+  box-shadow: var(--shadow-xs);
 }
 
 .teacher-avatar {
@@ -806,9 +838,9 @@ onMounted(() => loadCourses())
   height: 44px;
   margin-right: 12px;
   border-radius: 50%;
-  color: var(--color-surface);
+  color: #fffdf8;
   font-family: var(--font-display);
-  font-weight: 800;
+  font-weight: 700;
   place-items: center;
   background: var(--color-jade);
 }
@@ -820,7 +852,7 @@ onMounted(() => loadCourses())
 
 .teacher-card small {
   margin-top: 4px;
-  color: var(--color-muted);
+  color: var(--color-ink-muted);
   font-size: 0.75rem;
 }
 
@@ -856,14 +888,14 @@ onMounted(() => loadCourses())
   display: block;
   color: var(--color-cinnabar);
   font-family: var(--font-display);
-  font-size: 24px;
-  font-weight: 800;
+  font-size: 1.5rem;
+  font-weight: 700;
 }
 
 .detail-price-hint {
   display: block;
   margin-top: 2px;
-  color: var(--color-muted);
+  color: var(--color-ink-muted);
   font-size: 0.75rem;
 }
 
@@ -902,7 +934,9 @@ onMounted(() => loadCourses())
 
 @media (prefers-reduced-motion: reduce) {
   .course-card,
-  .category-tabs button {
+  .course-cover img,
+  .category-tabs button,
+  .teacher-card {
     transition: none;
   }
 }

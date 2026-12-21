@@ -208,7 +208,7 @@ watch(
         <strong>{{ t('administratorOperations.verification.title') }}</strong>
         <p>{{ t('administratorOperations.verification.description') }}</p>
       </div>
-      <span class="summary-count">
+      <span class="summary-count tabular-nums">
         {{
           t('administratorOperations.verification.resultCount', {
             count: total
@@ -343,7 +343,9 @@ watch(
           min-width="180"
         >
           <template #default="{ row }">
-            {{ formatTime(row.verifiedAt || row.updatedAt) }}
+            <span class="tabular-nums">
+              {{ formatTime(row.verifiedAt || row.updatedAt) }}
+            </span>
           </template>
         </el-table-column>
         <el-table-column
@@ -573,13 +575,14 @@ watch(
   gap: 14px;
   margin: 22px 0;
   padding: 18px 20px;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-md);
+  border: 1px solid var(--color-line-jade);
+  border-radius: var(--radius-lg);
   background: linear-gradient(
     135deg,
     var(--color-surface),
-    var(--color-success-soft)
+    var(--color-jade-soft)
   );
+  box-shadow: var(--shadow-sm);
 }
 .summary-icon {
   display: grid;
@@ -589,6 +592,7 @@ watch(
   border-radius: var(--radius-sm);
   color: var(--color-surface);
   background: var(--color-jade);
+  box-shadow: var(--shadow-xs);
 }
 .verification-summary strong,
 .teacher-cell strong,
@@ -599,15 +603,18 @@ watch(
 .verification-summary p {
   margin: 5px 0 0;
   color: var(--color-muted);
-  font-size: 0.82rem;
+  font-size: 0.84rem;
   line-height: 1.55;
 }
 .summary-count {
-  padding: 7px 12px;
+  padding: 7px 14px;
+  border: 1px solid var(--color-line-jade);
   border-radius: var(--radius-pill);
-  color: var(--color-jade);
+  color: var(--color-jade-hover);
+  font-size: 0.84rem;
   font-weight: 700;
-  background: var(--color-success-soft);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-xs);
 }
 .verification-toolbar {
   display: flex;
@@ -620,8 +627,9 @@ watch(
   display: flex;
   gap: 6px;
   padding: 4px;
+  border: 1px solid var(--color-line);
   border-radius: var(--radius-md);
-  background: #ebe7dc;
+  background: var(--color-paper-warm);
 }
 .status-tabs button {
   min-height: 44px;
@@ -630,21 +638,41 @@ watch(
   border-radius: var(--radius-sm);
   color: var(--color-muted);
   background: transparent;
+  font-weight: 600;
+  white-space: nowrap;
+  transition:
+    color var(--transition-fast),
+    background-color var(--transition-fast),
+    box-shadow var(--transition-fast),
+    transform var(--transition-fast);
+}
+.status-tabs button:hover {
+  color: var(--color-ink);
+  background: var(--color-paper-tint);
 }
 .status-tabs button.active {
-  color: var(--color-jade);
+  color: var(--color-jade-hover);
   font-weight: 700;
   background: var(--color-surface);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-xs);
+}
+.status-tabs button:active {
+  transform: scale(0.985);
+}
+.status-tabs button:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+  box-shadow: var(--shadow-focus);
 }
 .verification-search {
   display: grid;
   width: min(480px, 100%);
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 8px;
 }
 .verification-search :deep(.el-input__wrapper),
-.verification-search :deep(.el-button) {
+.verification-search :deep(.el-button),
+.error-alert :deep(.el-button) {
   min-height: 44px;
 }
 .error-alert {
@@ -653,17 +681,25 @@ watch(
 .desktop-table {
   max-width: 100%;
   overflow-x: auto;
-  padding: 8px 16px 16px;
+  padding: 10px 14px 14px;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
   box-shadow: var(--shadow-sm);
+}
+.desktop-table :deep(.el-table) {
+  border: 0;
+  border-radius: var(--radius-md);
+  box-shadow: none;
 }
 .teacher-cell {
   display: flex;
   min-width: 0;
   align-items: center;
   gap: 12px;
+}
+.teacher-cell :deep(.el-avatar) {
+  flex: 0 0 auto;
 }
 .teacher-cell span {
   min-width: 0;
@@ -679,14 +715,14 @@ watch(
 .tag-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
+  gap: 6px;
   margin-top: 7px;
 }
 .certificate-list {
   display: grid;
   gap: 5px;
-  color: var(--color-muted);
-  font-size: 0.8rem;
+  color: var(--color-ink-soft);
+  font-size: 0.82rem;
 }
 .pagination {
   justify-content: center;
@@ -697,9 +733,10 @@ watch(
   gap: 5px;
   margin-bottom: 16px;
   padding: 14px 16px;
+  border: 1px solid var(--color-line-jade);
   border-radius: var(--radius-sm);
   color: var(--color-muted);
-  background: var(--color-success-soft);
+  background: var(--color-jade-soft);
 }
 .decision-context strong {
   color: var(--color-ink);
@@ -714,9 +751,15 @@ watch(
 .mobile-cards {
   display: none;
 }
+@media (prefers-reduced-motion: reduce) {
+  .status-tabs button {
+    transition: none;
+  }
+}
 @media (max-width: 760px) {
   .verification-summary {
     grid-template-columns: auto 1fr;
+    border-radius: var(--radius-md);
   }
   .summary-count {
     grid-column: 1 / -1;
@@ -725,6 +768,10 @@ watch(
   .verification-toolbar {
     align-items: stretch;
     flex-direction: column;
+  }
+  .status-tabs {
+    max-width: 100%;
+    overflow-x: auto;
   }
   .verification-search {
     width: 100%;

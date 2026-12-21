@@ -10,7 +10,7 @@ defineProps({
 <template>
   <span class="brand-mark" :class="{ 'brand-mark--compact': compact }">
     <svg class="brand-mark__seal" viewBox="0 0 48 48" aria-hidden="true">
-      <rect x="3.5" y="3.5" width="41" height="41" rx="7" />
+      <rect x="3.5" y="3.5" width="41" height="41" rx="8" />
       <path d="M15 13.5h18M15 34.5h18M16.5 14v20M31.5 14v20" />
       <path d="M17 23.8h14M24 14.5v19" />
       <circle cx="24" cy="24" r="2.4" />
@@ -27,8 +27,8 @@ defineProps({
   display: inline-flex;
   min-width: 0;
   align-items: center;
-  gap: 9px;
-  color: var(--color-ink, #102a2f);
+  gap: 10px;
+  color: var(--color-ink);
   line-height: 1;
   vertical-align: middle;
 }
@@ -38,25 +38,26 @@ defineProps({
   height: 40px;
   flex: 0 0 40px;
   overflow: visible;
+  filter: drop-shadow(0 2px 6px rgba(179, 66, 52, 0.22));
 }
 
 .brand-mark__seal rect {
-  fill: var(--color-cinnabar, #b64738);
-  stroke: var(--color-cinnabar, #b64738);
+  fill: var(--color-cinnabar);
+  stroke: var(--color-cinnabar);
   stroke-width: 2;
 }
 
 .brand-mark__seal path,
 .brand-mark__seal circle {
   fill: none;
-  stroke: #fffdf7;
+  stroke: #fffdf8;
   stroke-width: 2.1;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
 .brand-mark__seal circle {
-  fill: #fffdf7;
+  fill: #fffdf8;
   stroke-width: 0;
 }
 
@@ -67,25 +68,19 @@ defineProps({
 }
 
 .brand-mark__wordmark strong {
-  font-family: var(
-    --font-display,
-    'Songti SC',
-    'STSong',
-    'Noto Serif CJK SC',
-    serif
-  );
-  font-size: 1.02rem;
-  font-weight: 800;
+  font-family: var(--font-display);
+  font-size: 1.04rem;
+  font-weight: 700;
   letter-spacing: 0.12em;
   white-space: nowrap;
 }
 
 .brand-mark__wordmark small {
-  color: var(--color-muted, #53696b);
-  font-family: var(--font-body, sans-serif);
-  font-size: 0.75rem;
+  color: var(--color-ink-muted);
+  font-family: var(--font-body);
+  font-size: 0.72rem;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   white-space: nowrap;
 }
@@ -112,7 +107,7 @@ defineProps({
   }
 
   .brand-mark__wordmark strong {
-    font-size: 0.91rem;
+    font-size: 0.92rem;
     letter-spacing: 0.08em;
   }
 

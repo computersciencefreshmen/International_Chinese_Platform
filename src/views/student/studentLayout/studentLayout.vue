@@ -140,8 +140,18 @@ watch(
       />
     </template>
 
-    <PageContainer :fluid="isFluidPage" :padded="!isFluidPage">
+    <PageContainer
+      class="student-layout__container"
+      :fluid="isFluidPage"
+      :padded="!isFluidPage"
+    >
       <RouterView />
     </PageContainer>
   </AppShell>
 </template>
+
+<style scoped>
+.student-layout__container {
+  min-width: 0;
+}
+</style>

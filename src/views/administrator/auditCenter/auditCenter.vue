@@ -361,7 +361,7 @@ watch(
         <el-table v-loading="loading" :data="queue" row-key="course.id">
           <el-table-column
             :label="t('administratorOperations.audit.course')"
-            min-width="280"
+            min-width="230"
           >
             <template #default="{ row }">
               <button
@@ -382,7 +382,7 @@ watch(
           </el-table-column>
           <el-table-column
             :label="t('administratorOperations.audit.teacher')"
-            min-width="180"
+            min-width="155"
           >
             <template #default="{ row }">
               <strong>{{ row.course.teacher.displayName }}</strong>
@@ -396,11 +396,13 @@ watch(
           </el-table-column>
           <el-table-column
             :label="t('administratorOperations.audit.submittedAt')"
-            min-width="180"
+            min-width="155"
           >
-            <template #default="{ row }">{{
-              formatTime(row.submittedAt)
-            }}</template>
+            <template #default="{ row }">
+              <span class="tabular-nums">{{
+                formatTime(row.submittedAt)
+              }}</span>
+            </template>
           </el-table-column>
           <el-table-column
             :label="t('administratorOperations.audit.status')"
@@ -414,29 +416,31 @@ watch(
           </el-table-column>
           <el-table-column
             :label="t('administratorOperations.audit.actions')"
-            width="270"
+            width="380"
             fixed="right"
           >
             <template #default="{ row }">
-              <el-button @click="openDetail(row)">
-                {{ t('administratorOperations.common.viewDetails') }}
-              </el-button>
-              <template v-if="row.course.status === 'pending'">
-                <el-button
-                  type="success"
-                  plain
-                  @click="openReview(row, 'approve')"
-                >
-                  {{ t('administratorOperations.audit.approve') }}
+              <div class="table-actions">
+                <el-button @click="openDetail(row)">
+                  {{ t('administratorOperations.common.viewDetails') }}
                 </el-button>
-                <el-button
-                  type="danger"
-                  plain
-                  @click="openReview(row, 'reject')"
-                >
-                  {{ t('administratorOperations.audit.reject') }}
-                </el-button>
-              </template>
+                <template v-if="row.course.status === 'pending'">
+                  <el-button
+                    type="success"
+                    plain
+                    @click="openReview(row, 'approve')"
+                  >
+                    {{ t('administratorOperations.audit.approve') }}
+                  </el-button>
+                  <el-button
+                    type="danger"
+                    plain
+                    @click="openReview(row, 'reject')"
+                  >
+                    {{ t('administratorOperations.audit.reject') }}
+                  </el-button>
+                </template>
+              </div>
             </template>
           </el-table-column>
           <template #empty>
@@ -466,7 +470,7 @@ watch(
             </div>
             <div>
               <dt>{{ t('administratorOperations.audit.submittedAt') }}</dt>
-              <dd>{{ formatTime(item.submittedAt) }}</dd>
+              <dd class="tabular-nums">{{ formatTime(item.submittedAt) }}</dd>
             </div>
           </dl>
           <div class="card-actions">
@@ -547,17 +551,17 @@ watch(
           </section>
           <div class="facts">
             <span>{{ selectedItem.course.teacher.displayName }}</span>
-            <span>{{
+            <span class="tabular-nums">{{
               t('administratorOperations.audit.duration', {
                 count: selectedItem.course.durationMinutes
               })
             }}</span>
-            <span>{{
+            <span class="tabular-nums">{{
               t('administratorOperations.audit.capacity', {
                 count: selectedItem.course.capacity
               })
             }}</span>
-            <span>{{
+            <span class="tabular-nums">{{
               t('administratorOperations.audit.referencePrice', {
                 price: formatPrice(selectedItem.course.priceCents)
               })
@@ -664,19 +668,31 @@ watch(
   align-items: center;
   justify-content: space-between;
   gap: 24px;
+  overflow: hidden;
   padding: clamp(26px, 4vw, 44px);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-xl);
   color: var(--color-surface);
-  background: linear-gradient(120deg, var(--color-ink), var(--color-ink-soft));
+  background:
+    radial-gradient(
+      circle at 90% 18%,
+      rgba(184, 137, 54, 0.24),
+      transparent 32%
+    ),
+    linear-gradient(128deg, var(--color-ink), var(--color-ink-soft));
   box-shadow: var(--shadow-md);
+}
+.audit-header > div:first-child {
+  min-width: 0;
 }
 .audit-header p,
 .drawer-eyebrow {
   margin: 0 0 6px;
   color: var(--color-gold);
+  font-family: var(--font-mono);
   font-size: 0.75rem;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.16em;
+  text-transform: uppercase;
 }
 .drawer-eyebrow {
   color: var(--color-cinnabar);
@@ -685,12 +701,18 @@ watch(
 .drawer-eyebrow + h2 {
   margin: 0;
   font-family: var(--font-display);
+  font-weight: 700;
+}
+.audit-header h1 {
+  font-size: clamp(1.9rem, 3.8vw, 2.85rem);
+  line-height: 1.15;
 }
 .audit-header > div > span {
   display: block;
   max-width: 760px;
   margin-top: 10px;
-  color: rgb(255 253 247 / 86%);
+  color: rgba(255, 253, 248, 0.84);
+  line-height: 1.65;
 }
 .audit-mark {
   display: grid;
@@ -698,8 +720,10 @@ watch(
   height: 76px;
   flex: 0 0 auto;
   place-items: center;
-  border: 1px solid rgb(255 253 247 / 24%);
+  border: 1px solid rgba(255, 253, 248, 0.24);
+  border-radius: var(--radius-md);
   color: var(--color-gold);
+  background: rgba(255, 253, 248, 0.08);
 }
 .audit-mark svg {
   width: 34px;
@@ -714,6 +738,7 @@ watch(
   border: 1px solid var(--color-line);
   border-radius: var(--radius-md);
   background: var(--color-surface);
+  box-shadow: var(--shadow-xs);
 }
 .domain-tabs button,
 .status-tabs button {
@@ -723,11 +748,35 @@ watch(
   border-radius: var(--radius-sm);
   color: var(--color-muted);
   background: transparent;
-  font-weight: 700;
+  font-weight: 600;
+  white-space: nowrap;
+  transition:
+    color var(--transition-fast),
+    background-color var(--transition-fast),
+    box-shadow var(--transition-fast),
+    transform var(--transition-fast);
+}
+.domain-tabs button:hover,
+.status-tabs button:hover {
+  color: var(--color-ink);
+  background: var(--color-paper-tint);
+}
+.domain-tabs button:active,
+.status-tabs button:active {
+  transform: scale(0.985);
+}
+.domain-tabs button:focus-visible,
+.status-tabs button:focus-visible,
+.course-cell:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+  box-shadow: var(--shadow-focus);
 }
 .domain-tabs button.active {
   color: var(--color-surface);
   background: var(--color-ink);
+  box-shadow: var(--shadow-xs);
+  font-weight: 700;
 }
 .audit-toolbar {
   display: flex;
@@ -740,22 +789,25 @@ watch(
   display: flex;
   gap: 6px;
   padding: 4px;
+  border: 1px solid var(--color-line);
   border-radius: var(--radius-md);
-  background: #ebe7dc;
+  background: var(--color-paper-warm);
 }
 .status-tabs button.active {
-  color: var(--color-jade);
+  color: var(--color-jade-hover);
   background: var(--color-surface);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-xs);
+  font-weight: 700;
 }
 .search-form {
   display: grid;
   width: min(470px, 100%);
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 8px;
 }
 .search-form :deep(.el-input__wrapper),
-.search-form :deep(.el-button) {
+.search-form :deep(.el-button),
+.error-alert :deep(.el-button) {
   min-height: 44px;
 }
 .error-alert {
@@ -764,77 +816,51 @@ watch(
 .desktop-table {
   max-width: 100%;
   overflow-x: auto;
-  padding: 8px 16px 16px;
+  padding: 10px 14px 14px;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
   box-shadow: var(--shadow-sm);
 }
-.desktop-table :deep(.el-table th.el-table__cell) {
-  color: #475569;
+.desktop-table :deep(.el-table) {
+  border: 0;
+  border-radius: var(--radius-md);
+  box-shadow: none;
 }
-:deep(.el-tag--warning.el-tag--light) {
-  border-color: #fcd34d;
-  color: #92400e;
-  background-color: #fef3c7;
+.table-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
-:deep(.el-tag--success.el-tag--light) {
-  border-color: #86efac;
-  color: #166534;
-  background-color: #f0fdf4;
-}
-:deep(.el-tag--danger.el-tag--light) {
-  border-color: #fca5a5;
-  color: #991b1b;
-  background-color: #fef2f2;
-}
-:deep(.el-tag--info.el-tag--light) {
-  border-color: #cbd5e1;
-  color: #334155;
-  background-color: #f1f5f9;
-}
-:deep(.el-tag--primary.el-tag--light) {
-  border-color: #93c5fd;
-  color: #1e3a8a;
-  background-color: #eff6ff;
-}
-:deep(.el-button--success.is-plain) {
-  border-color: #86efac;
-  color: #166534;
-  background-color: #f0fdf4;
-}
-:deep(.el-button--success.is-plain:hover),
-:deep(.el-button--success.is-plain:focus-visible) {
-  border-color: #166534;
-  color: #ffffff;
-  background-color: #166534;
-}
-:deep(.el-button--danger.is-plain) {
-  border-color: #fca5a5;
-  color: #991b1b;
-  background-color: #fef2f2;
-}
-:deep(.el-button--danger.is-plain:hover),
-:deep(.el-button--danger.is-plain:focus-visible) {
-  border-color: #991b1b;
-  color: #ffffff;
-  background-color: #991b1b;
+.table-actions :deep(.el-button) {
+  min-height: 44px;
+  margin-left: 0;
+  padding-inline: 12px;
 }
 .course-cell {
   display: flex;
   min-height: 44px;
   align-items: center;
   gap: 12px;
-  padding: 0;
+  padding: 4px 6px;
   border: 0;
+  border-radius: var(--radius-sm);
   color: inherit;
   text-align: left;
   background: transparent;
+  transition:
+    color var(--transition-fast),
+    background-color var(--transition-fast);
+}
+.course-cell:hover {
+  color: var(--color-jade-hover);
+  background: var(--color-paper-tint);
 }
 .course-rule {
   width: 4px;
-  height: 42px;
+  height: 40px;
   flex: 0 0 auto;
+  border-radius: var(--radius-pill);
   background: var(--color-cinnabar);
 }
 .course-cell strong,
@@ -861,6 +887,7 @@ watch(
 .review-detail h3 {
   margin: 0 0 8px;
   font-family: var(--font-display);
+  font-weight: 700;
 }
 .review-detail p {
   color: var(--color-muted);
@@ -871,10 +898,17 @@ watch(
   min-height: 120px;
   align-items: flex-end;
   justify-content: space-between;
+  gap: 12px;
   padding: 22px;
   border-radius: var(--radius-md);
   color: var(--color-surface);
-  background: var(--color-ink);
+  background:
+    radial-gradient(
+      circle at 88% 20%,
+      rgba(184, 137, 54, 0.24),
+      transparent 40%
+    ),
+    linear-gradient(128deg, var(--color-ink), var(--color-ink-soft));
 }
 .pre-line {
   white-space: pre-line;
@@ -887,9 +921,11 @@ watch(
 }
 .facts span {
   padding: 12px;
+  border: 1px solid var(--color-line-jade);
   border-radius: var(--radius-sm);
   color: var(--color-ink-soft);
-  background: var(--color-success-soft);
+  background: var(--color-jade-soft);
+  font-weight: 500;
 }
 .drawer-actions {
   display: flex;
@@ -899,12 +935,24 @@ watch(
 }
 .drawer-actions :deep(.el-button) {
   min-height: 44px;
+  margin-left: 0;
 }
 .dialog-course {
   margin-top: 0;
   font-weight: 700;
 }
+@media (prefers-reduced-motion: reduce) {
+  .domain-tabs button,
+  .status-tabs button,
+  .course-cell {
+    transition: none;
+  }
+}
 @media (max-width: 760px) {
+  .audit-header {
+    padding: 24px 20px;
+    border-radius: var(--radius-lg);
+  }
   .audit-header,
   .audit-toolbar {
     align-items: stretch;
@@ -953,6 +1001,7 @@ watch(
     overflow-wrap: anywhere;
     font-family: var(--font-display);
     font-size: 1.2rem;
+    font-weight: 700;
   }
   .mobile-cards small,
   .mobile-cards dt {

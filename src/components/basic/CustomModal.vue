@@ -172,22 +172,22 @@ onBeforeUnmount(() => {
 .modal-backdrop {
   position: absolute;
   inset: 0;
-  background: rgba(16, 42, 47, 0.52);
-  backdrop-filter: blur(3px);
+  background: rgba(15, 38, 43, 0.5);
+  backdrop-filter: blur(6px);
 }
 
 .modal-card {
   position: relative;
   z-index: 1;
   width: min(100%, 480px);
-  max-height: min(80vh, 720px);
+  max-height: min(82vh, 740px);
   overflow-y: auto;
-  border: 1px solid rgba(184, 138, 59, 0.26);
-  border-radius: 16px;
-  padding: clamp(22px, 4vw, 32px);
-  color: #102a2f;
-  background: #fffdf7;
-  box-shadow: 0 28px 70px rgba(16, 42, 47, 0.24);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  padding: clamp(24px, 4vw, 32px);
+  color: var(--color-ink);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-lg);
 }
 
 .modal-card:focus {
@@ -196,12 +196,15 @@ onBeforeUnmount(() => {
 
 .modal-title {
   margin: 0;
-  font-size: 1.25rem;
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.25;
 }
 
 .modal-content {
-  margin: 20px 0 26px;
-  color: var(--color-ink-muted, #435658);
+  margin: var(--space-4) 0 var(--space-6);
+  color: var(--color-ink-muted);
   line-height: 1.7;
 }
 
@@ -213,59 +216,70 @@ onBeforeUnmount(() => {
 }
 
 .modal-button {
-  min-width: 88px;
+  min-width: 92px;
   min-height: 44px;
   border: 1px solid transparent;
-  border-radius: 999px;
-  padding: 0 18px;
+  border-radius: var(--radius-pill);
+  padding: 0 20px;
   font: inherit;
-  font-weight: 650;
+  font-weight: 600;
   cursor: pointer;
   transition:
-    background-color var(--transition-fast, 160ms ease),
-    border-color var(--transition-fast, 160ms ease),
-    opacity var(--transition-fast, 160ms ease);
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    opacity var(--transition-fast),
+    transform var(--transition-fast);
+}
+
+.modal-button:active:not(:disabled) {
+  transform: scale(0.985);
 }
 
 .modal-button:disabled {
   cursor: wait;
-  opacity: 0.62;
+  opacity: 0.6;
 }
 
 .modal-button:focus-visible {
-  outline: 3px solid var(--color-focus, #1769d2);
-  outline-offset: 3px;
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+  box-shadow: var(--shadow-focus);
 }
 
 .modal-button--secondary {
-  border-color: #cbd4d1;
-  color: #173a40;
-  background: #fffdf7;
+  border-color: var(--color-line-strong);
+  color: var(--color-ink-soft);
+  background: var(--color-surface);
 }
 
 .modal-button--secondary:hover:not(:disabled) {
-  border-color: var(--color-ink, #102a2f);
+  border-color: var(--color-jade);
+  color: var(--color-jade-hover);
+  background: var(--color-paper-tint);
 }
 
 .modal-button--danger {
-  color: #fffdf7;
-  background: #b64738;
+  border-color: var(--color-cinnabar);
+  color: #fffdf8;
+  background: var(--color-cinnabar);
+  box-shadow: 0 4px 14px rgba(179, 66, 52, 0.18);
 }
 
 .modal-button--danger:hover:not(:disabled) {
-  background: #9a382b;
+  border-color: var(--color-cinnabar-hover);
+  background: var(--color-cinnabar-hover);
 }
 
 .dialog-fade-enter-active,
 .dialog-fade-leave-active {
-  transition: opacity 180ms ease;
+  transition: opacity var(--transition-base);
 }
 
 .dialog-fade-enter-active .modal-card,
 .dialog-fade-leave-active .modal-card {
   transition:
-    transform 180ms ease,
-    opacity 180ms ease;
+    transform var(--transition-base),
+    opacity var(--transition-base);
 }
 
 .dialog-fade-enter-from,
@@ -277,7 +291,7 @@ onBeforeUnmount(() => {
 
 .dialog-fade-enter-from .modal-card,
 .dialog-fade-leave-to .modal-card {
-  transform: translateY(-12px) scale(0.985);
+  transform: translateY(-10px) scale(0.98);
 }
 
 @media (prefers-reduced-motion: reduce) {

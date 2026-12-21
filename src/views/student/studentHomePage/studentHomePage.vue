@@ -542,7 +542,7 @@ onMounted(loadDashboard)
           </p>
           <article v-if="nextConfirmedLesson" class="lesson-card">
             <div class="lesson-date" aria-hidden="true">
-              <strong>
+              <strong class="tabular-nums">
                 {{
                   formatDate(nextConfirmedLesson.scheduledStart, {
                     day: '2-digit'
@@ -884,7 +884,7 @@ onMounted(loadDashboard)
           <dl>
             <div>
               <dt>{{ t('studentHome.teachers.experience') }}</dt>
-              <dd>
+              <dd class="tabular-nums">
                 {{
                   t('studentHome.teachers.years', {
                     count: teacher.experienceYears
@@ -894,7 +894,9 @@ onMounted(loadDashboard)
             </div>
             <div>
               <dt>{{ t('studentHome.teachers.referenceRate') }}</dt>
-              <dd>{{ formatCurrency(teacher.hourlyRateCents) }}</dd>
+              <dd class="tabular-nums">
+                {{ formatCurrency(teacher.hourlyRateCents) }}
+              </dd>
             </div>
           </dl>
           <button
@@ -993,14 +995,16 @@ onMounted(loadDashboard)
                   t('studentHome.common.teacherFallback')
                 }}
               </span>
-              <span>
+              <span class="tabular-nums">
                 {{
                   t('studentHome.courses.minutes', {
                     count: course.durationMinutes
                   })
                 }}
               </span>
-              <strong>{{ formatCurrency(course.priceCents) }}</strong>
+              <strong class="tabular-nums">{{
+                formatCurrency(course.priceCents)
+              }}</strong>
             </div>
             <button
               type="button"
@@ -1057,6 +1061,7 @@ onMounted(loadDashboard)
 }
 
 .page-intro > div,
+.panel-header > div,
 .section-header > div,
 .lesson-copy,
 .ticket-copy,
@@ -1069,7 +1074,7 @@ onMounted(loadDashboard)
   color: var(--color-cinnabar);
   font-family: var(--font-mono);
   font-size: 0.75rem;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
 }
@@ -1083,13 +1088,13 @@ onMounted(loadDashboard)
 .panel-header h2,
 .section-header h2 {
   font-family: var(--font-display);
-  font-weight: 750;
+  font-weight: 700;
   letter-spacing: -0.025em;
 }
 
 .page-intro h1 {
   margin: 0;
-  font-size: clamp(1.9rem, 5vw, 3.25rem);
+  font-size: clamp(1.9rem, 4.6vw, 3.1rem);
   line-height: 1.14;
 }
 
@@ -1097,7 +1102,8 @@ onMounted(loadDashboard)
 .section-header > div > p:last-child {
   max-width: 46rem;
   margin: var(--space-3) 0 0;
-  color: var(--color-muted);
+  color: var(--color-ink-muted);
+  line-height: 1.65;
 }
 
 .timezone-note {
@@ -1108,14 +1114,16 @@ onMounted(loadDashboard)
   border: 1px solid var(--color-line);
   border-radius: var(--radius-pill);
   padding: 10px 14px;
-  color: var(--color-muted);
+  color: var(--color-ink-muted);
   background: var(--color-surface);
+  box-shadow: var(--shadow-xs);
   font-size: 0.78rem;
+  font-weight: 500;
 }
 
 .timezone-note svg,
 .panel-header > svg {
-  width: 20px;
+  width: 18px;
   flex: none;
 }
 
@@ -1125,11 +1133,22 @@ onMounted(loadDashboard)
   min-height: 280px;
   overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--color-gold) 38%, transparent);
-  border-radius: var(--radius-lg);
-  padding: clamp(26px, 5vw, 56px);
-  color: var(--color-surface);
-  background: linear-gradient(110deg, var(--color-ink), var(--color-ink-soft));
-  box-shadow: var(--shadow-md);
+  border-radius: var(--radius-xl);
+  padding: clamp(26px, 5vw, 52px);
+  color: #fffdf8;
+  background:
+    radial-gradient(
+      circle at 86% 18%,
+      color-mix(in srgb, var(--color-gold) 24%, transparent),
+      transparent 38%
+    ),
+    linear-gradient(
+      125deg,
+      var(--color-ink) 0%,
+      var(--color-ink-soft) 70%,
+      #1d4a46 100%
+    );
+  box-shadow: var(--shadow-lg);
   isolation: isolate;
 }
 
@@ -1137,7 +1156,7 @@ onMounted(loadDashboard)
   position: absolute;
   z-index: -1;
   inset: 0;
-  opacity: 0.12;
+  opacity: 0.14;
   background-image:
     linear-gradient(
       90deg,
@@ -1165,28 +1184,32 @@ onMounted(loadDashboard)
 .focus-copy h2 {
   max-width: 44rem;
   margin: 0;
-  font-size: clamp(2rem, 4.8vw, 3.75rem);
-  line-height: 1.08;
+  font-size: clamp(1.9rem, 4.4vw, 3.35rem);
+  line-height: 1.1;
 }
 
 .focus-copy > p:not(.eyebrow) {
   max-width: 42rem;
   margin: var(--space-4) 0 0;
-  color: color-mix(in srgb, var(--color-surface) 78%, transparent);
+  color: rgba(255, 253, 248, 0.84);
+  line-height: 1.65;
 }
 
 .focus-decoration {
   position: absolute;
-  top: clamp(24px, 4vw, 48px);
-  right: clamp(24px, 5vw, 64px);
+  top: clamp(24px, 4vw, 44px);
+  right: clamp(24px, 5vw, 56px);
   display: grid;
-  width: 78px;
-  height: 78px;
-  border: 2px solid var(--color-cinnabar);
-  color: var(--color-surface);
-  background: color-mix(in srgb, var(--color-cinnabar) 88%, transparent);
+  width: 76px;
+  height: 76px;
+  border: 1.5px solid rgba(255, 253, 248, 0.3);
+  border-radius: var(--radius-md);
+  color: #fffdf8;
+  background: color-mix(in srgb, var(--color-cinnabar) 92%, transparent);
   font-family: var(--font-display);
-  font-size: 1.5rem;
+  font-size: 1.45rem;
+  font-weight: 700;
+  box-shadow: var(--shadow-md);
   place-items: center;
   transform: rotate(4deg);
 }
@@ -1198,11 +1221,13 @@ onMounted(loadDashboard)
 .quiet-action {
   min-height: 44px;
   border: 0;
-  font-weight: 750;
+  font-weight: 600;
   transition:
     transform var(--transition-fast),
     color var(--transition-fast),
-    border-color var(--transition-fast);
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast);
 }
 
 .primary-action {
@@ -1210,10 +1235,25 @@ onMounted(loadDashboard)
   gap: var(--space-3);
   margin-top: var(--space-6);
   border-radius: var(--radius-sm);
-  padding: 11px 15px 11px 18px;
+  padding: 12px 18px 12px 20px;
   color: var(--color-ink);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-sm);
+  background: #fffdf8;
+  font-weight: 700;
+  box-shadow: var(--shadow-md);
+}
+
+.primary-action:hover {
+  background: var(--color-paper);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-lg);
+}
+
+.primary-action:active,
+.secondary-action:active,
+.quiet-action:active,
+.text-action:active,
+.card-action:active {
+  transform: scale(0.985);
 }
 
 .primary-action svg,
@@ -1225,10 +1265,9 @@ onMounted(loadDashboard)
   flex: none;
 }
 
-.primary-action:hover,
 .secondary-action:hover,
 .card-action:hover {
-  transform: translateY(-2px);
+  transform: translateY(-1px);
 }
 
 .learning-grid {
@@ -1242,7 +1281,7 @@ onMounted(loadDashboard)
 .discovery-section {
   min-width: 0;
   border: 1px solid var(--color-line);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   background: var(--color-surface);
   box-shadow: var(--shadow-sm);
 }
@@ -1261,10 +1300,15 @@ onMounted(loadDashboard)
   margin-bottom: var(--space-5);
 }
 
+.panel-header .text-action {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
 .panel-header h2,
 .section-header h2 {
   margin: 0;
-  font-size: clamp(1.45rem, 2.4vw, 2rem);
+  font-size: clamp(1.4rem, 2.4vw, 1.9rem);
   line-height: 1.2;
 }
 
@@ -1280,15 +1324,30 @@ onMounted(loadDashboard)
   border: 1px solid var(--color-line);
   border-radius: var(--radius-md);
   padding: var(--space-4);
+  background: var(--color-paper-soft);
+  box-shadow: var(--shadow-xs);
+  transition:
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast);
+}
+
+.lesson-card:hover {
+  border-color: var(--color-line-jade);
+  box-shadow: var(--shadow-sm);
 }
 
 .lesson-date {
   display: grid;
   width: 66px;
-  height: 72px;
+  height: 74px;
   border-radius: var(--radius-sm);
-  color: var(--color-surface);
-  background: var(--color-cinnabar);
+  color: #fffdf8;
+  background: linear-gradient(
+    145deg,
+    var(--color-cinnabar),
+    var(--color-cinnabar-hover)
+  );
+  box-shadow: var(--shadow-xs);
   place-content: center;
   text-align: center;
 }
@@ -1296,28 +1355,30 @@ onMounted(loadDashboard)
 .lesson-date strong {
   font-family: var(--font-display);
   font-size: 1.7rem;
+  font-weight: 700;
   line-height: 1;
 }
 
 .panel-summary {
   margin: 0 0 var(--space-3);
-  color: var(--color-muted);
-  font-size: 0.78rem;
-  font-weight: 700;
+  color: var(--color-ink-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
 }
 
 .lesson-date span {
   display: block;
   margin-top: var(--space-1);
   font-size: 0.75rem;
+  font-weight: 600;
   text-transform: uppercase;
 }
 
 .status-line {
   flex-wrap: wrap;
   gap: var(--space-2);
-  color: var(--color-muted);
-  font-size: 0.76rem;
+  color: var(--color-ink-muted);
+  font-size: 0.78rem;
 }
 
 .status-badge,
@@ -1325,26 +1386,30 @@ onMounted(loadDashboard)
 .course-category,
 .specialty-list span {
   border-radius: var(--radius-pill);
-  padding: 4px 9px;
+  padding: 4px 10px;
   font-size: 0.75rem;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .status-badge,
 .verified-badge {
-  color: var(--color-jade);
-  background: var(--color-success-soft);
+  border: 1px solid var(--color-line-jade);
+  color: var(--color-jade-hover);
+  background: var(--color-jade-soft);
 }
 
 .lesson-copy h3 {
   margin: var(--space-2) 0 var(--space-1);
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 700;
   overflow-wrap: anywhere;
 }
 
 .lesson-copy p {
   margin: 0;
-  color: var(--color-muted);
-  font-size: 0.84rem;
+  color: var(--color-ink-muted);
+  font-size: 0.85rem;
 }
 
 .lesson-actions {
@@ -1359,22 +1424,28 @@ onMounted(loadDashboard)
 .secondary-action {
   gap: var(--space-2);
   border-radius: var(--radius-sm);
-  padding: 10px 14px;
-  color: var(--color-surface);
+  padding: 10px 16px;
+  color: #fffdf8;
   background: var(--color-jade);
+  box-shadow: 0 2px 8px rgba(36, 94, 83, 0.2);
+}
+
+.secondary-action:hover {
+  background: var(--color-jade-hover);
 }
 
 .quiet-action {
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-line-strong);
   border-radius: var(--radius-sm);
   padding: 10px 14px;
-  color: var(--color-muted);
-  background: transparent;
+  color: var(--color-ink-muted);
+  background: var(--color-surface);
 }
 
 .quiet-action:hover:not(:disabled) {
   border-color: var(--color-cinnabar);
-  color: var(--color-cinnabar);
+  color: var(--color-cinnabar-hover);
+  background: var(--color-danger-soft);
 }
 
 .quiet-action:disabled {
@@ -1390,9 +1461,9 @@ onMounted(loadDashboard)
 
 .request-heading {
   margin: 0 0 var(--space-2);
-  color: var(--color-muted);
-  font-size: 0.76rem;
-  font-weight: 800;
+  color: var(--color-ink-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
 }
 
 .request-list article {
@@ -1420,8 +1491,8 @@ onMounted(loadDashboard)
 
 .request-list span {
   margin-top: var(--space-1);
-  color: var(--color-muted);
-  font-size: 0.76rem;
+  color: var(--color-ink-muted);
+  font-size: 0.78rem;
 }
 
 .assignment-list {
@@ -1437,18 +1508,22 @@ onMounted(loadDashboard)
   grid-template-columns: 42px minmax(0, 1fr) auto;
   gap: var(--space-3);
   border: 1px solid var(--color-line);
-  border-radius: var(--radius-sm);
-  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-4);
   color: inherit;
   text-align: left;
-  background: transparent;
+  background: var(--color-paper-soft);
   transition:
     border-color var(--transition-fast),
+    background-color var(--transition-fast),
+    box-shadow var(--transition-fast),
     transform var(--transition-fast);
 }
 
 .assignment-ticket:hover {
-  border-color: var(--color-jade);
+  border-color: var(--color-line-jade);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
   transform: translateY(-2px);
 }
 
@@ -1460,10 +1535,11 @@ onMounted(loadDashboard)
 .ticket-mark,
 .state-mark {
   display: grid;
-  border: 1px solid color-mix(in srgb, var(--color-cinnabar) 48%, transparent);
+  border: 1px solid rgba(179, 66, 52, 0.34);
   color: var(--color-cinnabar);
   background: var(--color-danger-soft);
   font-family: var(--font-display);
+  font-weight: 700;
   place-items: center;
 }
 
@@ -1483,16 +1559,17 @@ onMounted(loadDashboard)
 .ticket-copy small {
   margin-top: 2px;
   color: var(--color-ink-soft);
+  font-size: 0.8rem;
 }
 
 .ticket-copy span {
   margin-top: var(--space-1);
-  color: var(--color-muted);
+  color: var(--color-ink-muted);
   font-size: 0.75rem;
 }
 
 .discovery-section {
-  padding: clamp(22px, 4vw, 36px);
+  padding: clamp(22px, 4vw, 34px);
 }
 
 .section-header {
@@ -1509,12 +1586,16 @@ onMounted(loadDashboard)
 .text-action {
   width: fit-content;
   border-radius: var(--radius-sm);
-  padding: 8px 4px;
+  padding: 8px 12px;
 }
 
-.text-action:hover,
+.text-action:hover {
+  color: var(--color-jade-hover);
+  background: var(--color-jade-soft);
+}
+
 .card-action:hover {
-  color: var(--color-cinnabar);
+  color: var(--color-jade-hover);
 }
 
 .recommendation-grid,
@@ -1530,7 +1611,19 @@ onMounted(loadDashboard)
   min-width: 0;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-md);
-  background: var(--color-surface);
+  background: var(--color-paper-soft);
+  box-shadow: var(--shadow-xs);
+  transition:
+    border-color var(--transition-base),
+    box-shadow var(--transition-base),
+    transform var(--transition-base);
+}
+
+.teacher-card:hover,
+.course-card:hover {
+  border-color: var(--color-line-jade);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-3px);
 }
 
 .teacher-card {
@@ -1554,27 +1647,31 @@ onMounted(loadDashboard)
 
 .teacher-identity img {
   object-fit: cover;
+  border: 1px solid var(--color-line);
 }
 
 .teacher-seal {
   display: grid;
   border: 1px solid var(--color-line);
   color: var(--color-cinnabar);
-  background: var(--color-paper);
+  background: var(--color-paper-tint);
   font-family: var(--font-display);
   font-size: 1.35rem;
+  font-weight: 700;
   place-items: center;
 }
 
 .teacher-identity h3 {
   margin: var(--space-2) 0 0;
+  font-family: var(--font-display);
+  font-weight: 700;
   overflow-wrap: anywhere;
 }
 
 .teacher-identity p {
   margin: var(--space-1) 0 0;
-  color: var(--color-muted);
-  font-size: 0.76rem;
+  color: var(--color-ink-muted);
+  font-size: 0.8rem;
 }
 
 .specialty-list {
@@ -1586,8 +1683,9 @@ onMounted(loadDashboard)
 
 .specialty-list span,
 .course-category {
-  color: var(--color-ink-soft);
-  background: color-mix(in srgb, var(--color-paper) 72%, var(--color-gold));
+  border: 1px solid rgba(184, 137, 54, 0.34);
+  color: var(--color-gold-ink);
+  background: var(--color-gold-soft);
 }
 
 .teacher-card dl {
@@ -1599,14 +1697,14 @@ onMounted(loadDashboard)
 }
 
 .teacher-card dt {
-  color: var(--color-muted);
+  color: var(--color-ink-muted);
   font-size: 0.75rem;
 }
 
 .teacher-card dd {
   margin: var(--space-1) 0 0;
   overflow-wrap: anywhere;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .card-action {
@@ -1625,13 +1723,18 @@ onMounted(loadDashboard)
   position: relative;
   aspect-ratio: 16 / 9;
   overflow: hidden;
-  background: var(--color-paper);
+  background: var(--color-paper-warm);
 }
 
 .course-cover > img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  transition: transform var(--transition-slow);
+}
+
+.course-card:hover .course-cover > img {
+  transform: scale(1.04);
 }
 
 .editorial-cover {
@@ -1689,6 +1792,8 @@ onMounted(loadDashboard)
 
 .course-copy h3 {
   margin: var(--space-3) 0 var(--space-2);
+  font-family: var(--font-display);
+  font-weight: 700;
   overflow-wrap: anywhere;
 }
 
@@ -1697,8 +1802,9 @@ onMounted(loadDashboard)
   min-height: 3.2em;
   margin: 0;
   overflow: hidden;
-  color: var(--color-muted);
-  font-size: 0.84rem;
+  color: var(--color-ink-muted);
+  font-size: 0.85rem;
+  line-height: 1.6;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
@@ -1707,13 +1813,14 @@ onMounted(loadDashboard)
   flex-wrap: wrap;
   gap: var(--space-2) var(--space-3);
   margin-top: var(--space-4);
-  color: var(--color-muted);
-  font-size: 0.75rem;
+  color: var(--color-ink-muted);
+  font-size: 0.78rem;
 }
 
 .course-meta strong {
   margin-left: auto;
-  color: var(--color-ink);
+  color: var(--color-cinnabar);
+  font-weight: 700;
 }
 
 .resource-state,
@@ -1721,9 +1828,9 @@ onMounted(loadDashboard)
 .recommendation-card--loading,
 .course-card--loading {
   border: 1px dashed var(--color-line-strong);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   padding: var(--space-5);
-  background: color-mix(in srgb, var(--color-paper) 45%, transparent);
+  background: var(--color-paper-tint);
 }
 
 .resource-state {
@@ -1968,7 +2075,11 @@ onMounted(loadDashboard)
   .card-action,
   .text-action,
   .quiet-action,
-  .assignment-ticket {
+  .assignment-ticket,
+  .lesson-card,
+  .teacher-card,
+  .course-card,
+  .course-cover > img {
     transition: none;
   }
 }

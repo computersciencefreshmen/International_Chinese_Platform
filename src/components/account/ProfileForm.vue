@@ -528,17 +528,18 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .account-sheet {
-  --ink: var(--color-ink, #102a2f);
-  --muted: var(--color-muted, #53696b);
-  --paper: var(--color-surface, #fffdf7);
-  --cinnabar: var(--color-cinnabar, #b64738);
   min-height: 100%;
-  padding: clamp(24px, 4vw, 52px);
-  color: var(--ink);
+  padding: clamp(24px, 4vw, 48px);
+  color: var(--color-ink);
   background:
-    linear-gradient(90deg, rgba(16, 42, 47, 0.035) 1px, transparent 1px) 0 0 /
+    radial-gradient(
+      circle at 92% 6%,
+      color-mix(in srgb, var(--color-jade) 6%, transparent),
+      transparent 30%
+    ),
+    linear-gradient(90deg, rgba(15, 38, 43, 0.025) 1px, transparent 1px) 0 0 /
       32px 32px,
-    var(--paper);
+    var(--color-surface);
 }
 
 .sheet-header,
@@ -553,28 +554,33 @@ onBeforeUnmount(() => {
   align-items: flex-start;
   justify-content: space-between;
   gap: 24px;
-  margin-bottom: 34px;
-  border-bottom: 1px solid var(--color-line, rgba(16, 42, 47, 0.16));
+  margin-bottom: 32px;
+  border-bottom: 1px solid var(--color-line);
   padding-bottom: 24px;
 }
 
 .sheet-header h1 {
   margin: 4px 0 8px;
   font-family: var(--font-display);
-  font-size: clamp(28px, 4vw, 44px);
-  letter-spacing: -0.035em;
+  font-size: clamp(1.75rem, 4vw, 2.5rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
 }
 
 .sheet-header p {
   max-width: 700px;
   margin: 0;
-  color: var(--muted);
+  color: var(--color-ink-muted);
   line-height: 1.7;
 }
 
 .eyebrow {
-  color: var(--cinnabar) !important;
-  font: 700 12px/1.4 var(--font-mono, ui-monospace, monospace);
+  color: var(--color-cinnabar) !important;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.4;
   letter-spacing: 0.16em;
   text-transform: uppercase;
 }
@@ -585,22 +591,30 @@ onBeforeUnmount(() => {
   height: 58px;
   flex: 0 0 auto;
   place-items: center;
-  border: 2px solid var(--cinnabar);
-  border-radius: var(--radius-control, 10px);
-  color: var(--cinnabar);
+  border: 2px solid var(--color-cinnabar);
+  border-radius: var(--radius-sm);
+  color: var(--color-cinnabar);
+  background: var(--color-danger-soft);
   font-family: var(--font-display);
-  font-size: 28px;
+  font-size: 1.75rem;
+  font-weight: 700;
+  box-shadow: var(--shadow-xs);
   transform: rotate(3deg);
 }
 
 .profile-grid {
   align-items: flex-start;
-  gap: clamp(28px, 5vw, 72px);
+  gap: clamp(28px, 5vw, 56px);
 }
 
 .portrait-column {
   width: min(220px, 28vw);
   flex: 0 0 auto;
+  padding: 14px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-paper-soft);
+  box-shadow: var(--shadow-xs);
   text-align: center;
 }
 
@@ -610,9 +624,9 @@ onBeforeUnmount(() => {
   min-height: 44px;
   padding: 0;
   overflow: hidden;
-  border: 0;
-  border-radius: var(--radius-card, 16px);
-  background: #e6e8e1;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-paper-warm);
   cursor: pointer;
   aspect-ratio: 4 / 5;
 }
@@ -621,17 +635,20 @@ onBeforeUnmount(() => {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform 0.25s ease;
+  transition: transform var(--transition-base);
 }
 
 .portrait-button span {
   position: absolute;
   inset: auto 0 0;
   padding: 12px;
-  color: #fffdf7;
-  background: rgba(16, 42, 47, 0.9);
+  color: #fffdf8;
+  background: rgba(15, 38, 43, 0.9);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  backdrop-filter: blur(8px);
   transform: translateY(100%);
-  transition: transform 0.2s ease;
+  transition: transform var(--transition-fast);
 }
 
 .portrait-button:hover img,
@@ -645,19 +662,24 @@ onBeforeUnmount(() => {
 }
 
 .portrait-button:focus-visible {
-  outline: 3px solid var(--color-focus, #1769d2);
+  outline: 3px solid var(--color-focus);
   outline-offset: 3px;
 }
 
 .portrait-column p {
   margin: 14px 0 4px;
   overflow-wrap: anywhere;
-  font-family: ui-monospace, monospace;
-  font-size: 12px;
+  color: var(--color-ink);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
 }
 
 .portrait-column small {
-  color: var(--muted);
+  display: block;
+  color: var(--color-ink-subtle);
+  font-size: 0.75rem;
+  line-height: 1.5;
 }
 
 .fields-column {
@@ -681,9 +703,11 @@ onBeforeUnmount(() => {
 }
 
 .teacher-fields {
-  margin-top: 30px;
-  border-top: 1px solid var(--color-line, rgba(16, 42, 47, 0.14));
-  padding-top: 26px;
+  margin-top: 28px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  padding: 24px;
+  background: var(--color-paper-tint);
 }
 
 .verification-hint {
@@ -698,52 +722,64 @@ onBeforeUnmount(() => {
 }
 
 .credential-tag {
-  border: 1px solid rgba(182, 71, 56, 0.25);
-  border-radius: var(--radius-pill, 999px);
-  padding: 1px 8px;
-  color: var(--cinnabar);
-  background: var(--color-danger-soft, #f8e9e5);
+  border: 1px solid rgba(179, 66, 52, 0.28);
+  border-radius: var(--radius-pill);
+  padding: 2px 9px;
+  color: var(--color-cinnabar-hover);
+  background: var(--color-danger-soft);
   font-size: 0.75rem;
   font-weight: 600;
-  line-height: 1.5;
+  line-height: 1.4;
 }
 
 .section-marker {
   align-items: baseline;
-  gap: 14px;
-  margin-bottom: 22px;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  margin-bottom: 20px;
 }
 
 .section-marker span {
-  color: var(--cinnabar);
-  font: 700 12px var(--font-mono, ui-monospace, monospace);
+  color: var(--color-cinnabar);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
 }
 
 .section-marker strong {
   font-family: var(--font-display);
-  font-size: 20px;
+  font-size: 1.25rem;
+  font-weight: 700;
 }
 
 .sheet-actions {
   align-items: center;
   justify-content: flex-end;
-  gap: 22px;
+  gap: 20px;
   margin-top: 28px;
+  border-top: 1px solid var(--color-line);
+  padding-top: 20px;
 }
 
 .sheet-actions span {
-  color: var(--muted);
-  font-size: 13px;
+  color: var(--color-ink-muted);
+  font-size: 0.8125rem;
 }
 
 .sheet-actions :deep(.el-button--primary) {
-  min-width: 140px;
+  min-width: 152px;
   min-height: 44px;
-  border-color: var(--ink);
-  border-radius: var(--radius-control, 10px);
-  background: var(--ink);
+  border-color: var(--color-jade);
+  border-radius: var(--radius-sm);
+  background: var(--color-jade);
+  font-weight: 600;
+}
+
+.sheet-actions :deep(.el-button--primary:hover:not(:disabled)) {
+  border-color: var(--color-jade-hover);
+  background: var(--color-jade-hover);
 }
 
 .form-error {
@@ -761,7 +797,7 @@ onBeforeUnmount(() => {
 
 @media (max-width: 760px) {
   .account-sheet {
-    padding-inline: 16px;
+    padding: 20px 16px;
   }
 
   .profile-grid {
@@ -769,7 +805,11 @@ onBeforeUnmount(() => {
   }
 
   .portrait-column {
-    width: min(160px, 56vw);
+    width: min(200px, 64vw);
+  }
+
+  .teacher-fields {
+    padding: 18px 14px;
   }
 
   .sheet-actions {
@@ -790,7 +830,7 @@ onBeforeUnmount(() => {
   .role-seal {
     width: 48px;
     height: 48px;
-    font-size: 23px;
+    font-size: 1.4rem;
   }
 }
 

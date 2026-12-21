@@ -46,42 +46,55 @@ const routerList = computed(() => [
 .student-center {
   display: grid;
   min-width: 0;
-  grid-template-columns: 180px minmax(0, 1fr);
+  grid-template-columns: 204px minmax(0, 1fr);
   align-items: start;
-  gap: 20px;
+  gap: 24px;
 }
 
 .student-center__sidebar {
   min-width: 0;
+  position: sticky;
+  top: calc(var(--header-height) + 18px);
 }
 
 .student-center__content {
   min-width: 0;
   overflow: hidden;
-  border-radius: var(--radius-lg, 18px);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
 }
 
 .slide-down-enter-active,
 .slide-down-leave-active {
   transition:
-    transform 0.3s ease,
-    opacity 0.3s ease;
+    transform var(--transition-base),
+    opacity var(--transition-base);
 }
 
 .slide-down-enter-from {
-  transform: translateY(-12px);
+  transform: translateY(-10px);
   opacity: 0;
 }
 
 .slide-down-leave-to {
-  transform: translateY(12px);
+  transform: translateY(10px);
   opacity: 0;
 }
 
 @media (max-width: 760px) {
   .student-center {
     grid-template-columns: 1fr;
-    gap: 14px;
+    gap: 16px;
+  }
+
+  .student-center__sidebar {
+    position: static;
+  }
+
+  .student-center__content {
+    border-radius: var(--radius-md);
   }
 }
 

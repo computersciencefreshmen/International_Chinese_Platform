@@ -299,7 +299,7 @@ onMounted(loadNotifications)
         </h1>
       </div>
       <div class="unread-counter" aria-live="polite">
-        <strong>{{ unread }}</strong>
+        <strong class="tabular-nums">{{ unread }}</strong>
         <span>{{ t('accountOperations.notifications.unreadCount') }}</span>
       </div>
     </header>
@@ -361,7 +361,7 @@ onMounted(loadNotifications)
         <div class="notice-content">
           <div class="notice-meta">
             <span>{{ category(item.type) }}</span>
-            <time :datetime="item.createdAt">{{
+            <time class="tabular-nums" :datetime="item.createdAt">{{
               formatTime(item.createdAt)
             }}</time>
           </div>
@@ -389,15 +389,16 @@ onMounted(loadNotifications)
 
 <style scoped>
 .notice-room {
-  --ink: var(--color-ink, #102a2f);
-  --muted: var(--color-muted, #53696b);
-  --cinnabar: var(--color-cinnabar, #b64738);
   min-height: 100%;
-  padding: clamp(26px, 5vw, 64px);
-  color: var(--ink);
+  padding: clamp(24px, 4.5vw, 52px);
+  color: var(--color-ink);
   background:
-    radial-gradient(circle at 90% 8%, rgba(182, 71, 56, 0.08), transparent 25%),
-    var(--color-surface, #fffdf7);
+    radial-gradient(
+      circle at 90% 8%,
+      color-mix(in srgb, var(--color-cinnabar) 7%, transparent),
+      transparent 28%
+    ),
+    var(--color-surface);
 }
 
 .notice-header,
@@ -411,88 +412,125 @@ onMounted(loadNotifications)
 .notice-header {
   align-items: flex-end;
   justify-content: space-between;
-  gap: 28px;
-  margin-bottom: 28px;
+  flex-wrap: wrap;
+  gap: 20px;
+  margin-bottom: 24px;
 }
 
 .notice-header p {
   margin: 0;
-  color: var(--cinnabar);
-  font: 700 12px var(--font-mono, ui-monospace, monospace);
-  letter-spacing: 0.17em;
+  color: var(--color-cinnabar);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
 }
 
 .notice-header h1 {
   margin: 6px 0 0;
   font-family: var(--font-display);
-  font-size: clamp(34px, 6vw, 58px);
-  letter-spacing: -0.045em;
+  font-size: clamp(2rem, 5vw, 3.25rem);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
 }
 
 .unread-counter {
   align-items: baseline;
   gap: 8px;
-  color: var(--cinnabar);
+  padding: 10px 16px;
+  border: 1px solid rgba(179, 66, 52, 0.22);
+  border-radius: var(--radius-md);
+  color: var(--color-cinnabar);
+  background: var(--color-danger-soft);
 }
 
 .unread-counter strong {
-  font:
-    500 clamp(36px, 6vw, 64px) ui-monospace,
-    monospace;
+  font-family: var(--font-mono);
+  font-size: clamp(1.75rem, 3.5vw, 2.5rem);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.unread-counter span {
+  font-size: 0.8125rem;
+  font-weight: 600;
 }
 
 .notice-nav {
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   margin-bottom: 22px;
-  border-block: 1px solid var(--color-line, rgba(16, 42, 47, 0.18));
+  border-block: 1px solid var(--color-line);
   padding: 10px 0;
 }
 
 .notice-nav button {
   min-width: 44px;
   min-height: 44px;
-  border: 0;
-  border-radius: var(--radius-control, 10px);
-  padding: 8px 14px;
-  color: var(--muted);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  padding: 8px 16px;
+  color: var(--color-ink-muted);
   background: transparent;
+  font-weight: 600;
   cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast),
+    border-color var(--transition-fast);
 }
 
-.notice-nav button:hover,
+.notice-nav button:hover {
+  color: var(--color-ink);
+  background: var(--color-paper-tint);
+}
+
 .notice-nav button.active {
-  color: var(--color-surface, #fffdf7);
-  background: var(--ink);
+  border-color: var(--color-jade);
+  color: #fffdf8;
+  background: var(--color-jade);
 }
 
 .notice-nav button:focus-visible,
 .notice-item:focus-visible {
-  outline: 3px solid var(--color-focus, #1769d2);
+  outline: 3px solid var(--color-focus);
   outline-offset: 2px;
 }
 
 .notice-nav :deep(.el-button) {
   min-height: 44px;
   margin-left: auto;
-  color: var(--cinnabar);
+  color: var(--color-cinnabar);
+  font-weight: 600;
 }
 
 .notice-list {
-  border-top: 1px solid var(--ink);
+  display: grid;
+  gap: 10px;
 }
 
 .notice-item {
   position: relative;
   align-items: flex-start;
-  gap: 18px;
-  min-height: 72px;
-  border-bottom: 1px solid var(--color-line, rgba(16, 42, 47, 0.18));
-  padding: 22px 10px;
+  gap: 16px;
+  min-height: 76px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  padding: 18px 20px;
+  background: var(--color-paper-soft);
   transition:
-    padding 0.2s ease,
-    background 0.2s ease;
+    border-color var(--transition-fast),
+    background-color var(--transition-fast),
+    box-shadow var(--transition-fast),
+    transform var(--transition-fast);
+}
+
+.notice-item.unread {
+  border-color: rgba(179, 66, 52, 0.25);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-xs);
 }
 
 .notice-item.actionable {
@@ -501,23 +539,26 @@ onMounted(loadNotifications)
 
 .notice-item.actionable:hover,
 .notice-item.actionable:focus-visible {
-  padding-inline: 18px;
-  background: rgba(16, 42, 47, 0.045);
+  border-color: var(--color-line-jade);
+  background: var(--color-surface-elevated);
+  box-shadow: var(--shadow-sm);
+  transform: translateY(-1px);
 }
 
 .notice-dot {
-  width: 8px;
-  height: 8px;
+  width: 9px;
+  height: 9px;
   flex: 0 0 auto;
-  margin-top: 8px;
-  border: 1px solid #8f9a9d;
+  margin-top: 7px;
+  border: 1px solid var(--color-line-strong);
   border-radius: 50%;
+  background: transparent;
 }
 
 .unread .notice-dot {
-  border-color: var(--cinnabar);
-  background: var(--cinnabar);
-  box-shadow: 0 0 0 5px rgba(182, 71, 56, 0.1);
+  border-color: var(--color-cinnabar);
+  background: var(--color-cinnabar);
+  box-shadow: 0 0 0 5px rgba(179, 66, 52, 0.12);
 }
 
 .notice-content {
@@ -528,33 +569,51 @@ onMounted(loadNotifications)
 .notice-meta {
   align-items: center;
   justify-content: space-between;
-  gap: 18px;
-  color: var(--muted);
-  font: 12px var(--font-mono, ui-monospace, monospace);
-  letter-spacing: 0.08em;
+  gap: 16px;
+  color: var(--color-ink-subtle);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
 }
 
 .notice-content h2 {
-  margin: 7px 0 5px;
+  margin: 6px 0 4px;
   overflow-wrap: anywhere;
   font-family: var(--font-display);
-  font-size: 19px;
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.35;
 }
 
 .unread .notice-content h2 {
-  color: var(--cinnabar);
+  color: var(--color-cinnabar-hover);
 }
 
 .notice-content p {
   margin: 0;
   overflow-wrap: anywhere;
-  color: #53686c;
-  line-height: 1.7;
+  color: var(--color-ink-muted);
+  font-size: 0.92rem;
+  line-height: 1.65;
 }
 
 .notice-arrow {
-  color: var(--cinnabar);
-  font-size: 20px;
+  display: inline-grid;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: var(--radius-xs);
+  color: var(--color-jade);
+  background: var(--color-jade-soft);
+  font-size: 1rem;
+  font-weight: 700;
+  transition: transform var(--transition-fast);
+}
+
+.notice-item.actionable:hover .notice-arrow {
+  transform: translate(2px, -2px);
 }
 
 .notice-pagination {
@@ -565,7 +624,7 @@ onMounted(loadNotifications)
 
 @media (max-width: 640px) {
   .notice-room {
-    padding-inline: 16px;
+    padding: 20px 14px;
   }
 
   .notice-header {
@@ -583,7 +642,7 @@ onMounted(loadNotifications)
 
   .notice-item {
     gap: 12px;
-    padding-inline: 4px;
+    padding: 14px;
   }
 
   .notice-arrow {
@@ -598,7 +657,8 @@ onMounted(loadNotifications)
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .notice-item {
+  .notice-item,
+  .notice-arrow {
     transition: none;
   }
 }

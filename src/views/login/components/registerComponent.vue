@@ -876,36 +876,39 @@ const handleRegister = async () => {
 <style scoped>
 .register-card {
   width: 100%;
-  color: #102a2f;
+  color: var(--color-ink);
 }
 
 .register-heading > p {
-  margin: 0 0 10px;
-  color: #b64738;
+  margin: 0 0 0.55rem;
+  color: var(--color-cinnabar);
   font-size: 0.75rem;
-  font-weight: 750;
-  letter-spacing: 0.17em;
+  font-weight: 700;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
 }
 
 .register-heading h2 {
   margin: 0;
-  font-family: Georgia, 'Noto Serif SC', 'Songti SC', serif;
+  color: var(--color-ink);
+  font-family: var(--font-display);
   font-size: clamp(1.75rem, 3vw, 2.3rem);
-  font-weight: 560;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.18;
 }
 
 .register-heading > span {
   display: block;
-  margin-top: 7px;
-  color: var(--color-ink-muted, #435658);
+  margin-top: 0.45rem;
+  color: var(--color-ink-muted);
   line-height: 1.6;
 }
 
 .stepper {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  margin: 26px 0 30px;
+  margin: 1.65rem 0 1.85rem;
   padding: 0;
   list-style: none;
 }
@@ -914,8 +917,8 @@ const handleRegister = async () => {
   position: relative;
   display: grid;
   justify-items: center;
-  gap: 6px;
-  color: var(--color-ink-muted, #435658);
+  gap: 0.4rem;
+  color: var(--color-ink-muted);
   font-size: 0.75rem;
   text-align: center;
 }
@@ -923,11 +926,12 @@ const handleRegister = async () => {
 .stepper li::before {
   position: absolute;
   z-index: 0;
-  top: 15px;
+  top: 1rem;
   right: 50%;
   width: 100%;
-  height: 1px;
-  background: #d7dcd9;
+  height: 2px;
+  background: var(--color-line-strong);
+  transition: background-color var(--transition-fast);
   content: '';
 }
 
@@ -938,36 +942,51 @@ const handleRegister = async () => {
 .stepper li > span {
   z-index: 1;
   display: grid;
-  width: 32px;
-  height: 32px;
+  width: 2rem;
+  height: 2rem;
   place-items: center;
-  border: 1px solid #c9d2cf;
+  border: 1px solid var(--color-line-strong);
   border-radius: 50%;
-  background: #fffdf7;
-  font-family: ui-monospace, monospace;
+  background: var(--color-surface);
+  font-family: var(--font-mono);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  box-shadow: var(--shadow-xs);
+  transition:
+    border-color var(--transition-fast),
+    background-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.stepper li b {
+  font-weight: 600;
 }
 
 .stepper li.active,
 .stepper li.complete {
-  color: #173a40;
+  color: var(--color-ink);
 }
 
 .stepper li.active > span,
 .stepper li.complete > span {
-  border-color: #2f746b;
-  color: #fffdf7;
-  background: #2f746b;
+  border-color: var(--color-jade);
+  color: var(--color-surface);
+  background: var(--color-jade);
+}
+
+.stepper li.active > span {
+  box-shadow: 0 0 0 4px var(--color-jade-soft);
 }
 
 .stepper li.complete::before {
-  background: #2f746b;
+  background: var(--color-jade);
 }
 
 .step-heading {
   display: flex;
   align-items: flex-start;
-  gap: 13px;
-  margin-bottom: 24px;
+  gap: 0.85rem;
+  margin-bottom: 1.5rem;
 }
 
 .step-heading:focus {
@@ -975,22 +994,28 @@ const handleRegister = async () => {
 }
 
 .step-heading > span {
-  padding-top: 4px;
-  color: #80591c;
-  font-family: ui-monospace, monospace;
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--radius-xs);
+  color: var(--color-gold-ink);
+  background: var(--color-gold-soft);
+  font-family: var(--font-mono);
   font-size: 0.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
   letter-spacing: 0.08em;
 }
 
 .step-heading h3 {
   margin: 0;
-  font-family: Georgia, 'Noto Serif SC', serif;
+  color: var(--color-ink);
+  font-family: var(--font-display);
   font-size: 1.25rem;
+  font-weight: 700;
 }
 
 .step-heading p {
-  margin: 5px 0 0;
-  color: var(--color-ink-muted, #435658);
+  margin: 0.3rem 0 0;
+  color: var(--color-ink-muted);
   font-size: 0.875rem;
   line-height: 1.55;
 }
@@ -998,7 +1023,7 @@ const handleRegister = async () => {
 .registration-role,
 .level-fieldset,
 .certificate-fieldset {
-  margin: 0 0 20px;
+  margin: 0 0 1.25rem;
   border: 0;
   padding: 0;
 }
@@ -1006,16 +1031,16 @@ const handleRegister = async () => {
 .registration-role legend,
 .level-fieldset legend,
 .certificate-fieldset legend {
-  margin-bottom: 9px;
-  color: #173a40;
+  margin-bottom: 0.55rem;
+  color: var(--color-ink);
   font-size: 0.875rem;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .registration-role-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 10px;
+  gap: 0.65rem;
 }
 
 .registration-role-grid label,
@@ -1034,44 +1059,64 @@ const handleRegister = async () => {
 
 .registration-role-grid label > span {
   display: flex;
-  min-height: 74px;
+  min-height: 4.6rem;
   align-items: center;
-  gap: 10px;
-  border: 1px solid #d1d8d5;
-  border-radius: 10px;
-  padding: 12px;
-  background: #fffdf7;
+  gap: 0.65rem;
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-sm);
+  padding: 0.75rem;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-xs);
+  transition:
+    border-color var(--transition-fast),
+    background-color var(--transition-fast),
+    box-shadow var(--transition-fast);
+}
+
+.registration-role-grid label:hover > span,
+.level-grid label:hover > span,
+.certificate-list label:hover {
+  border-color: var(--color-jade);
+  background: var(--color-paper-tint);
 }
 
 .registration-role-grid label > span > b {
   display: grid;
-  width: 36px;
-  height: 36px;
+  width: 2.25rem;
+  height: 2.25rem;
   flex: 0 0 auto;
   place-items: center;
-  border-radius: 10px;
-  color: #2f746b;
-  background: #e8f0ec;
-  font-family: Georgia, 'Noto Serif SC', serif;
+  border-radius: var(--radius-sm);
+  color: var(--color-jade-hover);
+  background: var(--color-jade-soft);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .registration-role-grid label > span > span {
   display: grid;
-  gap: 2px;
+  gap: 0.15rem;
+}
+
+.registration-role-grid strong,
+.level-grid strong {
+  color: var(--color-ink);
+  font-weight: 700;
 }
 
 .registration-role-grid small,
 .level-grid small {
-  color: var(--color-ink-muted, #435658);
+  color: var(--color-ink-muted);
   font-size: 0.75rem;
   line-height: 1.4;
 }
 
 .registration-role-grid input:checked + span,
 .level-grid input:checked + span {
-  border-color: #2f746b;
-  background: #eef4f0;
-  box-shadow: inset 0 0 0 1px #2f746b;
+  border-color: var(--color-jade);
+  background: var(--color-jade-soft);
+  box-shadow: inset 0 0 0 1px var(--color-jade);
 }
 
 .registration-role-grid input:focus-visible + span,
@@ -1081,7 +1126,7 @@ const handleRegister = async () => {
 .certificate-list input:focus-visible,
 .login-switch button:focus-visible,
 .textarea-field textarea:focus-visible {
-  outline: 3px solid #1769d2;
+  outline: 3px solid var(--color-focus);
   outline-offset: 2px;
 }
 
@@ -1089,12 +1134,12 @@ const handleRegister = async () => {
 .profile-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: 0.75rem;
 }
 
 .password-hint {
-  margin: -10px 0 18px;
-  color: #566b70;
+  margin: -0.6rem 0 1.15rem;
+  color: var(--color-ink-subtle);
   font-size: 0.75rem;
 }
 
@@ -1103,13 +1148,13 @@ const handleRegister = async () => {
 .review-note {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
-  margin: -4px 0 18px;
-  border: 1px solid #c8dcd3;
-  border-radius: 10px;
-  padding: 11px 13px;
-  color: #2d5f58;
-  background: #edf4f0;
+  gap: 0.65rem;
+  margin: -0.25rem 0 1.15rem;
+  border: 1px solid var(--color-line-jade);
+  border-radius: var(--radius-sm);
+  padding: 0.7rem 0.85rem;
+  color: var(--color-jade-hover);
+  background: var(--color-jade-soft);
   font-size: 0.8rem;
 }
 
@@ -1117,15 +1162,15 @@ const handleRegister = async () => {
 .privacy-note > span,
 .review-mark {
   display: grid;
-  width: 23px;
-  height: 23px;
+  width: 1.45rem;
+  height: 1.45rem;
   flex: 0 0 auto;
   place-items: center;
   border-radius: 50%;
-  color: #fffdf7;
-  background: #2f746b;
+  color: var(--color-surface);
+  background: var(--color-jade);
   font-size: 0.75rem;
-  font-weight: 750;
+  font-weight: 700;
 }
 
 .code-notice p,
@@ -1137,8 +1182,8 @@ const handleRegister = async () => {
 
 .code-notice small {
   display: block;
-  margin-top: 2px;
-  color: var(--color-ink-muted, #435658);
+  margin-top: 0.15rem;
+  color: var(--color-ink-muted);
 }
 
 .terms-check,
@@ -1146,41 +1191,55 @@ const handleRegister = async () => {
 .certificate-list label {
   display: flex;
   align-items: flex-start;
-  gap: 9px;
-  color: #52696d;
+  gap: 0.55rem;
+  color: var(--color-ink-muted);
   font-size: 0.82rem;
   line-height: 1.6;
+}
+
+.terms-check,
+.review-check {
+  min-height: 44px;
+  align-items: center;
 }
 
 .terms-check input,
 .review-check input,
 .certificate-list input {
-  width: 18px;
-  height: 18px;
+  width: 1.15rem;
+  height: 1.15rem;
   flex: 0 0 auto;
-  margin-top: 2px;
-  accent-color: #2f746b;
+  accent-color: var(--color-jade);
+  cursor: pointer;
 }
 
 .terms-check a,
 .login-switch button {
-  color: #2f746b;
-  font-weight: 650;
+  color: var(--color-jade);
+  font-weight: 600;
   text-underline-offset: 3px;
+  transition: color var(--transition-fast);
+}
+
+.terms-check a:hover,
+.login-switch button:hover {
+  color: var(--color-jade-hover);
 }
 
 .inline-error {
-  margin: 7px 0 0;
-  color: #9f352b;
+  margin: 0.45rem 0 0;
+  color: var(--color-cinnabar-hover);
   font-size: 0.8rem;
+  font-weight: 500;
 }
 
 .submit-error {
-  margin: 18px 0 0;
-  padding: 10px 12px;
-  border-left: 3px solid var(--color-cinnabar, #b64738);
-  border-radius: 0 8px 8px 0;
-  background: var(--color-danger-soft, #f8e9e5);
+  margin: 1.1rem 0 0;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid rgba(179, 66, 52, 0.28);
+  border-left: 3px solid var(--color-cinnabar);
+  border-radius: var(--radius-sm);
+  background: var(--color-danger-soft);
   font-size: 0.84rem;
   line-height: 1.5;
 }
@@ -1188,49 +1247,69 @@ const handleRegister = async () => {
 .level-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: 0.5rem;
 }
 
 .level-grid label > span {
   display: grid;
-  min-height: 62px;
-  gap: 2px;
-  border: 1px solid #d1d8d5;
-  border-radius: 10px;
-  padding: 10px 12px;
-  background: #fffdf7;
+  min-height: 3.9rem;
+  gap: 0.15rem;
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-sm);
+  padding: 0.65rem 0.8rem;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-xs);
+  transition:
+    border-color var(--transition-fast),
+    background-color var(--transition-fast),
+    box-shadow var(--transition-fast);
 }
 
 .textarea-field {
   display: grid;
-  gap: 7px;
-  color: #173a40;
+  gap: 0.45rem;
+  color: var(--color-ink);
   font-size: 0.875rem;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .textarea-field textarea {
-  min-height: 104px;
+  min-height: 6.5rem;
   resize: vertical;
-  border: 1px solid #c9d2cf;
-  border-radius: 10px;
-  padding: 12px 14px;
-  color: #102a2f;
-  background: #fffdf7;
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-sm);
+  padding: 0.75rem 0.9rem;
+  color: var(--color-ink);
+  background: var(--color-surface);
   font: inherit;
   font-weight: 400;
   line-height: 1.55;
+  transition:
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast),
+    background-color var(--transition-fast);
+}
+
+.textarea-field textarea:hover {
+  border-color: var(--color-jade);
+}
+
+.textarea-field textarea:focus {
+  border-color: var(--color-jade);
+  background: var(--color-surface-elevated);
+  box-shadow: var(--shadow-focus);
 }
 
 .textarea-field small {
   justify-self: end;
-  color: var(--color-ink-muted, #435658);
-  font-weight: 400;
+  color: var(--color-ink-subtle);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
 
 .certificate-fieldset > p {
-  margin: -3px 0 14px;
-  color: var(--color-ink-muted, #435658);
+  margin: -0.2rem 0 0.9rem;
+  color: var(--color-ink-muted);
   font-size: 0.8rem;
   line-height: 1.55;
 }
@@ -1238,51 +1317,58 @@ const handleRegister = async () => {
 .certificate-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: 0.5rem;
 }
 
 .certificate-list label {
-  min-height: 52px;
+  min-height: 3.25rem;
   align-items: center;
-  border: 1px solid #d1d8d5;
-  border-radius: 10px;
-  padding: 9px 11px;
-  background: #fffdf7;
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-sm);
+  padding: 0.55rem 0.75rem;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  cursor: pointer;
+  box-shadow: var(--shadow-xs);
+  transition:
+    border-color var(--transition-fast),
+    background-color var(--transition-fast);
 }
 
 .review-note {
-  margin-top: 20px;
-  border-color: rgba(184, 138, 59, 0.35);
-  color: #614d28;
-  background: #fbf5e8;
+  margin-top: 1.25rem;
+  border-color: rgba(184, 137, 54, 0.36);
+  color: var(--color-gold-ink);
+  background: var(--color-gold-soft);
 }
 
 .review-note strong {
   display: block;
-  margin-bottom: 3px;
-  color: #614d28;
+  margin-bottom: 0.2rem;
+  color: var(--color-gold-ink);
 }
 
 .review-mark {
-  border-radius: 8px;
-  background: #b88a3b;
-  font-family: Georgia, 'Noto Serif SC', serif;
+  border-radius: var(--radius-xs);
+  background: var(--color-gold-ink);
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
 }
 
 .wizard-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 10px;
-  margin-top: 28px;
+  gap: 0.65rem;
+  margin-top: 1.75rem;
 }
 
 .next-button {
-  min-width: 148px;
+  min-width: 9.25rem;
 }
 
 .login-switch {
-  margin: 24px 0 0;
-  color: var(--color-ink-muted, #435658);
+  margin: 1.5rem 0 0;
+  color: var(--color-ink-muted);
   text-align: center;
   font-size: 0.88rem;
 }
@@ -1290,9 +1376,10 @@ const handleRegister = async () => {
 .login-switch button {
   min-height: 44px;
   border: 0;
-  padding-inline: 5px;
+  padding-inline: 0.35rem;
   background: transparent;
   font: inherit;
+  font-weight: 700;
   text-decoration: underline;
   cursor: pointer;
 }
@@ -1300,8 +1387,8 @@ const handleRegister = async () => {
 .step-shift-enter-active,
 .step-shift-leave-active {
   transition:
-    opacity 160ms ease,
-    transform 160ms ease;
+    opacity var(--transition-fast),
+    transform var(--transition-fast);
 }
 
 .step-shift-enter-from {

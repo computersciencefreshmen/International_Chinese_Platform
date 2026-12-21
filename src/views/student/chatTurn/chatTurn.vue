@@ -63,6 +63,17 @@ const { t: lt } = useI18n({
         deleteCancel: '保留',
         deleted: '对话记录已删除',
         deleteFailed: '暂时无法删除该对话，请稍后重试'
+      },
+      rail: {
+        count: '{count} 段对话',
+        turns: '{count} 轮'
+      },
+      coachingMeta: {
+        progress: '已使用 {used}/{total}'
+      },
+      composerMeta: {
+        hint: 'Enter 发送 · Shift + Enter 换行',
+        chars: '{count}/2000'
       }
     },
     en: {
@@ -103,6 +114,17 @@ const { t: lt } = useI18n({
         deleteCancel: 'Keep',
         deleted: 'Dialogue session deleted',
         deleteFailed: 'Could not delete dialogue. Please try again.'
+      },
+      rail: {
+        count: '{count} sessions',
+        turns: '{count} turns'
+      },
+      coachingMeta: {
+        progress: '{used}/{total} used'
+      },
+      composerMeta: {
+        hint: 'Enter to send · Shift + Enter for new line',
+        chars: '{count}/2000'
       }
     }
   }
@@ -188,6 +210,12 @@ const studentUsedKeywords = computed(() => {
     ...keywords.filter((keyword) => studentText.includes(keyword)),
     ...matchedFromCoaching
   ])
+})
+
+const masteredKeywordCount = computed(() => {
+  const keywords = activeSession.value?.keywords || []
+  return keywords.filter((keyword) => studentUsedKeywords.value.has(keyword))
+    .length
 })
 
 const coachingTipsList = computed(() => {
@@ -482,12 +510,19 @@ onBeforeUnmount(stopSpeaking)
 <template>
   <div class="dialogue-studio">
     <aside class="session-rail" :aria-label="t('chatTurn.labTitle')">
-      <header>
-        <p>{{ t('chatTurn.labTitle') }}</p>
-        <span>{{ t('chatTurn.labEyebrow') }}</span>
+      <header class="rail-header">
+        <div class="rail-header__top">
+          <span class="rail-eyebrow">{{ t('chatTurn.labEyebrow') }}</span>
+          <span v-if="!loading" class="rail-count tabular-nums">
+            {{ lt('rail.count', { count: sessions.length }) }}
+          </span>
+        </div>
+        <p class="rail-title">{{ t('chatTurn.labTitle') }}</p>
       </header>
 
-      <el-skeleton v-if="loading" :rows="5" animated />
+      <div v-if="loading" class="rail-skeleton">
+        <el-skeleton :rows="5" animated />
+      </div>
       <el-result v-else-if="errorMessage" icon="error" :title="errorMessage">
         <template #extra>
           <el-button link @click="loadSessions">{{
@@ -510,9 +545,21 @@ onBeforeUnmount(stopSpeaking)
             "
             @click="loadSession(session.id)"
           >
-            <span>{{ formatDate(session.updatedAt) }}</span>
-            <strong>{{ session.title }}</strong>
-            <small>{{ session.keywords.join(' · ') }}</small>
+            <span class="session-meta">
+              <time class="tabular-nums">{{
+                formatDate(session.updatedAt)
+              }}</time>
+              <span
+                v-if="Number.isFinite(session.turnCount)"
+                class="session-turns tabular-nums"
+              >
+                {{ lt('rail.turns', { count: session.turnCount }) }}
+              </span>
+            </span>
+            <strong class="session-title">{{ session.title }}</strong>
+            <small class="session-keywords">{{
+              session.keywords.join(' · ')
+            }}</small>
           </button>
           <button
             type="button"
@@ -522,7 +569,7 @@ onBeforeUnmount(stopSpeaking)
             :title="lt('session.deleteButton')"
             @click="deleteSession(session)"
           >
-            ×
+            <span aria-hidden="true">×</span>
           </button>
         </div>
         <p v-if="sessions.length === 0" class="rail-empty">
@@ -534,7 +581,9 @@ onBeforeUnmount(stopSpeaking)
     <section class="studio-main" aria-labelledby="chat-turn-title">
       <section class="generator-panel">
         <div class="generator-copy">
-          <span>{{ t('chatTurn.generatorEyebrow') }}</span>
+          <span class="generator-eyebrow">{{
+            t('chatTurn.generatorEyebrow')
+          }}</span>
           <h1 id="chat-turn-title">{{ t('chatTurn.generatorTitle') }}</h1>
           <p>{{ t('chatTurn.generatorDescription') }}</p>
         </div>
@@ -572,7 +621,7 @@ onBeforeUnmount(stopSpeaking)
 
       <section class="starter-section" :aria-label="lt('starters.eyebrow')">
         <div class="starter-head">
-          <span>{{ lt('starters.eyebrow') }}</span>
+          <span class="starter-eyebrow">{{ lt('starters.eyebrow') }}</span>
           <p>{{ lt('starters.hint') }}</p>
         </div>
         <div class="starter-grid">
@@ -585,7 +634,9 @@ onBeforeUnmount(stopSpeaking)
             @click="launchStarter(starter)"
           >
             <div class="starter-card__top">
-              <span class="starter-level">{{ starter.level }}</span>
+              <span class="starter-level tabular-nums">{{
+                starter.level
+              }}</span>
               <span class="starter-launch">{{ lt('starters.launch') }} →</span>
             </div>
             <strong>{{ starter.title[locale] || starter.title.en }}</strong>
@@ -598,7 +649,9 @@ onBeforeUnmount(stopSpeaking)
       <section class="conversation-panel">
         <header v-if="activeSession" class="conversation-header">
           <div class="conversation-title">
-            <p>{{ activeSession.keywords.join(' / ') }}</p>
+            <p class="conversation-keywords">
+              {{ activeSession.keywords.join(' / ') }}
+            </p>
             <h2>{{ activeSession.title }}</h2>
           </div>
           <div class="conversation-tools">
@@ -668,7 +721,7 @@ onBeforeUnmount(stopSpeaking)
                 }}
               </span>
               <div class="turn-body">
-                <p>{{ turn.content }}</p>
+                <p class="turn-content">{{ turn.content }}</p>
                 <p
                   v-if="showCoaching && turn.coaching?.pinyin"
                   lang="zh-Latn"
@@ -676,24 +729,29 @@ onBeforeUnmount(stopSpeaking)
                 >
                   {{ turn.coaching.pinyin }}
                 </p>
-                <button
-                  v-if="turn.speaker === 'tutor'"
-                  type="button"
-                  class="speak-button"
-                  :disabled="!canSpeak"
-                  :title="canSpeak ? undefined : lt('audio.unsupported')"
-                  @click="speak(turn.content, turn.id)"
-                >
-                  {{
-                    speakingTurnId === turn.id
-                      ? lt('audio.stop')
-                      : t('chatTurn.speakButton')
-                  }}
-                </button>
+                <div v-if="turn.speaker === 'tutor'" class="turn-actions">
+                  <button
+                    type="button"
+                    class="speak-button"
+                    :class="{ 'is-speaking': speakingTurnId === turn.id }"
+                    :disabled="!canSpeak"
+                    :title="canSpeak ? undefined : lt('audio.unsupported')"
+                    @click="speak(turn.content, turn.id)"
+                  >
+                    {{
+                      speakingTurnId === turn.id
+                        ? lt('audio.stop')
+                        : t('chatTurn.speakButton')
+                    }}
+                  </button>
+                </div>
               </div>
             </article>
-            <div v-if="sending" class="typing-indicator">
-              {{ t('chatTurn.typing') }}
+            <div v-if="sending" class="typing-indicator" role="status">
+              <span class="typing-dots" aria-hidden="true">
+                <i /><i /><i />
+              </span>
+              <span>{{ t('chatTurn.typing') }}</span>
             </div>
           </div>
 
@@ -702,6 +760,20 @@ onBeforeUnmount(stopSpeaking)
             class="coaching-strip"
             :aria-label="lt('coaching.title')"
           >
+            <div class="coaching-strip__head">
+              <span class="coaching-strip__title">{{
+                lt('coaching.title')
+              }}</span>
+              <span class="coaching-progress tabular-nums">
+                {{
+                  lt('coachingMeta.progress', {
+                    used: masteredKeywordCount,
+                    total: activeSession.keywords.length
+                  })
+                }}
+              </span>
+            </div>
+
             <div class="coaching-strip__row">
               <strong class="coaching-label"
                 >{{ lt('coaching.keywordsLabel') }}:</strong
@@ -715,6 +787,7 @@ onBeforeUnmount(stopSpeaking)
                 >
                   <span
                     v-if="studentUsedKeywords.has(keyword)"
+                    class="keyword-check"
                     aria-hidden="true"
                   >
                     ✓
@@ -797,6 +870,12 @@ onBeforeUnmount(stopSpeaking)
               {{ t('chatTurn.sendButton') }}
             </el-button>
           </form>
+          <div class="composer-meta">
+            <span>{{ lt('composerMeta.hint') }}</span>
+            <span class="tabular-nums">{{
+              lt('composerMeta.chars', { count: input.length })
+            }}</span>
+          </div>
         </template>
       </section>
     </section>
@@ -805,21 +884,21 @@ onBeforeUnmount(stopSpeaking)
 
 <style scoped>
 .dialogue-studio {
-  --ink: var(--color-ink, #102a2f);
-  --paper: var(--color-paper, #f5f1e8);
-  --surface: var(--color-surface, #fffdf7);
-  --jade: var(--color-jade, #2b665a);
-  --cinnabar: var(--color-cinnabar, #b64738);
-  --cinnabar-text: #8f2d20;
-  --muted: #435658;
-  --line: var(--color-line-strong, rgba(16, 42, 47, 0.24));
+  --ink: var(--color-ink);
+  --paper: var(--color-paper);
+  --surface: var(--color-surface);
+  --jade: var(--color-jade);
+  --cinnabar: var(--color-cinnabar);
+  --cinnabar-text: var(--color-cinnabar-hover);
+  --muted: var(--color-ink-muted);
+  --line: var(--color-line-strong);
   display: grid;
   min-width: 0;
   min-height: calc(100vh - 76px);
   grid-template-columns: minmax(240px, 300px) minmax(0, 1fr);
   color: var(--ink);
   background: var(--paper);
-  font-family: var(--font-body, 'Noto Serif SC', 'Source Han Serif SC', serif);
+  font-family: var(--font-body);
 }
 
 .session-rail {
@@ -827,27 +906,53 @@ onBeforeUnmount(stopSpeaking)
   min-height: 0;
   border-right: 1px solid var(--line);
   padding: 28px 16px;
-  background: #ede5d4;
+  background: var(--color-paper-warm);
 }
 
-.session-rail > header {
+.rail-header {
   margin: 0 8px 20px;
-  border-bottom: 1px solid rgba(16, 42, 47, 0.18);
+  border-bottom: 1px solid var(--color-line-strong);
   padding-bottom: 16px;
 }
 
-.session-rail header p {
-  margin: 0 0 5px;
-  font-size: 18px;
-  font-weight: 700;
+.rail-header__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
 }
 
-.session-rail header span,
+.rail-eyebrow,
 .generator-copy > span,
 .starter-head span {
   color: var(--cinnabar-text);
-  font: 700 12px var(--font-mono, ui-monospace, monospace);
+  font: 700 12px var(--font-mono);
   letter-spacing: 0.12em;
+}
+
+.rail-count {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.rail-title {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.25;
 }
 
 .session-list {
@@ -862,14 +967,17 @@ onBeforeUnmount(stopSpeaking)
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: stretch;
   border-left: 3px solid transparent;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
   background: transparent;
-  transition: 0.2s ease;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast);
 }
 
 .session-item:hover,
 .session-item.active {
   border-left-color: var(--cinnabar);
-  background: rgba(255, 253, 247, 0.78);
+  background: color-mix(in srgb, var(--surface) 84%, transparent);
 }
 
 .session-select {
@@ -885,10 +993,22 @@ onBeforeUnmount(stopSpeaking)
   text-align: left;
 }
 
-.session-select span,
+.session-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--muted);
+  font: 12px var(--font-mono);
+}
+
+.session-turns {
+  flex-shrink: 0;
+}
+
 .session-select small {
   color: var(--muted);
-  font: 12px var(--font-mono, ui-monospace, monospace);
+  font: 12px var(--font-mono);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -943,13 +1063,13 @@ onBeforeUnmount(stopSpeaking)
   grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
   gap: clamp(20px, 4vw, 56px);
   margin-bottom: 24px;
-  border-bottom: 1px solid rgba(16, 42, 47, 0.18);
+  border-bottom: 1px solid var(--color-line-strong);
   padding-bottom: 28px;
 }
 
 .generator-copy h1 {
   margin: 8px 0;
-  font-family: var(--font-display, Georgia, serif);
+  font-family: var(--font-display);
   font-size: clamp(26px, 3.8vw, 44px);
   letter-spacing: -0.04em;
   line-height: 1.16;
@@ -983,9 +1103,16 @@ onBeforeUnmount(stopSpeaking)
 
 .generator-form :deep(.el-button--primary),
 .composer :deep(.el-button--primary) {
-  border-color: var(--ink);
-  border-radius: 6px;
-  background: var(--ink);
+  border-color: var(--color-jade);
+  border-radius: var(--radius-sm);
+  background: var(--color-jade);
+  color: var(--color-paper-soft);
+}
+
+.generator-form :deep(.el-button--primary:hover:not(:disabled)),
+.composer :deep(.el-button--primary:hover:not(:disabled)) {
+  border-color: var(--color-jade-hover);
+  background: var(--color-jade-hover);
 }
 
 .starter-section {
@@ -1019,18 +1146,20 @@ onBeforeUnmount(stopSpeaking)
   min-height: 44px;
   padding: 12px 14px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-sm, 10px);
+  border-radius: var(--radius-sm);
   background: var(--surface);
   text-align: left;
   cursor: pointer;
   transition:
-    border-color 0.16s ease,
-    box-shadow 0.16s ease;
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast),
+    transform var(--transition-fast);
 }
 
 .starter-card:hover:not(:disabled) {
   border-color: var(--jade);
   box-shadow: var(--shadow-sm);
+  transform: translateY(-1px);
 }
 
 .starter-card__top {
@@ -1072,7 +1201,7 @@ onBeforeUnmount(stopSpeaking)
   min-width: 0;
   min-height: 500px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-sm, 10px);
+  border-radius: var(--radius-md);
   background: var(--surface);
   box-shadow: var(--shadow-sm);
   overflow: hidden;
@@ -1084,7 +1213,7 @@ onBeforeUnmount(stopSpeaking)
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 14px 20px;
-  border-bottom: 1px solid rgba(16, 42, 47, 0.16);
+  border-bottom: 1px solid var(--color-line);
   padding: 16px 20px;
 }
 
@@ -1095,7 +1224,7 @@ onBeforeUnmount(stopSpeaking)
 .conversation-header p {
   margin: 0;
   color: var(--cinnabar-text);
-  font: 700 12px var(--font-mono, ui-monospace, monospace);
+  font: 700 12px var(--font-mono);
   letter-spacing: 0.08em;
 }
 
@@ -1114,10 +1243,10 @@ onBeforeUnmount(stopSpeaking)
 
 .provider-badge {
   border: 1px solid currentColor;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   padding: 5px 10px;
   color: var(--jade);
-  font: 700 12px var(--font-mono, ui-monospace, monospace);
+  font: 700 12px var(--font-mono);
   letter-spacing: 0.06em;
 }
 
@@ -1130,17 +1259,20 @@ onBeforeUnmount(stopSpeaking)
   min-height: 44px;
   padding: 8px 12px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   background: var(--paper);
   color: var(--ink);
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast);
 }
 
 .tool-toggle[aria-pressed='true'] {
   border-color: var(--jade);
-  background: var(--color-success-soft, #e4f0ea);
+  background: var(--color-success-soft);
   color: var(--jade);
 }
 
@@ -1150,7 +1282,7 @@ onBeforeUnmount(stopSpeaking)
 }
 
 .delete-active-btn:hover:not(:disabled) {
-  background: var(--color-danger-soft, #f8e9e5);
+  background: var(--color-danger-soft);
   border-color: var(--cinnabar);
 }
 
@@ -1164,6 +1296,7 @@ onBeforeUnmount(stopSpeaking)
   display: grid;
   max-width: 82%;
   grid-template-columns: 44px minmax(0, 1fr);
+  align-items: start;
   gap: 12px;
   margin-bottom: 22px;
 }
@@ -1179,9 +1312,27 @@ onBeforeUnmount(stopSpeaking)
   background: var(--cinnabar-text);
 }
 
+.turn-body {
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+}
+
+.turn.tutor .turn-body {
+  border-color: var(--color-line);
+  border-top-left-radius: var(--radius-xs);
+  background: var(--color-paper-tint);
+}
+
 .turn.student .turn-body {
   grid-column: 1;
   grid-row: 1;
+  border-color: var(--color-line-jade);
+  border-top-right-radius: var(--radius-xs);
+  background: var(--color-jade-soft);
   text-align: right;
 }
 
@@ -1192,20 +1343,21 @@ onBeforeUnmount(stopSpeaking)
   font-size: 14px;
 }
 
+.turn.system .turn-body {
+  border-color: var(--color-line);
+  background: var(--color-paper-warm);
+}
+
 .speaker-index {
   display: grid;
   width: 42px;
   height: 42px;
   place-items: center;
-  border-radius: 8px;
-  color: #fffdf7;
+  border-radius: var(--radius-sm);
+  color: var(--color-paper-soft);
   background: var(--jade);
   font-size: 12px;
   font-weight: 700;
-}
-
-.turn-body {
-  min-width: 0;
 }
 
 .turn p {
@@ -1215,9 +1367,13 @@ onBeforeUnmount(stopSpeaking)
 }
 
 .turn-pinyin {
-  margin-top: 4px !important;
+  margin-top: 6px !important;
   font-size: 13px;
   color: var(--jade);
+}
+
+.turn-actions {
+  margin-top: 4px;
 }
 
 .speak-button {
@@ -1241,18 +1397,78 @@ onBeforeUnmount(stopSpeaking)
 }
 
 .typing-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-pill);
+  background: var(--color-paper-tint);
   color: var(--muted);
   font-size: 13px;
-  animation: pulse 1.2s ease-in-out infinite;
+}
+
+.typing-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.typing-dots i {
+  display: block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--jade);
+  opacity: 0.35;
+  animation: typing-dot 1.2s ease-in-out infinite;
+}
+
+.typing-dots i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.typing-dots i:nth-child(3) {
+  animation-delay: 0.4s;
 }
 
 .coaching-strip {
   display: grid;
   gap: 8px;
   padding: 12px 16px;
-  border-top: 1px solid rgba(16, 42, 47, 0.14);
-  background: #f8f4ea;
+  border-top: 1px solid var(--color-line);
+  background: var(--color-paper-tint);
   font-size: 13px;
+}
+
+.coaching-strip__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.coaching-strip__title {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.coaching-progress {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border: 1px solid var(--color-line-jade);
+  border-radius: var(--radius-pill);
+  background: var(--color-jade-soft);
+  color: var(--color-jade-hover);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .coaching-strip__row {
@@ -1297,7 +1513,7 @@ onBeforeUnmount(stopSpeaking)
   gap: 4px;
   padding: 3px 10px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--surface);
   color: var(--muted);
   font-size: 12px;
@@ -1306,7 +1522,7 @@ onBeforeUnmount(stopSpeaking)
 
 .keyword-pill.mastered {
   border-color: var(--jade);
-  background: var(--color-success-soft, #e4f0ea);
+  background: var(--color-success-soft);
   color: var(--jade);
 }
 
@@ -1316,7 +1532,7 @@ onBeforeUnmount(stopSpeaking)
   align-items: center;
   gap: 8px;
   padding: 10px 16px;
-  border-top: 1px solid rgba(16, 42, 47, 0.12);
+  border-top: 1px solid var(--color-line);
   background: var(--surface);
 }
 
@@ -1330,11 +1546,15 @@ onBeforeUnmount(stopSpeaking)
   min-height: 44px;
   padding: 6px 12px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--paper);
   color: var(--ink);
   font-size: 13px;
   cursor: pointer;
+  transition:
+    border-color var(--transition-fast),
+    color var(--transition-fast),
+    background-color var(--transition-fast);
 }
 
 .phrase-chip:hover {
@@ -1344,7 +1564,7 @@ onBeforeUnmount(stopSpeaking)
 
 .phrase-chip--reply {
   border-color: var(--jade);
-  background: var(--color-success-soft, #e4f0ea);
+  background: var(--color-success-soft);
   color: var(--jade);
   font-weight: 700;
 }
@@ -1353,17 +1573,38 @@ onBeforeUnmount(stopSpeaking)
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 10px;
-  border-top: 1px solid rgba(16, 42, 47, 0.16);
-  padding: 14px 16px;
+  border-top: 1px solid var(--color-line);
+  padding: 14px 16px 10px;
+}
+
+.composer-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 8px 16px 14px;
+  border-top: 1px solid var(--color-line);
+  background: var(--color-paper-tint);
+  color: var(--color-ink-subtle);
+  font-size: 12px;
+  line-height: 1.4;
 }
 
 .conversation-state {
   padding: 72px 24px;
 }
 
-@keyframes pulse {
-  50% {
-    opacity: 0.45;
+@keyframes typing-dot {
+  0%,
+  80%,
+  100% {
+    opacity: 0.3;
+    transform: translateY(0);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-2px);
   }
 }
 
@@ -1426,12 +1667,21 @@ onBeforeUnmount(stopSpeaking)
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .session-item {
+  .session-item,
+  .starter-card,
+  .tool-toggle,
+  .delete-active-btn,
+  .phrase-chip {
     transition: none;
   }
 
-  .typing-indicator {
+  .starter-card:hover:not(:disabled) {
+    transform: none;
+  }
+
+  .typing-dots i {
     animation: none;
+    opacity: 0.75;
   }
 }
 </style>

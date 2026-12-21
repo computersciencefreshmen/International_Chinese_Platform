@@ -348,7 +348,7 @@ watch(
         <span class="summary-kicker">{{
           t('teacherOperations.appointments.summary')
         }}</span>
-        <strong>{{ pagination.total }}</strong>
+        <strong class="tabular-nums">{{ pagination.total }}</strong>
         <small>{{ t('teacherOperations.appointments.summaryHint') }}</small>
       </div>
     </section>
@@ -391,27 +391,33 @@ watch(
         </el-button>
       </header>
 
-      <form class="search-row" role="search" @submit.prevent="applySearch">
-        <div class="search-input" data-testid="appointment-search">
-          <el-input
-            v-model="searchInput"
-            clearable
-            size="large"
-            :prefix-icon="Search"
-            :placeholder="t('teacherOperations.appointments.searchPlaceholder')"
-            :aria-label="t('teacherOperations.appointments.searchLabel')"
-            @clear="clearSearch"
-          />
-        </div>
-        <el-button type="primary" size="large" native-type="submit">
-          {{ t('teacherOperations.appointments.search') }}
-        </el-button>
-      </form>
+      <div class="filter-controls">
+        <form class="search-row" role="search" @submit.prevent="applySearch">
+          <div class="search-input" data-testid="appointment-search">
+            <el-input
+              v-model="searchInput"
+              clearable
+              size="large"
+              :prefix-icon="Search"
+              :placeholder="
+                t('teacherOperations.appointments.searchPlaceholder')
+              "
+              :aria-label="t('teacherOperations.appointments.searchLabel')"
+              @clear="clearSearch"
+            />
+          </div>
+          <el-button type="primary" size="large" native-type="submit">
+            {{ t('teacherOperations.appointments.search') }}
+          </el-button>
+        </form>
 
-      <ScheduleWindow
-        :model-value="period"
-        @update:model-value="(value) => updateRoute({ period: value, page: 1 })"
-      />
+        <ScheduleWindow
+          :model-value="period"
+          @update:model-value="
+            (value) => updateRoute({ period: value, page: 1 })
+          "
+        />
+      </div>
       <p v-if="appliedSearch" class="search-caption">
         {{
           t('teacherOperations.appointments.searchCaption', {
@@ -461,8 +467,12 @@ watch(
         >
           <div class="date-block">
             <span>{{ formatDate(appointment.scheduledStart) }}</span>
-            <strong>{{ formatTime(appointment.scheduledStart) }}</strong>
-            <small>— {{ formatTime(appointment.scheduledEnd) }}</small>
+            <strong class="tabular-nums">{{
+              formatTime(appointment.scheduledStart)
+            }}</strong>
+            <small class="tabular-nums"
+              >— {{ formatTime(appointment.scheduledEnd) }}</small
+            >
           </div>
 
           <div class="student-block">
@@ -480,7 +490,7 @@ watch(
                 appointment.student?.displayName ||
                 t('teacherOperations.appointments.anonymousStudent')
               }}</strong>
-              <small>
+              <small class="tabular-nums">
                 {{
                   t('teacherOperations.common.minutes', {
                     count: appointment.durationMinutes
@@ -517,7 +527,7 @@ watch(
                 <Connection />
                 {{ appointment.course.title }}
               </span>
-              <span v-if="appointment.classroom">
+              <span v-if="appointment.classroom" class="tabular-nums">
                 <VideoCamera />
                 {{
                   t('teacherOperations.appointments.classroomCode', {
@@ -562,7 +572,7 @@ watch(
             >
               {{ t('teacherOperations.appointments.actions.enterClassroom') }}
             </el-button>
-            <span v-else class="resolved-time">
+            <span v-else class="resolved-time tabular-nums">
               <Clock />
               {{
                 t('teacherOperations.common.updatedAt', {
@@ -617,7 +627,9 @@ watch(
       <div v-if="selectedAppointment" class="dialog-brief">
         <span>{{ selectedAppointment.student?.displayName }}</span>
         <strong>{{ selectedAppointment.topic }}</strong>
-        <small>{{ formatDateTime(selectedAppointment.scheduledStart) }}</small>
+        <small class="tabular-nums">{{
+          formatDateTime(selectedAppointment.scheduledStart)
+        }}</small>
       </div>
       <el-input
         v-model="responseNote"
@@ -676,7 +688,9 @@ watch(
           </span>
           <div class="room-seal" aria-hidden="true">课</div>
           <h2>{{ classroomInfo.appointment.topic }}</h2>
-          <p>{{ formatDateTime(classroomInfo.appointment.scheduledStart) }}</p>
+          <p class="tabular-nums">
+            {{ formatDateTime(classroomInfo.appointment.scheduledStart) }}
+          </p>
         </div>
         <div class="room-details">
           <span class="section-label">
@@ -685,7 +699,11 @@ watch(
           <h3>
             {{ t('teacherOperations.appointments.classroom.codeTitle') }}
           </h3>
-          <button type="button" class="room-code" @click="copyRoomCode">
+          <button
+            type="button"
+            class="room-code tabular-nums"
+            @click="copyRoomCode"
+          >
             {{ classroomInfo.roomCode }}
             <CopyDocument />
           </button>
@@ -726,18 +744,15 @@ watch(
 
 <style scoped>
 .docking-page {
-  --ink: var(--color-ink, #102a2f);
-  --muted: var(--color-ink-muted, #435658);
-  --line: var(--color-line, rgba(16, 42, 47, 0.14));
   width: 100%;
-  max-width: 1280px;
+  max-width: var(--content-max);
   margin: 0 auto;
   overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-hero, 24px);
-  color: var(--ink);
-  background: var(--color-page, #f5f1e8);
-  box-shadow: var(--shadow-raised, 0 20px 54px rgba(16, 42, 47, 0.12));
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-xl);
+  color: var(--color-ink);
+  background: var(--color-paper);
+  box-shadow: var(--shadow-md);
 }
 
 .docking-hero {
@@ -747,60 +762,62 @@ watch(
   align-items: center;
   min-height: 250px;
   padding: 44px 52px;
-  color: #fffdf7;
+  color: var(--color-surface);
   background:
     radial-gradient(
       circle at 84% 20%,
-      rgba(184, 138, 59, 0.2),
-      transparent 25%
+      color-mix(in srgb, var(--color-gold) 24%, transparent),
+      transparent 28%
     ),
     repeating-linear-gradient(
       135deg,
       transparent 0 24px,
-      rgba(255, 255, 255, 0.025) 24px 25px
+      color-mix(in srgb, var(--color-surface) 3%, transparent) 24px 25px
     ),
-    var(--color-ink, #102a2f);
+    linear-gradient(125deg, var(--color-ink), var(--color-ink-soft));
 }
 
 .eyebrow,
 .summary-kicker,
 .section-label {
+  font-family: var(--font-mono);
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
 }
 
 .eyebrow {
   margin: 0 0 14px;
-  color: #d6b56f;
+  color: color-mix(in srgb, var(--color-gold) 55%, var(--color-surface));
 }
 
 .hero-copy h1 {
   margin: 0;
   font-family: var(--font-display);
   font-size: clamp(34px, 4vw, 52px);
+  font-weight: 700;
   line-height: 1.15;
 }
 
 .hero-copy > p:last-child {
   max-width: 730px;
   margin: 18px 0 0;
-  color: rgba(255, 253, 247, 0.72);
+  color: color-mix(in srgb, var(--color-surface) 76%, transparent);
   font-size: 15px;
   line-height: 1.8;
 }
 
 .hero-summary {
-  border: 1px solid rgba(255, 253, 247, 0.16);
-  border-radius: var(--radius-card, 16px);
+  border: 1px solid color-mix(in srgb, var(--color-surface) 18%, transparent);
+  border-radius: var(--radius-lg);
   padding: 24px 26px;
-  background: rgba(255, 253, 247, 0.07);
+  background: color-mix(in srgb, var(--color-surface) 8%, transparent);
 }
 
 .summary-kicker {
   display: block;
-  color: #d6b56f;
+  color: color-mix(in srgb, var(--color-gold) 55%, var(--color-surface));
 }
 
 .hero-summary > strong {
@@ -808,11 +825,12 @@ watch(
   margin-top: 5px;
   font-family: var(--font-display);
   font-size: 54px;
+  font-weight: 700;
   line-height: 1;
 }
 
 .hero-summary > small {
-  color: rgba(255, 253, 247, 0.68);
+  color: color-mix(in srgb, var(--color-surface) 72%, transparent);
 }
 
 .workspace-panel {
@@ -827,14 +845,10 @@ watch(
   gap: 14px;
   margin-bottom: 20px;
   padding: 16px 20px;
-  border: 1px solid
-    color-mix(in srgb, var(--color-gold, #b88a3b) 45%, transparent);
-  border-radius: var(--radius-md, 16px);
-  background: color-mix(
-    in srgb,
-    var(--color-gold, #b88a3b) 14%,
-    var(--color-surface, #fffdf7)
-  );
+  border: 1px solid color-mix(in srgb, var(--color-gold) 45%, transparent);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-gold) 14%, var(--color-surface));
+  box-shadow: var(--shadow-xs);
 }
 
 .verification-notice strong {
@@ -844,7 +858,7 @@ watch(
 
 .verification-notice p {
   margin: 4px 0 0;
-  color: var(--muted);
+  color: var(--color-ink-muted);
   font-size: 13px;
 }
 
@@ -853,12 +867,29 @@ watch(
   min-height: 44px;
   align-items: center;
   padding: 0 14px;
-  border-radius: var(--radius-sm, 10px);
-  color: var(--color-surface, #fffdf7);
-  background: var(--color-ink, #102a2f);
+  border-radius: var(--radius-sm);
+  color: var(--color-surface);
+  background: var(--color-ink);
   font-size: 13px;
   font-weight: 700;
   text-decoration: none;
+  transition:
+    background-color var(--transition-fast),
+    transform var(--transition-fast);
+}
+
+.verification-action:hover {
+  background: var(--color-ink-soft);
+  transform: translateY(-1px);
+}
+
+.verification-action:active {
+  transform: translateY(0) scale(0.985);
+}
+
+.verification-action:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
 }
 
 .workspace-header {
@@ -867,6 +898,10 @@ watch(
   align-items: center;
   justify-content: space-between;
   margin-bottom: 18px;
+}
+
+.workspace-header :deep(.el-button) {
+  min-height: 44px;
 }
 
 .status-tabs {
@@ -878,34 +913,48 @@ watch(
 .status-tab {
   min-height: 44px;
   border: 1px solid transparent;
-  border-radius: var(--radius-control, 10px);
+  border-radius: var(--radius-sm);
   padding: 10px 14px;
-  color: var(--muted);
-  background: rgba(255, 253, 247, 0.66);
+  color: var(--color-ink-muted);
+  background: color-mix(in srgb, var(--color-surface) 70%, transparent);
   font-weight: 700;
   cursor: pointer;
-  transition: 160ms ease;
+  transition:
+    border-color var(--transition-fast),
+    color var(--transition-fast),
+    background-color var(--transition-fast),
+    box-shadow var(--transition-fast);
 }
 
 .status-tab:hover,
 .status-tab.active {
-  border-color: rgba(47, 116, 107, 0.28);
-  color: var(--color-jade, #2f746b);
-  background: #fffdf7;
-  box-shadow: 0 8px 20px rgba(16, 42, 47, 0.08);
+  border-color: var(--color-line-jade);
+  color: var(--color-jade);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-xs);
 }
 
 .status-tab:focus-visible,
 .room-code:focus-visible {
-  outline: 3px solid var(--color-focus, #1769d2);
+  outline: 3px solid var(--color-focus);
   outline-offset: 2px;
+}
+
+.filter-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 20px;
+  margin-bottom: 22px;
 }
 
 .search-row {
   display: flex;
-  width: min(620px, 100%);
+  width: min(540px, 100%);
+  flex: 1 1 320px;
   gap: 8px;
-  margin-bottom: 22px;
+  margin: 0;
 }
 
 .search-input {
@@ -917,9 +966,14 @@ watch(
   min-height: 44px;
 }
 
+.filter-controls :deep(.date-range) {
+  flex: 0 0 auto;
+  margin: 0;
+}
+
 .search-caption {
   margin: -10px 0 20px;
-  color: var(--muted);
+  color: var(--color-ink-muted);
   font-size: 13px;
 }
 
@@ -939,31 +993,41 @@ watch(
   gap: 22px;
   align-items: center;
   overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card, 16px);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
   padding: 22px 24px;
-  background: #fffdf7;
-  box-shadow: 0 9px 24px rgba(16, 42, 47, 0.06);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+  transition:
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast),
+    transform var(--transition-fast);
+}
+
+.appointment-card:not(.skeleton-card):hover {
+  border-color: var(--color-line-strong);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-2px);
 }
 
 .appointment-card::before {
   position: absolute;
   inset: 0 auto 0 0;
   width: 4px;
-  background: #9caeaa;
+  background: var(--color-ink-subtle);
   content: '';
 }
 
 .appointment-card.status-pending::before {
-  background: var(--color-gold, #b88a3b);
+  background: var(--color-gold);
 }
 
 .appointment-card.status-accepted::before {
-  background: var(--color-jade, #2f746b);
+  background: var(--color-jade);
 }
 
 .appointment-card.status-rejected::before {
-  background: var(--color-cinnabar, #b64738);
+  background: var(--color-cinnabar);
 }
 
 .skeleton-card {
@@ -974,12 +1038,12 @@ watch(
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  border-right: 1px solid var(--line);
+  border-right: 1px solid var(--color-line);
   padding-right: 18px;
 }
 
 .date-block span {
-  color: var(--color-jade, #2f746b);
+  color: var(--color-jade);
   font-size: 12px;
   font-weight: 700;
 }
@@ -988,10 +1052,11 @@ watch(
   margin: 4px 0 -2px;
   font-family: var(--font-display);
   font-size: 32px;
+  font-weight: 700;
 }
 
 .date-block small {
-  color: var(--muted);
+  color: var(--color-ink-muted);
 }
 
 .student-block {
@@ -1008,7 +1073,7 @@ watch(
 }
 
 .section-label {
-  color: var(--color-jade, #2f746b);
+  color: var(--color-jade);
 }
 
 .student-block strong {
@@ -1020,7 +1085,7 @@ watch(
 
 .student-block small {
   margin-top: 3px;
-  color: var(--muted);
+  color: var(--color-ink-muted);
   font-size: 12px;
 }
 
@@ -1040,13 +1105,14 @@ watch(
   overflow-wrap: anywhere;
   font-family: var(--font-display);
   font-size: 19px;
+  font-weight: 700;
 }
 
 .lesson-block > p {
   display: -webkit-box;
   margin: 9px 0 11px;
   overflow: hidden;
-  color: var(--muted);
+  color: var(--color-ink-muted);
   font-size: 13px;
   line-height: 1.55;
   -webkit-box-orient: vertical;
@@ -1063,7 +1129,7 @@ watch(
   display: inline-flex;
   gap: 5px;
   align-items: center;
-  color: #526f6f;
+  color: var(--color-ink-subtle);
   font-size: 12px;
 }
 
@@ -1090,7 +1156,7 @@ watch(
   display: flex;
   gap: 5px;
   align-items: center;
-  color: var(--muted);
+  color: var(--color-ink-muted);
   font-size: 12px;
 }
 
@@ -1104,11 +1170,15 @@ watch(
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  border: 1px dashed rgba(16, 42, 47, 0.24);
-  border-radius: var(--radius-card, 16px);
+  border: 1px dashed var(--color-line-strong);
+  border-radius: var(--radius-lg);
   padding: 30px;
   text-align: center;
-  background: rgba(255, 253, 247, 0.65);
+  background: color-mix(in srgb, var(--color-surface) 70%, transparent);
+}
+
+.empty-state :deep(.el-button) {
+  min-height: 44px;
 }
 
 .empty-mark {
@@ -1116,9 +1186,9 @@ watch(
   width: 62px;
   height: 62px;
   place-items: center;
-  border-radius: var(--radius-card, 16px);
-  color: var(--color-jade, #2f746b);
-  background: #dce9e2;
+  border-radius: var(--radius-md);
+  color: var(--color-jade);
+  background: var(--color-jade-soft);
   font-family: var(--font-display);
   font-size: 26px;
 }
@@ -1126,11 +1196,12 @@ watch(
 .empty-state h2 {
   margin: 18px 0 4px;
   font-family: var(--font-display);
+  font-weight: 700;
 }
 
 .empty-state p {
   margin: 0 0 20px;
-  color: var(--muted);
+  color: var(--color-ink-muted);
 }
 
 .pagination-wrap {
@@ -1145,15 +1216,16 @@ watch(
   display: flex;
   flex-direction: column;
   margin-bottom: 18px;
-  border-radius: var(--radius-control, 10px);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
   padding: 15px 17px;
-  color: var(--ink);
-  background: #edf2ed;
+  color: var(--color-ink);
+  background: var(--color-paper-tint);
 }
 
 .dialog-brief span,
 .dialog-brief small {
-  color: var(--muted);
+  color: var(--color-ink-muted);
   font-size: 12px;
 }
 
@@ -1165,8 +1237,9 @@ watch(
   display: grid;
   grid-template-columns: 0.9fr 1.1fr;
   overflow: hidden;
-  border-radius: var(--radius-card, 16px);
-  background: #f0f2eb;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-paper);
 }
 
 .room-stage {
@@ -1177,23 +1250,24 @@ watch(
   justify-content: center;
   padding: 34px;
   text-align: center;
-  color: #fffdf7;
+  color: var(--color-surface);
   background:
     radial-gradient(
       circle at 50% 35%,
-      rgba(184, 138, 59, 0.17),
-      transparent 30%
+      color-mix(in srgb, var(--color-gold) 20%, transparent),
+      transparent 34%
     ),
-    var(--color-ink, #102a2f);
+    linear-gradient(155deg, var(--color-ink), var(--color-ink-soft));
 }
 
 .live-indicator {
   display: inline-flex;
   gap: 7px;
   align-items: center;
-  color: #d6b56f;
+  color: color-mix(in srgb, var(--color-gold) 55%, var(--color-surface));
+  font-family: var(--font-mono);
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
@@ -1202,8 +1276,9 @@ watch(
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #77c4a3;
-  box-shadow: 0 0 0 5px rgba(119, 196, 163, 0.12);
+  background: var(--color-jade-soft);
+  box-shadow: 0 0 0 5px
+    color-mix(in srgb, var(--color-jade-soft) 20%, transparent);
 }
 
 .room-seal {
@@ -1212,11 +1287,12 @@ watch(
   height: 82px;
   margin: 30px 0 22px;
   place-items: center;
-  border: 1px solid rgba(255, 253, 247, 0.24);
-  border-radius: var(--radius-hero, 24px);
+  border: 1px solid color-mix(in srgb, var(--color-surface) 24%, transparent);
+  border-radius: var(--radius-lg);
   font-family: var(--font-display);
   font-size: 37px;
-  background: rgba(255, 253, 247, 0.07);
+  font-weight: 700;
+  background: color-mix(in srgb, var(--color-surface) 8%, transparent);
 }
 
 .room-stage h2 {
@@ -1224,11 +1300,12 @@ watch(
   overflow-wrap: anywhere;
   font-family: var(--font-display);
   font-size: 23px;
+  font-weight: 700;
 }
 
 .room-stage p {
   margin: 8px 0 0;
-  color: rgba(255, 253, 247, 0.65);
+  color: color-mix(in srgb, var(--color-surface) 70%, transparent);
 }
 
 .room-details {
@@ -1240,6 +1317,7 @@ watch(
   margin: 6px 0 14px;
   font-family: var(--font-display);
   font-size: 19px;
+  font-weight: 700;
 }
 
 .room-code {
@@ -1248,14 +1326,22 @@ watch(
   min-height: 48px;
   align-items: center;
   justify-content: space-between;
-  border: 1px dashed rgba(47, 116, 107, 0.38);
-  border-radius: var(--radius-control, 10px);
+  border: 1px dashed var(--color-line-jade);
+  border-radius: var(--radius-sm);
   padding: 14px 16px;
-  color: var(--color-jade, #2f746b);
-  background: #e1ece5;
-  font-family: ui-monospace, monospace;
+  color: var(--color-jade);
+  background: var(--color-jade-soft);
+  font-family: var(--font-mono);
   font-weight: 700;
   cursor: copy;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast);
+}
+
+.room-code:hover {
+  border-color: var(--color-jade);
+  background: var(--color-surface);
 }
 
 .room-code svg {
@@ -1273,10 +1359,10 @@ watch(
   grid-template-columns: 38px minmax(0, 1fr) 18px;
   gap: 11px;
   align-items: center;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control, 10px);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
   padding: 10px 12px;
-  background: #fffdf7;
+  background: var(--color-surface);
 }
 
 .participant-list span {
@@ -1292,18 +1378,18 @@ watch(
 }
 
 .participant-list small {
-  color: var(--muted);
+  color: var(--color-ink-muted);
   font-size: 12px;
 }
 
 .participant-list svg {
   width: 17px;
-  color: var(--color-jade, #2f746b);
+  color: var(--color-jade);
 }
 
 .room-note {
   margin: 18px 0 0;
-  color: var(--muted);
+  color: var(--color-ink-muted);
   font-size: 12px;
   line-height: 1.6;
 }
@@ -1342,8 +1428,7 @@ watch(
 
 @media (max-width: 640px) {
   .docking-page {
-    border-inline: 0;
-    border-radius: 0;
+    border-radius: var(--radius-lg);
   }
 
   .docking-hero {
@@ -1375,11 +1460,22 @@ watch(
     flex: 0 0 auto;
   }
 
+  .filter-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
   .search-row {
+    flex: 1 1 auto;
     flex-direction: column;
   }
 
   .search-row :deep(.el-button) {
+    width: 100%;
+  }
+
+  .filter-controls :deep(.date-range) {
+    justify-content: space-between;
     width: 100%;
   }
 
@@ -1391,7 +1487,7 @@ watch(
 
   .date-block {
     border-right: 0;
-    border-bottom: 1px solid var(--line);
+    border-bottom: 1px solid var(--color-line);
     padding: 0 0 14px;
   }
 
@@ -1418,7 +1514,10 @@ watch(
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .status-tab {
+  .verification-action,
+  .status-tab,
+  .appointment-card,
+  .room-code {
     transition: none;
   }
 }

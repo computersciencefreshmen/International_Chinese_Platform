@@ -46,7 +46,7 @@ defineProps({
   position: relative;
   overflow: hidden;
   aspect-ratio: 8 / 5;
-  background: #e8e1d3;
+  background: var(--color-paper-warm);
 }
 
 .editorial-cover img {
@@ -61,17 +61,17 @@ defineProps({
   width: 100%;
   height: 100%;
   overflow: hidden;
-  color: var(--public-ink, #102a2f);
+  color: var(--color-ink);
   background:
     linear-gradient(
       145deg,
-      rgba(255, 253, 247, 0.9),
-      rgba(223, 215, 198, 0.72)
+      rgba(255, 253, 248, 0.92),
+      rgba(237, 231, 218, 0.85)
     ),
     repeating-linear-gradient(
       90deg,
       transparent 0 31px,
-      rgba(16, 42, 47, 0.05) 32px
+      rgba(15, 38, 43, 0.05) 32px
     );
 }
 
@@ -82,8 +82,8 @@ defineProps({
   width: 18%;
   aspect-ratio: 1;
   border-radius: 50%;
-  background: var(--public-vermilion, #b64738);
-  box-shadow: 0 0 0 1rem rgba(182, 71, 56, 0.08);
+  background: var(--color-cinnabar);
+  box-shadow: 0 0 0 1rem rgba(179, 66, 52, 0.09);
 }
 
 .editorial-cover__window {
@@ -92,7 +92,7 @@ defineProps({
   left: 9%;
   width: 48%;
   height: 78%;
-  border: 2px solid rgba(16, 42, 47, 0.55);
+  border: 2px solid rgba(15, 38, 43, 0.45);
   border-bottom: 0;
   border-radius: 48% 48% 0 0;
 }
@@ -101,7 +101,7 @@ defineProps({
 .editorial-cover__window::after {
   position: absolute;
   content: '';
-  background: rgba(16, 42, 47, 0.35);
+  background: rgba(15, 38, 43, 0.28);
 }
 
 .editorial-cover__window::before {
@@ -123,7 +123,7 @@ defineProps({
   right: 10%;
   height: 2px;
   transform-origin: right;
-  background: var(--public-gold, #b88a3b);
+  background: var(--color-gold);
 }
 
 .editorial-cover__line--one {
@@ -140,15 +140,21 @@ defineProps({
 
 .editorial-cover small {
   position: absolute;
-  right: 1rem;
-  bottom: 0.9rem;
-  max-width: 48%;
+  right: 0.9rem;
+  bottom: 0.85rem;
+  max-width: 55%;
   overflow: hidden;
-  font-size: 0.75rem;
-  font-weight: 750;
+  padding: 0.25rem 0.65rem;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-pill);
+  color: var(--color-ink);
+  background: rgba(255, 253, 248, 0.88);
+  font-size: 0.72rem;
+  font-weight: 700;
   letter-spacing: 0.08em;
   text-overflow: ellipsis;
   text-transform: uppercase;
   white-space: nowrap;
+  backdrop-filter: blur(8px);
 }
 </style>

@@ -60,7 +60,7 @@ const money = computed(() => {
         </div>
         <div>
           <dt>{{ t('public.course.duration') }}</dt>
-          <dd>
+          <dd class="tabular-nums">
             {{
               t('public.course.minutes', {
                 count: Number(course.durationMinutes) || 0
@@ -73,7 +73,7 @@ const money = computed(() => {
       <footer>
         <span>
           <small>{{ t('public.course.referencePrice') }}</small>
-          <strong>{{ money }}</strong>
+          <strong class="tabular-nums">{{ money }}</strong>
         </span>
         <RouterLink :to="`/courses/${course.id}`">
           {{ t('public.course.viewDetails') }} <span aria-hidden="true">→</span>
@@ -90,98 +90,103 @@ const money = computed(() => {
   height: 100%;
   overflow: hidden;
   flex-direction: column;
-  border: 1px solid var(--public-line, #d8d3c7);
-  border-radius: var(--public-radius-md, 1rem);
-  background: var(--public-surface, #fffdf7);
-  box-shadow: var(--public-shadow-sm, 0 8px 24px rgba(16, 42, 47, 0.06));
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
   transition:
-    transform var(--transition-base, 240ms cubic-bezier(0.2, 0.8, 0.2, 1)),
-    border-color var(--transition-fast, 160ms ease),
-    box-shadow var(--transition-base, 240ms cubic-bezier(0.2, 0.8, 0.2, 1));
+    transform var(--transition-base),
+    border-color var(--transition-fast),
+    box-shadow var(--transition-base);
 }
 
 .course-card:hover,
 .course-card:focus-within {
   transform: translateY(-3px);
-  border-color: color-mix(in srgb, var(--public-jade) 38%, var(--public-line));
-  box-shadow: var(--public-shadow-md, 0 18px 45px rgba(16, 42, 47, 0.11));
+  border-color: var(--color-line-jade);
+  box-shadow: var(--shadow-md);
 }
 
 .course-card__cover-link {
   position: relative;
   display: block;
+  overflow: hidden;
 }
 
 .course-card__cover-link :deep(.editorial-cover img) {
-  transition: transform 360ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: transform var(--transition-slow);
 }
 
 .course-card:hover .course-card__cover-link :deep(.editorial-cover img) {
-  transform: scale(1.03);
+  transform: scale(1.04);
 }
 
 .course-card__level {
   position: absolute;
   top: 0.85rem;
   right: 0.85rem;
-  padding: 0.36rem 0.68rem;
-  border: 1px solid rgba(255, 253, 247, 0.7);
-  border-radius: 999px;
-  color: var(--public-ink, #102a2f);
+  padding: 0.32rem 0.72rem;
+  border: 1px solid rgba(15, 38, 43, 0.08);
+  border-radius: var(--radius-pill);
+  color: var(--color-ink);
   font-size: 0.75rem;
-  font-weight: 760;
-  background: rgba(255, 253, 247, 0.92);
+  font-weight: 700;
+  background: rgba(255, 253, 248, 0.92);
+  box-shadow: var(--shadow-xs);
   backdrop-filter: blur(8px);
 }
 
 .course-card__body {
   display: flex;
   height: 100%;
-  padding: 1.25rem;
+  padding: 1.35rem;
   flex-direction: column;
 }
 
 .course-card__category {
   margin: 0;
-  color: var(--public-vermilion, #b64738);
+  color: var(--color-cinnabar);
   font-size: 0.75rem;
-  font-weight: 780;
+  font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
 .course-card h3 {
   margin: 0.45rem 0 0;
-  font-family: var(--public-display-font);
-  font-size: 1.23rem;
+  font-family: var(--font-display);
+  font-size: 1.24rem;
+  font-weight: 700;
   line-height: 1.35;
 }
 
 .course-card h3 a {
-  color: var(--public-ink, #102a2f);
+  color: var(--color-ink);
   text-decoration: none;
-  transition: color var(--transition-fast, 160ms ease);
+  transition: color var(--transition-fast);
 }
 
 .course-card h3 a:hover {
-  color: var(--public-jade, #2b665a);
+  color: var(--color-jade);
 }
 
 .course-card__summary {
   display: -webkit-box;
-  min-height: 3.25rem;
+  min-height: 3.15rem;
   margin: 0.65rem 0 0;
   overflow: hidden;
-  color: var(--public-muted, #435658);
+  color: var(--color-ink-muted);
   font-size: 0.9rem;
-  line-height: 1.72;
+  line-height: 1.7;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
 
 .course-card__facts {
   display: grid;
-  margin: 1rem 0 0;
+  margin: 1.1rem 0 0;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--color-line);
   grid-template-columns: 1.25fr 0.75fr;
   gap: 0.8rem;
 }
@@ -199,15 +204,15 @@ const money = computed(() => {
 }
 
 .course-card__facts dt {
-  color: var(--public-muted, #435658);
+  color: var(--color-ink-subtle);
   font-size: 0.75rem;
 }
 
 .course-card__facts dd {
   margin-top: 0.2rem;
-  color: var(--public-ink, #102a2f);
-  font-size: 0.84rem;
-  font-weight: 700;
+  color: var(--color-ink);
+  font-size: 0.85rem;
+  font-weight: 600;
 }
 
 .course-card footer {
@@ -216,8 +221,8 @@ const money = computed(() => {
   justify-content: space-between;
   gap: 0.75rem;
   margin-top: auto;
-  padding-top: 1.15rem;
-  border-top: 1px solid var(--public-line, #d8d3c7);
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--color-line);
 }
 
 .course-card footer > span {
@@ -225,32 +230,37 @@ const money = computed(() => {
 }
 
 .course-card footer small {
-  color: var(--public-muted, #435658);
+  color: var(--color-ink-subtle);
   font-size: 0.75rem;
 }
 
 .course-card footer strong {
-  margin-top: 0.18rem;
-  color: var(--public-vermilion, #b64738);
-  font-size: 1rem;
+  margin-top: 0.15rem;
+  color: var(--color-cinnabar);
+  font-size: 1.02rem;
+  font-weight: 700;
 }
 
 .course-card footer a {
   display: inline-flex;
   min-height: 2.75rem;
   align-items: center;
-  gap: 0.4rem;
-  color: var(--public-jade, #2b665a);
+  gap: 0.35rem;
+  padding: 0 0.75rem;
+  border-radius: var(--radius-pill);
+  color: var(--color-jade);
   font-size: 0.84rem;
-  font-weight: 780;
+  font-weight: 700;
   text-decoration: none;
   transition:
-    color var(--transition-fast, 160ms ease),
-    transform var(--transition-fast, 160ms ease);
+    color var(--transition-fast),
+    background-color var(--transition-fast),
+    transform var(--transition-fast);
 }
 
 .course-card footer a:hover {
-  color: var(--public-ink, #102a2f);
+  color: var(--color-jade-hover);
+  background: var(--color-jade-soft);
   transform: translateX(2px);
 }
 

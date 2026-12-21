@@ -30,7 +30,7 @@ defineProps({
   min-width: 0;
   flex: 1;
   margin-inline: auto;
-  padding: clamp(14px, 2.2vw, 28px);
+  padding: clamp(16px, 2.4vw, 32px);
 }
 
 .page-container--fluid {
@@ -43,7 +43,7 @@ defineProps({
 
 @media (max-width: 640px) {
   .page-container {
-    padding: 12px;
+    padding: 14px;
   }
 
   .page-container--flush {

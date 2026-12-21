@@ -619,7 +619,9 @@ watchEffect(() => {
 
         <aside class="booking-panel" aria-labelledby="booking-panel-title">
           <p>{{ t('public.teacher.referenceRate') }}</p>
-          <strong id="booking-panel-title">{{ referenceRate }}</strong>
+          <strong id="booking-panel-title" class="tabular-nums">{{
+            referenceRate
+          }}</strong>
           <button type="button" class="booking-cta" @click="handleBooking">
             {{ bookingLabel }} <span aria-hidden="true">→</span>
           </button>
@@ -646,7 +648,7 @@ watchEffect(() => {
           <dl class="teacher-story__facts">
             <div>
               <dt>{{ t('public.teacher.experience') }}</dt>
-              <dd>
+              <dd class="tabular-nums">
                 {{
                   t('public.teacher.years', {
                     count: Number(teacher.experienceYears) || 0
@@ -693,7 +695,7 @@ watchEffect(() => {
               {{ t('public.teacherDetail.coursesTitle') }}
             </h2>
           </div>
-          <span>
+          <span class="tabular-nums">
             {{
               t('public.teacherDetail.publishedCourses', {
                 count: courses.length
@@ -752,7 +754,7 @@ watchEffect(() => {
               </div>
               <div v-if="successTime">
                 <dt>{{ t('public.booking.startLabel') }}</dt>
-                <dd>
+                <dd class="tabular-nums">
                   {{ t('public.booking.successTime', { time: successTime }) }}
                 </dd>
               </div>
@@ -797,7 +799,11 @@ watchEffect(() => {
                 v-if="formattedBusySlots.length"
                 class="booking-availability__list"
               >
-                <li v-for="slot in formattedBusySlots" :key="slot.key">
+                <li
+                  v-for="slot in formattedBusySlots"
+                  :key="slot.key"
+                  class="tabular-nums"
+                >
                   {{ slot.label }}
                 </li>
               </ul>
@@ -931,26 +937,40 @@ watchEffect(() => {
 
 <style scoped>
 .teacher-detail {
-  width: min(100% - 2rem, 80rem);
+  width: min(100% - 2rem, var(--content-max));
   min-height: 70vh;
   margin-inline: auto;
-  padding: 2rem 0 clamp(4rem, 8vw, 7rem);
+  padding: 2rem 0 clamp(4rem, 8vw, 6.5rem);
 }
 
 .detail-breadcrumb {
   display: flex;
   min-height: 2.75rem;
   align-items: center;
-  gap: 0.55rem;
+  gap: 0.25rem;
   overflow: hidden;
-  color: var(--public-muted);
-  font-size: 0.78rem;
+  color: var(--color-ink-muted);
+  font-size: 0.8rem;
   white-space: nowrap;
 }
 
 .detail-breadcrumb a {
-  color: var(--public-jade);
+  display: inline-flex;
+  min-width: 44px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  padding-inline: 6px;
+  color: var(--color-jade);
+  font-weight: 600;
   text-decoration: none;
+  transition: color var(--transition-fast);
+}
+
+.detail-breadcrumb a:hover {
+  color: var(--color-jade-hover);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .detail-breadcrumb span:last-child {
@@ -961,21 +981,28 @@ watchEffect(() => {
 .teacher-profile {
   position: relative;
   display: grid;
-  margin-top: 1rem;
+  margin-top: 0.75rem;
   padding: clamp(1.5rem, 4vw, 3rem);
   overflow: hidden;
   align-items: center;
   grid-template-columns: minmax(0, 1fr) minmax(17rem, 0.38fr);
-  gap: 2rem;
-  border-radius: 0.5rem;
-  color: #fff;
+  gap: clamp(1.5rem, 3.5vw, 2.5rem);
+  border: 1px solid rgba(255, 253, 248, 0.12);
+  border-radius: var(--radius-lg);
+  color: var(--color-surface);
   background:
     radial-gradient(
       circle at 82% 12%,
-      rgba(91, 132, 94, 0.32),
-      transparent 13rem
+      rgba(36, 94, 83, 0.36),
+      transparent 16rem
     ),
-    var(--public-ink);
+    linear-gradient(
+      145deg,
+      var(--color-ink) 0%,
+      var(--color-ink-soft) 62%,
+      var(--color-jade-hover) 100%
+    );
+  box-shadow: var(--shadow-md);
 }
 
 .teacher-profile::after {
@@ -984,15 +1011,17 @@ watchEffect(() => {
   right: 16%;
   width: 19rem;
   height: 19rem;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 253, 248, 0.12);
   border-radius: 50%;
   content: '';
+  pointer-events: none;
 }
 
 .teacher-profile__identity {
   position: relative;
   z-index: 1;
   display: flex;
+  min-width: 0;
   align-items: center;
   gap: clamp(1.2rem, 3vw, 2rem);
 }
@@ -1004,12 +1033,14 @@ watchEffect(() => {
   flex: 0 0 auto;
   overflow: hidden;
   place-items: center;
-  border: 2px solid rgba(255, 253, 247, 0.48);
+  border: 2px solid rgba(255, 253, 248, 0.48);
   border-radius: 50%;
-  color: var(--public-ink);
-  font-family: var(--public-display-font);
+  color: var(--color-ink);
+  font-family: var(--font-display);
   font-size: 3.2rem;
-  background: var(--public-paper);
+  font-weight: 700;
+  background: var(--color-paper);
+  box-shadow: var(--shadow-sm);
 }
 
 .teacher-profile__avatar img {
@@ -1027,27 +1058,29 @@ watchEffect(() => {
 
 .teacher-profile h1 {
   margin: 0;
-  font-family: var(--public-display-font);
-  font-size: clamp(2.25rem, 5vw, 4.35rem);
-  font-weight: 630;
+  font-family: var(--font-display);
+  font-size: clamp(2.15rem, 4.8vw, 4.25rem);
+  font-weight: 600;
   letter-spacing: -0.04em;
+  line-height: 1.06;
+  overflow-wrap: break-word;
 }
 
 .teacher-profile__verified {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  color: #a8d8cf;
+  color: var(--color-jade-soft);
   font-size: 0.75rem;
-  font-weight: 760;
+  font-weight: 700;
 }
 
 .teacher-profile__verified svg {
   width: 1.15rem;
   height: 1.15rem;
   border-radius: 50%;
-  fill: var(--public-jade);
-  stroke: #fff;
+  fill: var(--color-jade);
+  stroke: var(--color-surface);
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 2;
@@ -1056,7 +1089,8 @@ watchEffect(() => {
 .teacher-profile__title,
 .teacher-profile__school {
   margin: 0.5rem 0 0;
-  color: rgba(255, 255, 255, 0.85);
+  color: rgba(255, 253, 248, 0.86);
+  line-height: 1.6;
 }
 
 .teacher-profile__school {
@@ -1071,58 +1105,70 @@ watchEffect(() => {
 }
 
 .teacher-profile__tags span {
-  padding: 0.4rem 0.7rem;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  border-radius: 999px;
-  color: rgba(255, 255, 255, 0.9);
+  padding: 0.35rem 0.75rem;
+  border: 1px solid rgba(255, 253, 248, 0.24);
+  border-radius: var(--radius-pill);
+  color: rgba(255, 253, 248, 0.92);
+  background: rgba(255, 253, 248, 0.06);
   font-size: 0.75rem;
+  font-weight: 600;
 }
 
 .booking-panel {
   position: relative;
   z-index: 2;
   padding: 1.35rem;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  border-radius: var(--public-radius-lg);
-  color: var(--public-ink);
-  background: var(--public-surface);
-  box-shadow: 0 1.5rem 3rem rgba(0, 0, 0, 0.18);
+  border: 1px solid rgba(255, 253, 248, 0.24);
+  border-radius: var(--radius-lg);
+  color: var(--color-ink);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-lg);
 }
 
 .booking-panel > p {
   margin: 0;
-  color: var(--public-muted);
+  color: var(--color-ink-muted);
   font-size: 0.75rem;
 }
 
 .booking-panel > strong {
   display: block;
   margin-top: 0.3rem;
-  font-family: var(--public-display-font);
+  color: var(--color-ink);
+  font-family: var(--font-display);
   font-size: 1.75rem;
+  font-weight: 700;
 }
 
 .booking-panel > .booking-cta {
   display: flex;
   min-height: 3rem;
   margin-top: 1rem;
+  padding: 0 1.2rem;
   align-items: center;
   justify-content: center;
   gap: 0.6rem;
-  border-radius: 999px;
-  color: #fff;
-  font-size: 0.84rem;
-  font-weight: 780;
+  border-radius: var(--radius-pill);
+  color: var(--color-surface);
+  font-size: 0.86rem;
+  font-weight: 700;
   text-decoration: none;
-  background: var(--public-vermilion);
+  background: var(--color-cinnabar);
+  box-shadow: var(--shadow-sm);
   transition:
-    background-color var(--transition-fast, 160ms ease),
-    transform var(--transition-fast, 160ms ease);
+    background-color var(--transition-fast),
+    box-shadow var(--transition-fast),
+    transform var(--transition-fast);
 }
 
 .booking-panel > .booking-cta:hover {
-  background: #9c382a;
+  background: var(--color-cinnabar-hover);
+  box-shadow: var(--shadow-md);
   transform: translateY(-1px);
+}
+
+.booking-panel > .booking-cta:active {
+  transform: translateY(0) scale(0.985);
 }
 
 .booking-panel ul {
@@ -1130,7 +1176,7 @@ watchEffect(() => {
   margin: 1rem 0 0;
   padding: 0;
   gap: 0.45rem;
-  color: var(--public-muted);
+  color: var(--color-ink-muted);
   font-size: 0.75rem;
   line-height: 1.5;
   list-style: none;
@@ -1138,31 +1184,33 @@ watchEffect(() => {
 
 .booking-panel li::before {
   margin-right: 0.42rem;
-  color: var(--public-jade);
+  color: var(--color-jade);
   content: '✓';
 }
 
 .teacher-detail__content {
   display: grid;
-  padding: clamp(4rem, 8vw, 7rem) 0;
-  grid-template-columns: minmax(0, 1.25fr) minmax(18rem, 0.75fr);
-  gap: 1rem;
+  padding: clamp(2.5rem, 6vw, 4.5rem) 0;
+  grid-template-columns: minmax(0, 1.3fr) minmax(18rem, 0.7fr);
+  gap: 1.15rem;
 }
 
 .teacher-story,
 .teacher-method {
-  padding: clamp(1.5rem, 3vw, 2.5rem);
-  border: 1px solid var(--public-line);
-  border-radius: var(--public-radius-lg);
-  background: var(--public-surface);
+  min-width: 0;
+  padding: clamp(1.5rem, 4vw, 2.75rem);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
 }
 
 .detail-eyebrow {
   margin: 0;
-  color: var(--public-vermilion);
+  color: var(--color-cinnabar);
   font-size: 0.75rem;
-  font-weight: 820;
-  letter-spacing: 0.16em;
+  font-weight: 700;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
 }
 
@@ -1170,32 +1218,35 @@ watchEffect(() => {
 .teacher-method h2,
 .teacher-courses h2 {
   margin: 0.65rem 0 0;
-  font-family: var(--public-display-font);
-  font-size: clamp(1.75rem, 3vw, 2.6rem);
-  font-weight: 630;
+  color: var(--color-ink);
+  font-family: var(--font-display);
+  font-size: clamp(1.75rem, 3.2vw, 2.6rem);
+  font-weight: 600;
+  letter-spacing: -0.025em;
 }
 
 .teacher-story__bio,
 .teacher-method > p:last-child {
   margin: 1.2rem 0 0;
-  color: var(--public-muted);
-  line-height: 1.9;
+  color: var(--color-ink-muted);
+  line-height: 1.85;
   white-space: pre-wrap;
 }
 
 .teacher-story__facts {
   display: grid;
-  margin: 2rem 0 0;
+  margin: 1.75rem 0 0;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  border-top: 1px solid var(--public-line);
+  border-top: 1px solid var(--color-line);
+  border-bottom: 1px solid var(--color-line);
 }
 
 .teacher-story__facts div {
-  padding: 1rem 0.6rem;
+  padding: 1rem 0.65rem;
 }
 
 .teacher-story__facts div + div {
-  border-left: 1px solid var(--public-line);
+  border-left: 1px solid var(--color-line);
 }
 
 .teacher-story__facts dt,
@@ -1204,26 +1255,38 @@ watchEffect(() => {
 }
 
 .teacher-story__facts dt {
-  color: var(--public-muted);
+  color: var(--color-ink-subtle);
   font-size: 0.75rem;
 }
 
 .teacher-story__facts dd {
   margin-top: 0.35rem;
-  font-weight: 740;
+  color: var(--color-ink);
+  font-size: 0.9rem;
+  font-weight: 700;
 }
 
 .teacher-method {
-  color: #fff;
-  background: var(--public-jade);
+  border-color: rgba(255, 253, 248, 0.14);
+  color: var(--color-surface);
+  background: linear-gradient(
+    145deg,
+    var(--color-jade) 0%,
+    var(--color-jade-hover) 100%
+  );
+  box-shadow: var(--shadow-md);
+}
+
+.teacher-method h2 {
+  color: var(--color-surface);
 }
 
 .teacher-method .detail-eyebrow {
-  color: var(--public-paper);
+  color: color-mix(in srgb, var(--color-gold) 72%, var(--color-surface));
 }
 
 .teacher-method > p:last-child {
-  color: rgba(255, 255, 255, 0.86);
+  color: rgba(255, 253, 248, 0.86);
 }
 
 .teacher-method__list {
@@ -1234,11 +1297,13 @@ watchEffect(() => {
 }
 
 .teacher-method__list span {
-  padding: 0.5rem 0.75rem;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  border-radius: 999px;
-  color: rgba(255, 255, 255, 0.88);
+  padding: 0.45rem 0.8rem;
+  border: 1px solid rgba(255, 253, 248, 0.28);
+  border-radius: var(--radius-pill);
+  color: rgba(255, 253, 248, 0.92);
+  background: rgba(255, 253, 248, 0.08);
   font-size: 0.78rem;
+  font-weight: 600;
 }
 
 .teacher-courses__heading {
@@ -1250,14 +1315,15 @@ watchEffect(() => {
 }
 
 .teacher-courses__heading > span {
-  color: var(--public-muted);
-  font-size: 0.78rem;
+  color: var(--color-ink-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
 }
 
 .teacher-courses__grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1rem;
+  gap: 1.15rem;
 }
 
 @media (max-width: 62rem) {
@@ -1276,11 +1342,11 @@ watchEffect(() => {
 
 @media (max-width: 46rem) {
   .teacher-detail {
-    width: min(100% - 1.25rem, 80rem);
+    width: min(100% - 1.25rem, var(--content-max));
   }
 
   .teacher-profile {
-    border-radius: 4.5rem 1rem 1rem;
+    border-radius: var(--radius-md);
   }
 
   .teacher-profile__identity {
@@ -1298,7 +1364,7 @@ watchEffect(() => {
   }
 
   .teacher-story__facts div + div {
-    border-top: 1px solid var(--public-line);
+    border-top: 1px solid var(--color-line);
     border-left: 0;
   }
 
@@ -1316,12 +1382,12 @@ watchEffect(() => {
 }
 
 .booking-cta:focus-visible {
-  outline: 3px solid var(--focus-color, #1769d2);
+  outline: 3px solid var(--color-focus);
   outline-offset: 3px;
 }
 
 .booking-dialog {
-  color: var(--public-ink);
+  color: var(--color-ink);
 }
 
 .booking-form {
@@ -1331,26 +1397,28 @@ watchEffect(() => {
 
 .booking-form__intro {
   margin: 0;
-  color: var(--public-muted);
+  color: var(--color-ink-muted);
+  line-height: 1.65;
 }
 
 .booking-form__assurances {
   display: grid;
   padding: 0.85rem 1rem;
   gap: 0.35rem;
-  border: 1px solid var(--public-line);
-  border-radius: var(--public-radius-md);
-  background: color-mix(in srgb, var(--public-jade) 7%, transparent);
+  border: 1px solid var(--color-line-jade);
+  border-radius: var(--radius-md);
+  background: var(--color-jade-soft);
 }
 
 .booking-form__assurances p {
   margin: 0;
+  color: var(--color-jade-hover);
   font-size: 0.78rem;
 }
 
 .booking-form__assurances p::before {
   margin-right: 0.45rem;
-  color: var(--public-jade);
+  color: var(--color-jade);
   content: '✓';
 }
 
@@ -1358,9 +1426,9 @@ watchEffect(() => {
   display: grid;
   gap: 0.5rem;
   padding: 0.85rem 1rem;
-  border: 1px solid var(--public-line);
-  border-radius: var(--public-radius-md);
-  background: var(--color-paper, #f5f1e8);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-paper);
 }
 
 .booking-availability__header {
@@ -1372,7 +1440,7 @@ watchEffect(() => {
 }
 
 .booking-availability__header span {
-  color: var(--public-muted);
+  color: var(--color-ink-muted);
   font-size: 0.75rem;
   font-weight: 500;
 }
@@ -1389,17 +1457,17 @@ watchEffect(() => {
 .booking-availability__list li {
   padding: 0.28rem 0.65rem;
   border: 1px solid
-    color-mix(in srgb, var(--public-vermilion) 28%, var(--public-line));
-  border-radius: 999px;
-  color: var(--public-ink);
+    color-mix(in srgb, var(--color-cinnabar) 28%, var(--color-line));
+  border-radius: var(--radius-pill);
+  color: var(--color-ink);
   font-size: 0.75rem;
   font-weight: 600;
-  background: var(--public-surface);
+  background: var(--color-surface);
 }
 
 .booking-availability__note {
   margin: 0;
-  color: var(--public-muted);
+  color: var(--color-ink-muted);
   font-size: 0.75rem;
   line-height: 1.5;
 }
@@ -1407,21 +1475,21 @@ watchEffect(() => {
 .booking-form__overlap {
   margin: 0.2rem 0 0;
   padding: 0.55rem 0.75rem;
-  border-left: 3px solid var(--public-gold);
-  border-radius: var(--public-radius-sm);
-  color: var(--color-gold-ink, #7d5b1a);
+  border-left: 3px solid var(--color-gold);
+  border-radius: var(--radius-sm);
+  color: var(--color-gold-ink);
   font-size: 0.75rem;
   font-weight: 600;
   line-height: 1.5;
-  background: color-mix(in srgb, var(--public-gold) 12%, transparent);
+  background: var(--color-gold-soft);
 }
 
 .booking-field {
   display: grid;
   gap: 0.45rem;
-  color: var(--public-ink);
-  font-size: 0.78rem;
-  font-weight: 730;
+  color: var(--color-ink);
+  font-size: 0.8rem;
+  font-weight: 700;
 }
 
 .booking-field input,
@@ -1429,12 +1497,24 @@ watchEffect(() => {
 .booking-field textarea {
   width: 100%;
   min-height: 3rem;
-  border: 1px solid var(--public-line);
-  border-radius: var(--public-radius-sm);
-  padding: 0.7rem 0.8rem;
-  color: var(--public-ink);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-sm);
+  padding: 0.7rem 0.85rem;
+  color: var(--color-ink);
   font: inherit;
-  background: var(--public-surface);
+  font-weight: 400;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-xs);
+  transition:
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast),
+    background-color var(--transition-fast);
+}
+
+.booking-field input:hover:not(:disabled),
+.booking-field select:hover:not(:disabled),
+.booking-field textarea:hover:not(:disabled) {
+  border-color: var(--color-jade);
 }
 
 .booking-field textarea {
@@ -1445,8 +1525,9 @@ watchEffect(() => {
 .booking-field input:focus-visible,
 .booking-field select:focus-visible,
 .booking-field textarea:focus-visible {
-  border-color: var(--public-jade);
-  outline: 3px solid var(--focus-color, #1769d2);
+  border-color: var(--color-jade);
+  background: var(--color-surface-elevated);
+  outline: 3px solid var(--color-focus);
   outline-offset: 2px;
 }
 
@@ -1457,7 +1538,7 @@ watchEffect(() => {
 }
 
 .booking-field small {
-  color: var(--public-muted);
+  color: var(--color-ink-muted);
   font-size: 0.75rem;
   font-weight: 500;
   line-height: 1.5;
@@ -1471,9 +1552,9 @@ watchEffect(() => {
 
 .booking-duration legend {
   margin-bottom: 0.55rem;
-  color: var(--public-ink);
-  font-size: 0.78rem;
-  font-weight: 730;
+  color: var(--color-ink);
+  font-size: 0.8rem;
+  font-weight: 700;
 }
 
 .booking-duration > div {
@@ -1497,33 +1578,51 @@ watchEffect(() => {
   display: grid;
   min-height: 3rem;
   place-items: center;
-  border: 1px solid var(--public-line);
-  border-radius: 999px;
-  color: var(--public-muted);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-pill);
+  color: var(--color-ink-muted);
+  background: var(--color-surface);
   font-size: 0.75rem;
   font-weight: 700;
+  transition:
+    border-color var(--transition-fast),
+    background-color var(--transition-fast),
+    color var(--transition-fast),
+    transform var(--transition-fast);
+}
+
+.booking-duration label:hover span {
+  border-color: var(--color-jade);
+  color: var(--color-ink);
+  background: var(--color-paper-tint);
+}
+
+.booking-duration label:active span {
+  transform: scale(0.985);
 }
 
 .booking-duration input:checked + span {
-  border-color: var(--public-jade);
-  color: var(--public-surface);
-  background: var(--public-jade);
+  border-color: var(--color-jade);
+  color: var(--color-surface);
+  background: var(--color-jade);
+  box-shadow: var(--shadow-xs);
 }
 
 .booking-duration input:focus-visible + span {
-  outline: 3px solid var(--focus-color, #1769d2);
+  outline: 3px solid var(--color-focus);
   outline-offset: 2px;
 }
 
 .booking-form__error {
   margin: 0;
   padding: 0.8rem 0.9rem;
-  border-left: 3px solid var(--public-vermilion);
-  border-radius: var(--public-radius-sm);
-  color: var(--public-vermilion);
+  border: 1px solid rgba(179, 66, 52, 0.28);
+  border-left: 3px solid var(--color-cinnabar);
+  border-radius: var(--radius-sm);
+  color: var(--color-cinnabar-hover);
   font-size: 0.78rem;
   line-height: 1.55;
-  background: color-mix(in srgb, var(--public-vermilion) 7%, transparent);
+  background: var(--color-danger-soft);
 }
 
 .booking-success {
@@ -1538,23 +1637,25 @@ watchEffect(() => {
   margin-inline: auto;
   place-items: center;
   border-radius: 50%;
-  color: var(--public-surface);
+  color: var(--color-surface);
   font-size: 1.5rem;
-  font-weight: 800;
-  background: var(--public-jade);
+  font-weight: 700;
+  background: var(--color-jade);
+  box-shadow: var(--shadow-sm);
 }
 
 .booking-success > p {
   margin: 1rem 0;
-  color: var(--public-muted);
+  color: var(--color-ink-muted);
 }
 
 .booking-success dl {
   display: grid;
   margin: 0;
-  border: 1px solid var(--public-line);
-  border-radius: var(--public-radius-md);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
   text-align: left;
+  background: var(--color-paper);
 }
 
 .booking-success dl > div {
@@ -1565,7 +1666,7 @@ watchEffect(() => {
 }
 
 .booking-success dl > div + div {
-  border-top: 1px solid var(--public-line);
+  border-top: 1px solid var(--color-line);
 }
 
 .booking-success dt,
@@ -1574,13 +1675,13 @@ watchEffect(() => {
 }
 
 .booking-success dt {
-  color: var(--public-muted);
+  color: var(--color-ink-subtle);
   font-size: 0.75rem;
 }
 
 .booking-success dd {
-  color: var(--public-ink);
-  font-size: 0.76rem;
+  color: var(--color-ink);
+  font-size: 0.78rem;
   font-weight: 700;
 }
 

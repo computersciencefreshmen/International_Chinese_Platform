@@ -269,7 +269,9 @@ onBeforeUnmount(clearCountdown)
         >
           {{ codeBusy ? resolvedCodeBusyLabel : resolvedCodeButtonLabel }}
         </button>
-        <span v-else role="status" aria-live="polite">{{ countdownText }}</span>
+        <span v-else class="tabular-nums" role="status" aria-live="polite">
+          {{ countdownText }}
+        </span>
       </div>
     </div>
 
@@ -288,13 +290,13 @@ onBeforeUnmount(clearCountdown)
 }
 
 .field__label {
-  color: #173a40;
+  color: var(--color-ink-soft);
   font-size: 0.875rem;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .field__label span {
-  color: #b64738;
+  color: var(--color-cinnabar);
 }
 
 .field__control {
@@ -304,37 +306,44 @@ onBeforeUnmount(clearCountdown)
 .field__input {
   width: 100%;
   min-height: 48px;
-  border: 1px solid #c9d2cf;
-  border-radius: 10px;
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-sm);
   padding: 11px 14px;
-  color: #102a2f;
-  background: #fffdf7;
+  color: var(--color-ink);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-xs);
   font: inherit;
   line-height: 1.45;
   transition:
-    border-color 160ms ease,
-    box-shadow 160ms ease,
-    background-color 160ms ease;
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast),
+    background-color var(--transition-fast);
 }
 
 .field__input::placeholder {
-  color: #5a6e70;
+  color: var(--color-ink-subtle);
 }
 
 .field__input:hover:not(:disabled) {
-  border-color: #7d9893;
+  border-color: rgba(36, 94, 83, 0.45);
+}
+
+.field__input:focus {
+  border-color: var(--color-jade);
+  background: var(--color-surface-elevated);
+  box-shadow: var(--shadow-focus);
 }
 
 .field__input:focus-visible,
 .field__selector select:focus-visible,
 .field__action button:focus-visible {
-  outline: 3px solid #1769d2;
+  outline: 3px solid var(--color-focus);
   outline-offset: 2px;
 }
 
 .field__input:disabled {
   cursor: not-allowed;
-  background: #edeae2;
+  background: var(--color-paper-warm);
 }
 
 .field__input--with-selector {
@@ -348,6 +357,7 @@ onBeforeUnmount(clearCountdown)
 .field__input--password {
   padding-right: 5.5rem;
 }
+
 .field__input--password + .field__action button {
   min-width: 3.3rem;
 }
@@ -360,7 +370,7 @@ onBeforeUnmount(clearCountdown)
   bottom: 3px;
   display: flex;
   align-items: center;
-  border-left: 1px solid #d9dfdc;
+  border-left: 1px solid var(--color-line);
   padding-left: 8px;
 }
 
@@ -369,13 +379,17 @@ onBeforeUnmount(clearCountdown)
   min-width: 44px;
   min-height: 44px;
   border: 0;
-  border-radius: 8px;
-  padding: 0 9px;
-  color: #2f746b;
+  border-radius: var(--radius-xs);
+  padding: 0 10px;
+  color: var(--color-jade);
   background: transparent;
   font: inherit;
   font-size: 0.8125rem;
-  font-weight: 650;
+  font-weight: 600;
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast),
+    transform var(--transition-fast);
 }
 
 .field__action button {
@@ -383,7 +397,12 @@ onBeforeUnmount(clearCountdown)
 }
 
 .field__action button:hover:not(:disabled) {
-  background: #edf3ef;
+  color: var(--color-jade-hover);
+  background: var(--color-jade-soft);
+}
+
+.field__action button:active:not(:disabled) {
+  transform: scale(0.985);
 }
 
 .field__action button:disabled {
@@ -393,24 +412,26 @@ onBeforeUnmount(clearCountdown)
 
 .field__action span {
   min-width: 112px;
-  color: var(--color-ink-muted, #435658);
+  color: var(--color-ink-muted);
   text-align: center;
   font-size: 0.75rem;
+  font-weight: 600;
 }
 
 .field__error {
   margin: 0;
-  color: #9f352b;
+  color: var(--color-cinnabar-hover);
   font-size: 0.8125rem;
+  font-weight: 500;
 }
 
 .field--error .field__input {
-  border-color: #b64738;
-  box-shadow: 0 0 0 1px rgba(182, 71, 56, 0.13);
+  border-color: var(--color-cinnabar);
+  box-shadow: 0 0 0 2px rgba(179, 66, 52, 0.14);
 }
 
 .field--rounded .field__input {
-  border-radius: 16px;
+  border-radius: var(--radius-md);
 }
 
 .field--horizontal {
@@ -427,7 +448,7 @@ onBeforeUnmount(clearCountdown)
   width: 1px;
   height: 1px;
   overflow: hidden;
-  clip: rect(0, 0, 0, 0);
+  clip: rect(0 0 0 0);
   white-space: nowrap;
   clip-path: inset(50%);
 }

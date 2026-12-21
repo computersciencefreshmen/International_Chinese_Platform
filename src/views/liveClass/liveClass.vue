@@ -21,10 +21,13 @@ const { t: lt } = useI18n({
   inheritLocale: true,
   messages: {
     zh: {
+      studioEyebrow: '1 对 1 实时课堂',
       elapsedLabel: '课堂计时',
       statusOpen: '进行中',
       statusClosed: '已结束',
       statusScheduled: '准备中',
+      mediaActive: '音视频已连接',
+      mediaStandby: '文字与笔记模式',
       tabChat: '课堂消息',
       tabNotes: '共享笔记',
       notesEyebrow: '课堂板书与词句',
@@ -47,10 +50,13 @@ const { t: lt } = useI18n({
       reconnectNow: '立即重连'
     },
     en: {
+      studioEyebrow: '1-ON-1 LIVE STUDIO',
       elapsedLabel: 'Elapsed',
       statusOpen: 'Live',
       statusClosed: 'Completed',
       statusScheduled: 'Preparing',
+      mediaActive: 'A/V connected',
+      mediaStandby: 'Text & notes mode',
       tabChat: 'Chat',
       tabNotes: 'Shared notes',
       notesEyebrow: 'PHRASE BOARD',
@@ -743,7 +749,7 @@ onBeforeUnmount(() => {
           {{ joinInfo?.roomCode || '------' }}</span
         >
         <h1>{{ t('liveClass.title') }}</h1>
-        <span class="session-timer" aria-live="off">
+        <span class="session-timer tabular-nums" aria-live="off">
           {{ lt('elapsedLabel') }} · {{ formattedElapsed }}
         </span>
       </div>
@@ -995,7 +1001,7 @@ onBeforeUnmount(() => {
                 <strong>{{
                   messageItem.sender?.displayName || t('liveClass.systemSender')
                 }}</strong>
-                <time :datetime="messageItem.createdAt">
+                <time class="tabular-nums" :datetime="messageItem.createdAt">
                   {{ formatTime(messageItem.createdAt) }}
                 </time>
               </div>
@@ -1144,6 +1150,7 @@ onBeforeUnmount(() => {
   font-family: var(--font-mono);
   font-size: 0.75rem;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .classroom-header :deep(.el-button) {
@@ -1232,7 +1239,7 @@ onBeforeUnmount(() => {
   place-items: center;
   border: 1px solid currentColor;
   border-radius: 50%;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .connection-alert strong {
@@ -1291,6 +1298,10 @@ onBeforeUnmount(() => {
   background: #08181c;
 }
 
+.remote-stage {
+  position: relative;
+}
+
 .remote-stage,
 .remote-stage video {
   width: 100%;
@@ -1310,6 +1321,8 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
   flex-direction: column;
+  padding: 48px 16px 24px;
+  text-align: center;
   background:
     linear-gradient(rgba(8, 24, 28, 0.84), rgba(8, 24, 28, 0.94)),
     repeating-linear-gradient(
@@ -1391,7 +1404,7 @@ onBeforeUnmount(() => {
   bottom: 6px;
   left: 8px;
   padding: 2px 6px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: rgba(11, 31, 35, 0.72);
   font-family: var(--font-body);
   font-size: 0.75rem;
@@ -1448,6 +1461,7 @@ onBeforeUnmount(() => {
 
 .side-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -1457,12 +1471,13 @@ onBeforeUnmount(() => {
 
 .side-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
 }
 
 .side-tabs button,
 .export-btn {
-  min-height: 40px;
+  min-height: 44px;
   padding: 6px 12px;
   border: 1px solid rgba(255, 253, 247, 0.2);
   border-radius: var(--radius-sm, 10px);
@@ -1555,7 +1570,31 @@ onBeforeUnmount(() => {
 .notes-workspace :deep(.el-textarea__inner) {
   color: var(--color-surface, #fffdf7);
   background: rgba(255, 253, 247, 0.06);
-  box-shadow: none;
+  box-shadow: 0 0 0 1px rgba(255, 253, 247, 0.18) inset;
+}
+
+.chat-composer :deep(.el-textarea__inner:hover),
+.notes-workspace :deep(.el-textarea__inner:hover) {
+  box-shadow: 0 0 0 1px rgba(136, 203, 185, 0.45) inset;
+}
+
+.chat-composer :deep(.el-textarea__inner:focus),
+.notes-workspace :deep(.el-textarea__inner:focus) {
+  background: rgba(255, 253, 247, 0.1);
+  box-shadow:
+    0 0 0 1.5px var(--jade-glow) inset,
+    0 0 0 3px rgba(136, 203, 185, 0.18);
+}
+
+.chat-composer :deep(.el-textarea__inner::placeholder),
+.notes-workspace :deep(.el-textarea__inner::placeholder) {
+  color: rgba(255, 253, 248, 0.62);
+}
+
+.chat-composer :deep(.el-input__count),
+.notes-workspace :deep(.el-input__count) {
+  background: transparent;
+  color: rgba(255, 253, 248, 0.72);
 }
 
 .chat-composer :deep(.el-button--primary),
@@ -1565,6 +1604,16 @@ onBeforeUnmount(() => {
   background: var(--jade-glow);
   color: var(--night-deep);
   font-weight: 700;
+}
+
+.chat-composer :deep(.el-button--primary.is-disabled),
+.chat-composer :deep(.el-button--primary.is-disabled:hover),
+.notes-actions :deep(.el-button--primary.is-disabled),
+.notes-actions :deep(.el-button--primary.is-disabled:hover) {
+  opacity: 0.75;
+  border-color: rgba(136, 203, 185, 0.36);
+  background: rgba(36, 94, 83, 0.65);
+  color: rgba(255, 253, 248, 0.88);
 }
 
 .notes-workspace {
@@ -1578,7 +1627,7 @@ onBeforeUnmount(() => {
   color: #f3dfb6;
   font-family: var(--font-mono);
   font-size: 0.75rem;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.12em;
 }
 
@@ -1635,7 +1684,55 @@ onBeforeUnmount(() => {
   }
 }
 
+@media (max-width: 768px) {
+  .video-workspace {
+    display: grid;
+    grid-template-rows: auto auto auto;
+    gap: 12px;
+    min-height: 0;
+    padding: 12px;
+  }
+
+  .remote-stage {
+    min-height: 240px;
+    height: auto;
+    aspect-ratio: 16 / 10;
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+  }
+
+  .local-stage {
+    position: relative;
+    right: auto;
+    bottom: auto;
+    width: 100%;
+    max-height: 190px;
+    aspect-ratio: 16 / 9;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .media-controls {
+    position: static;
+    flex-wrap: wrap;
+    justify-content: stretch;
+    padding: 4px 0 0;
+    background: transparent;
+  }
+
+  .media-controls button {
+    flex: 1 1 calc(50% - 4px);
+  }
+}
+
 @media (max-width: 620px) {
+  .classroom-header {
+    grid-template-columns: 1fr;
+  }
+
+  .header-actions {
+    justify-self: start;
+  }
+
   .connection-alert {
     align-items: flex-start;
     grid-template-columns: auto 1fr;
@@ -1650,18 +1747,6 @@ onBeforeUnmount(() => {
   .classroom-header > div:first-child {
     align-items: flex-start;
     flex-direction: column;
-  }
-
-  .video-workspace {
-    min-height: 500px;
-  }
-
-  .local-stage {
-    width: 42%;
-  }
-
-  .media-controls {
-    flex-wrap: wrap;
   }
 }
 

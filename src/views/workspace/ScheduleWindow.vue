@@ -42,23 +42,41 @@ const labels = computed(() =>
 
 <style scoped>
 .date-range {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 0.75rem;
-  margin: 0 0 1rem;
-  color: var(--color-muted);
-  font-size: 0.84rem;
-  font-weight: 650;
+  margin: 0 0 1.25rem;
+  color: var(--color-ink-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
 }
+
 .date-range select {
   min-height: 44px;
-  padding: 0 0.7rem;
+  padding: 0 2.25rem 0 0.85rem;
   border: 1px solid var(--color-line-strong);
   border-radius: var(--radius-sm);
   color: var(--color-ink);
-  background: var(--color-paper);
+  background: var(--color-surface);
   font: inherit;
+  font-weight: 600;
+  box-shadow: var(--shadow-xs);
   cursor: pointer;
+  transition:
+    border-color var(--transition-fast),
+    background-color var(--transition-fast),
+    box-shadow var(--transition-fast);
+}
+
+.date-range select:hover {
+  border-color: var(--color-jade);
+  background: var(--color-paper-soft);
+}
+
+.date-range select:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+  box-shadow: var(--shadow-focus);
 }
 </style>

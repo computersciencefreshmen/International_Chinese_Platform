@@ -36,9 +36,14 @@ defineProps({
   color: var(--color-ink);
   background:
     radial-gradient(
-      circle at 84% 8%,
-      rgba(184, 138, 59, 0.1),
-      transparent 26rem
+      circle at 86% 4%,
+      rgba(184, 137, 54, 0.09),
+      transparent 28rem
+    ),
+    radial-gradient(
+      circle at 12% 18%,
+      rgba(36, 94, 83, 0.055),
+      transparent 24rem
     ),
     var(--color-paper);
 }
@@ -49,11 +54,11 @@ defineProps({
   inset: 0;
   pointer-events: none;
   background-image:
-    linear-gradient(rgba(16, 42, 47, 0.025) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(16, 42, 47, 0.025) 1px, transparent 1px);
+    linear-gradient(rgba(15, 38, 43, 0.024) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(15, 38, 43, 0.024) 1px, transparent 1px);
   background-size: 32px 32px;
   content: '';
-  mask-image: linear-gradient(to bottom, black, transparent 72%);
+  mask-image: linear-gradient(to bottom, black, transparent 74%);
 }
 
 .app-shell__skip-link {
@@ -62,6 +67,8 @@ defineProps({
   top: var(--space-3);
   left: var(--space-3);
   min-height: 44px;
+  display: inline-flex;
+  align-items: center;
   border-radius: var(--radius-sm);
   padding: 10px 16px;
   color: var(--color-surface);

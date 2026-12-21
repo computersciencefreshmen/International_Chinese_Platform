@@ -20,14 +20,17 @@ body {
   color: var(--color-ink);
   background: var(--color-paper);
   font-family: var(--font-body);
+  font-weight: 400;
   line-height: 1.6;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 h1,
 h2,
-h3 {
+h3,
+h4 {
   text-wrap: balance;
 }
 
@@ -59,20 +62,19 @@ a {
   color: inherit;
 }
 
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
 :focus-visible {
   outline: 3px solid var(--color-focus);
-  outline-offset: 3px;
-  border-radius: 4px;
+  outline-offset: 2px;
+  border-radius: var(--radius-xs);
 }
 
 ::selection {
   color: var(--color-surface);
   background: var(--color-cinnabar);
-}
-
-.el-empty__description,
-.el-empty__description p {
-  color: var(--color-ink-muted);
 }
 
 @media (prefers-reduced-motion: reduce) {

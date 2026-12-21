@@ -22,9 +22,3 @@ const isFluidPage = computed(() => route.path === '/teacher/liveClass')
     </PageContainer>
   </AppShell>
 </template>
-
-<style scoped>
-.LayoutContainer {
-  min-width: 0;
-}
-</style>

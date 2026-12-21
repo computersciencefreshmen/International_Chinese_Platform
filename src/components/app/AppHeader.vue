@@ -173,6 +173,7 @@ onBeforeUnmount(() => {
           v-if="showNotifications"
           type="button"
           class="app-header__icon-button"
+          :class="{ 'has-unread': unreadCount > 0 }"
           :title="copy.notifications"
           :aria-label="copy.notifications"
           @click="emit('notifications')"
@@ -183,7 +184,7 @@ onBeforeUnmount(() => {
             />
             <path d="M9.5 19a3 3 0 0 0 5 0" />
           </svg>
-          <span v-if="unreadCount > 0" class="app-header__badge">
+          <span v-if="unreadCount > 0" class="app-header__badge tabular-nums">
             {{ visibleUnread }}
           </span>
           <span v-if="unreadCount > 0" class="app-header__sr-only">
@@ -278,8 +279,10 @@ onBeforeUnmount(() => {
             <div class="app-header__drawer-account">
               <small>{{ copy.account }}</small>
               <button type="button" @click="runDrawerAction('profile')">
-                <img v-if="avatarUrl" :src="avatarUrl" alt="" />
-                <span>{{ profileName }}</span>
+                <span class="app-header__drawer-profile">
+                  <img v-if="avatarUrl" :src="avatarUrl" alt="" />
+                  <span>{{ profileName }}</span>
+                </span>
               </button>
               <button
                 v-if="showNotifications"
@@ -287,7 +290,9 @@ onBeforeUnmount(() => {
                 @click="runDrawerAction('notifications')"
               >
                 <span>{{ copy.notifications }}</span>
-                <b v-if="unreadCount > 0">{{ visibleUnread }}</b>
+                <b v-if="unreadCount > 0" class="tabular-nums">
+                  {{ visibleUnread }}
+                </b>
               </button>
               <button
                 v-if="showLogout"
@@ -313,9 +318,11 @@ onBeforeUnmount(() => {
   top: 0;
   width: 100%;
   border-bottom: 1px solid var(--color-line);
-  background: rgba(255, 253, 247, 0.94);
-  box-shadow: var(--shadow-sm);
-  backdrop-filter: blur(18px) saturate(130%);
+  background: rgba(255, 253, 248, 0.88);
+  box-shadow:
+    inset 0 -1px 0 rgba(255, 255, 255, 0.7),
+    var(--shadow-xs);
+  backdrop-filter: blur(20px) saturate(140%);
 }
 
 .app-header__inner {
@@ -330,10 +337,19 @@ onBeforeUnmount(() => {
 }
 
 .app-header__brand {
+  display: inline-flex;
   flex: 0 0 auto;
   min-width: 0;
+  min-height: 44px;
+  align-items: center;
   border-radius: var(--radius-sm);
+  padding: 2px 4px;
   text-decoration: none;
+  transition: opacity var(--transition-fast);
+}
+
+.app-header__brand:hover {
+  opacity: 0.9;
 }
 
 .app-header__brand:focus-visible,
@@ -343,31 +359,32 @@ onBeforeUnmount(() => {
 .app-header__drawer-account button:focus-visible {
   outline: 3px solid var(--color-focus);
   outline-offset: 2px;
+  box-shadow: var(--shadow-focus);
 }
 
 .app-header__role-chip {
   flex: 0 0 auto;
-  border: 1px solid rgba(184, 138, 59, 0.34);
+  border: 1px solid rgba(184, 137, 54, 0.34);
   border-radius: var(--radius-pill);
-  padding: 4px 10px;
-  color: #785416;
-  background: rgba(184, 138, 59, 0.1);
+  padding: 4px 11px;
+  color: var(--color-gold-ink);
+  background: var(--color-gold-soft);
   font-size: 0.75rem;
-  font-weight: 750;
-  letter-spacing: 0.06em;
+  font-weight: 700;
+  letter-spacing: 0.05em;
   white-space: nowrap;
 }
 
 .app-header[data-role='teacher'] .app-header__role-chip {
-  color: var(--color-jade);
-  border-color: rgba(47, 116, 107, 0.24);
-  background: rgba(47, 116, 107, 0.07);
+  color: var(--color-jade-hover);
+  border-color: var(--color-line-jade);
+  background: var(--color-jade-soft);
 }
 
 .app-header[data-role='administrator'] .app-header__role-chip {
-  color: var(--color-cinnabar);
-  border-color: rgba(182, 71, 56, 0.24);
-  background: rgba(182, 71, 56, 0.07);
+  color: var(--color-cinnabar-hover);
+  border-color: rgba(179, 66, 52, 0.28);
+  background: var(--color-danger-soft);
 }
 
 .app-header__desktop-navigation {
@@ -382,7 +399,7 @@ onBeforeUnmount(() => {
   display: flex;
   flex: 0 0 auto;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
 .app-header__icon-button,
@@ -394,7 +411,8 @@ onBeforeUnmount(() => {
   transition:
     border-color var(--transition-fast),
     color var(--transition-fast),
-    background var(--transition-fast),
+    background-color var(--transition-fast),
+    box-shadow var(--transition-fast),
     transform var(--transition-fast);
 }
 
@@ -407,20 +425,28 @@ onBeforeUnmount(() => {
   place-items: center;
   border-color: var(--color-line);
   border-radius: var(--radius-sm);
+  background: rgba(255, 253, 248, 0.7);
 }
 
 .app-header__icon-button:hover,
 .app-header__profile:hover {
-  border-color: rgba(47, 116, 107, 0.32);
-  background: rgba(47, 116, 107, 0.08);
+  border-color: var(--color-line-jade);
+  color: var(--color-jade-hover);
+  background: var(--color-jade-soft);
+}
+
+.app-header__icon-button:active:not(:disabled),
+.app-header__profile:active:not(:disabled),
+.app-header__logout:active:not(:disabled) {
+  transform: translateY(0) scale(0.985);
 }
 
 .app-header__icon-button svg {
-  width: 21px;
-  height: 21px;
+  width: 20px;
+  height: 20px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.8;
+  stroke-width: 1.85;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -428,7 +454,7 @@ onBeforeUnmount(() => {
 .app-header__badge {
   position: absolute;
   top: -5px;
-  right: -6px;
+  right: -5px;
   display: grid;
   min-width: 20px;
   min-height: 20px;
@@ -436,56 +462,62 @@ onBeforeUnmount(() => {
   border: 2px solid var(--color-surface);
   border-radius: var(--radius-pill);
   padding-inline: 5px;
-  color: var(--color-surface);
+  color: #fffdf8;
   background: var(--color-cinnabar);
+  box-shadow: var(--shadow-xs);
   font-family: var(--font-mono);
-  font-size: 0.75rem;
+  font-size: 0.72rem;
+  font-weight: 700;
   line-height: 1;
 }
 
 .app-header__profile {
   display: flex;
   min-width: 44px;
-  max-width: 140px;
+  max-width: 164px;
   min-height: 44px;
   align-items: center;
   gap: 8px;
+  border-color: var(--color-line);
   border-radius: var(--radius-pill);
-  padding: 3px 10px 3px 3px;
+  padding: 3px 12px 3px 4px;
+  background: rgba(255, 253, 248, 0.72);
 }
 
 .app-header__profile img,
 .app-header__drawer-account img {
-  width: 36px;
-  height: 36px;
-  flex: 0 0 36px;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
   border: 1px solid var(--color-line);
   border-radius: 50%;
   object-fit: cover;
-  background: var(--color-paper);
+  background: var(--color-paper-warm);
 }
 
 .app-header__profile-name {
   overflow: hidden;
-  font-size: 0.86rem;
-  font-weight: 700;
+  font-size: 0.85rem;
+  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .app-header__logout {
   min-height: 44px;
-  border-color: rgba(182, 71, 56, 0.22);
+  border-color: rgba(179, 66, 52, 0.24);
   border-radius: var(--radius-sm);
-  padding: 8px 12px;
+  padding: 8px 14px;
   color: var(--color-cinnabar);
-  font-size: 0.8rem;
-  font-weight: 700;
+  background: rgba(250, 236, 233, 0.45);
+  font-size: 0.82rem;
+  font-weight: 600;
   white-space: nowrap;
 }
 
-.app-header__logout:hover {
-  border-color: rgba(182, 71, 56, 0.42);
+.app-header__logout:hover:not(:disabled) {
+  border-color: rgba(179, 66, 52, 0.42);
+  color: var(--color-cinnabar-hover);
   background: var(--color-danger-soft);
 }
 
@@ -510,8 +542,8 @@ onBeforeUnmount(() => {
   inset: 0;
   width: 100%;
   border: 0;
-  background: rgba(16, 42, 47, 0.42);
-  backdrop-filter: blur(3px);
+  background: rgba(15, 38, 43, 0.46);
+  backdrop-filter: blur(4px);
 }
 
 .app-header__drawer {
@@ -527,11 +559,11 @@ onBeforeUnmount(() => {
   padding: var(--space-5);
   color: var(--color-ink);
   background:
-    linear-gradient(rgba(255, 253, 247, 0.98), rgba(255, 253, 247, 0.98)),
+    linear-gradient(rgba(255, 253, 248, 0.98), rgba(255, 253, 248, 0.98)),
     repeating-linear-gradient(
       90deg,
       transparent 0 31px,
-      rgba(16, 42, 47, 0.04) 31px 32px
+      rgba(15, 38, 43, 0.03) 31px 32px
     );
   box-shadow: var(--shadow-lg);
 }
@@ -541,7 +573,7 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
-  margin-bottom: var(--space-8);
+  margin-bottom: var(--space-6);
   padding-bottom: var(--space-4);
   border-bottom: 1px solid var(--color-line);
 }
@@ -564,13 +596,15 @@ onBeforeUnmount(() => {
 .app-header__drawer-heading strong {
   font-family: var(--font-display);
   font-size: 1.25rem;
+  font-weight: 700;
 }
 
 .app-header__drawer-account {
   display: grid;
   gap: var(--space-2);
   margin-top: auto;
-  padding-top: var(--space-8);
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--color-line);
 }
 
 .app-header__drawer-account button {
@@ -585,30 +619,46 @@ onBeforeUnmount(() => {
   padding: 6px 12px;
   color: var(--color-ink);
   background: var(--color-paper);
-  font-weight: 700;
+  font-weight: 600;
   text-align: left;
+  transition:
+    border-color var(--transition-fast),
+    background-color var(--transition-fast),
+    transform var(--transition-fast);
 }
 
-.app-header__drawer-account button:hover {
-  border-color: rgba(47, 116, 107, 0.36);
-  background: var(--color-success-soft);
+.app-header__drawer-profile {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.app-header__drawer-account button:hover:not(:disabled) {
+  border-color: var(--color-line-jade);
+  background: var(--color-jade-soft);
+}
+
+.app-header__drawer-account button:active:not(:disabled) {
+  transform: translateY(0) scale(0.985);
 }
 
 .app-header__drawer-account button.is-danger {
   justify-content: center;
-  border-color: rgba(182, 71, 56, 0.3);
-  color: var(--color-cinnabar);
+  border-color: rgba(179, 66, 52, 0.3);
+  color: var(--color-cinnabar-hover);
   background: var(--color-danger-soft);
 }
 
 .app-header__drawer-account b {
   min-width: 24px;
   border-radius: var(--radius-pill);
-  padding: 2px 6px;
-  color: var(--color-surface);
+  padding: 2px 7px;
+  color: #fffdf8;
   background: var(--color-cinnabar);
   font-family: var(--font-mono);
   font-size: 0.75rem;
+  font-weight: 700;
   text-align: center;
 }
 
@@ -649,7 +699,7 @@ onBeforeUnmount(() => {
   }
 
   .app-header__profile {
-    padding: 3px;
+    padding: 4px;
   }
 
   .app-header__desktop-navigation {
@@ -673,8 +723,8 @@ onBeforeUnmount(() => {
 
 @media (max-width: 560px) {
   .app-header__inner {
-    gap: 4px;
-    padding-inline: 8px;
+    gap: 6px;
+    padding-inline: 10px;
   }
 
   .app-header__profile {

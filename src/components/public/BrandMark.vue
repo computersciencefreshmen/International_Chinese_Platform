@@ -38,10 +38,17 @@ defineProps({
   height: 2.65rem;
   flex: 0 0 auto;
   place-items: center;
-  border-radius: 0.7rem;
-  color: var(--public-vermilion, #b64738);
-  background: color-mix(in srgb, currentColor 8%, transparent);
+  border-radius: var(--radius-sm);
+  color: var(--color-cinnabar);
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  box-shadow: 0 2px 8px rgba(179, 66, 52, 0.16);
   transform: rotate(-2deg);
+  transition: transform var(--transition-fast);
+}
+
+a:hover .brand-mark__seal,
+a:focus-visible .brand-mark__seal {
+  transform: rotate(0deg);
 }
 
 .brand-mark__seal svg {
@@ -60,7 +67,7 @@ defineProps({
 }
 
 .brand-mark__seal path {
-  stroke: var(--public-surface, #fffdf7);
+  stroke: var(--color-surface);
 }
 
 .brand-mark__word {
@@ -70,17 +77,18 @@ defineProps({
 }
 
 .brand-mark__word strong {
-  font-family: var(--public-display-font);
+  font-family: var(--font-display);
   font-size: 1.05rem;
-  letter-spacing: 0.04em;
+  font-weight: 700;
+  letter-spacing: 0.03em;
 }
 
 .brand-mark__word small {
-  margin-top: 0.28rem;
-  color: var(--public-muted, #435658);
+  margin-top: 0.25rem;
+  color: var(--color-ink-muted);
   font-size: 0.75rem;
-  font-weight: 650;
-  letter-spacing: 0.1em;
+  font-weight: 600;
+  letter-spacing: 0.09em;
   text-transform: uppercase;
 }
 

@@ -75,15 +75,21 @@ watchEffect(() => {
   padding: clamp(2rem, 6vw, 5rem);
   overflow: hidden;
   place-items: center;
-  border-radius: 7rem 1.5rem 1.5rem;
-  color: #fff;
+  border-radius: var(--radius-lg);
+  color: var(--color-surface);
   background:
     radial-gradient(
       circle at 83% 17%,
-      rgba(182, 71, 56, 0.7),
-      transparent 12rem
+      rgba(179, 66, 52, 0.56),
+      transparent 16rem
     ),
-    var(--public-ink);
+    linear-gradient(
+      140deg,
+      var(--color-ink) 0%,
+      var(--color-ink-soft) 65%,
+      var(--color-jade-hover) 100%
+    );
+  box-shadow: var(--shadow-lg);
 }
 
 .system-state::after {
@@ -104,9 +110,10 @@ watchEffect(() => {
   position: absolute;
   top: 50%;
   left: 50%;
-  color: rgba(255, 255, 255, 0.055);
-  font-family: var(--public-display-font);
+  color: rgba(255, 253, 248, 0.06);
+  font-family: var(--font-display);
   font-size: clamp(12rem, 35vw, 27rem);
+  font-variant-numeric: tabular-nums;
   line-height: 1;
   transform: translate(-50%, -50%);
 }
@@ -120,34 +127,35 @@ watchEffect(() => {
 
 .system-state__copy > p:first-child {
   margin: 0;
-  color: #eec57a;
+  color: color-mix(in srgb, var(--color-gold) 72%, #fffdf8);
   font-size: 0.75rem;
-  font-weight: 800;
-  letter-spacing: 0.17em;
+  font-weight: 700;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
 }
 
 .system-state h1 {
   margin: 0.8rem 0 0;
-  font-family: var(--public-display-font);
-  font-size: clamp(2.25rem, 6vw, 4.6rem);
-  font-weight: 620;
-  letter-spacing: -0.045em;
+  font-family: var(--font-display);
+  font-size: clamp(2.25rem, 6vw, 4.4rem);
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 1.06;
 }
 
 .system-state__copy > p:nth-child(3) {
   margin: 1rem 0 0;
-  color: rgba(255, 255, 255, 0.84);
-  line-height: 1.85;
+  color: rgba(255, 253, 248, 0.86);
+  line-height: 1.8;
 }
 
 .system-state__copy > div {
   display: flex;
-  margin-top: 1.8rem;
+  margin-top: 1.9rem;
   align-items: center;
   justify-content: center;
   flex-wrap: wrap;
-  gap: 0.65rem;
+  gap: 0.75rem;
 }
 
 .system-state a,
@@ -157,13 +165,16 @@ watchEffect(() => {
   align-items: center;
   justify-content: center;
   gap: 0.45rem;
-  padding: 0.7rem 1.15rem;
-  border-radius: 999px;
-  font-size: 0.82rem;
-  font-weight: 760;
+  padding: 0.7rem 1.35rem;
+  border-radius: var(--radius-pill);
+  font-size: 0.86rem;
+  font-weight: 600;
   text-decoration: none;
   cursor: pointer;
-  transition: transform var(--transition-fast, 160ms ease);
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    transform var(--transition-fast);
 }
 
 .system-state a:hover,
@@ -171,27 +182,41 @@ watchEffect(() => {
   transform: translateY(-1px);
 }
 
+.system-state a:active,
+.system-state button:active {
+  transform: translateY(0) scale(0.985);
+}
+
 .system-state a:focus-visible,
 .system-state button:focus-visible {
-  outline-color: var(--color-focus-dark, #8cc4ff);
+  outline-color: var(--color-focus-dark);
 }
 
 .system-state a {
-  color: var(--public-ink);
-  background: var(--public-surface);
+  color: var(--color-ink);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.system-state a:hover {
+  background: var(--color-paper);
 }
 
 .system-state button {
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  color: #fff;
-  background: transparent;
+  border: 1px solid rgba(255, 253, 248, 0.32);
+  color: var(--color-surface);
+  background: rgba(255, 253, 248, 0.06);
+}
+
+.system-state button:hover {
+  border-color: rgba(255, 253, 248, 0.6);
+  background: rgba(255, 253, 248, 0.14);
 }
 
 @media (max-width: 38rem) {
   .system-state {
     width: min(100% - 1.25rem, 64rem);
     min-height: 30rem;
-    border-radius: 4rem 1rem 1rem;
   }
 }
 </style>

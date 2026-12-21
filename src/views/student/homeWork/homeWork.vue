@@ -643,7 +643,7 @@ onMounted(initialize)
               {{ selectedCourse?.title || t('homeWork.railTitleFallback') }}
             </h2>
           </div>
-          <span>{{ filteredAssignments.length }}</span>
+          <span class="tabular-nums">{{ filteredAssignments.length }}</span>
         </div>
 
         <p v-if="assignments.length" class="rail-summary">
@@ -783,7 +783,7 @@ onMounted(initialize)
               </p>
             </div>
             <div class="progress-seal">
-              <strong>{{ completionPercent }}%</strong>
+              <strong class="tabular-nums">{{ completionPercent }}%</strong>
               <span>{{
                 t('homeWork.completedProgress', {
                   done: completedCount,
@@ -795,7 +795,7 @@ onMounted(initialize)
 
           <section v-if="submission?.status === 'graded'" class="feedback-card">
             <div class="score-orb">
-              <strong>{{ submission.score }}</strong>
+              <strong class="tabular-nums">{{ submission.score }}</strong>
               <span>/ {{ assignment.maxScore }}</span>
             </div>
             <div>
@@ -1083,7 +1083,7 @@ onMounted(initialize)
   margin: 0 0 7px;
   font-family: var(--font-mono);
   font-size: 0.75rem;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
 }
@@ -1137,7 +1137,7 @@ onMounted(initialize)
   place-items: center;
   font-family: var(--font-display);
   font-size: 28px;
-  font-weight: 900;
+  font-weight: 700;
 }
 .error-state > span,
 .workbook-state[role='alert'] > span {
@@ -1191,7 +1191,7 @@ onMounted(initialize)
   background: var(--color-jade);
   place-items: center;
   font-size: 0.75rem;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .rail-summary {
@@ -1209,8 +1209,8 @@ onMounted(initialize)
 }
 
 .rail-filters button {
-  min-height: 36px;
-  padding: 6px 10px;
+  min-height: 44px;
+  padding: 6px 12px;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-pill);
   color: var(--muted);
@@ -1305,10 +1305,10 @@ onMounted(initialize)
   color: var(--color-ink-soft);
   background: var(--color-paper);
   font-size: 0.75rem;
-  font-weight: 800;
+  font-weight: 700;
 }
 .ticket-state[data-status='draft'] {
-  color: #6b4c14;
+  color: var(--color-gold-ink);
   background: color-mix(in srgb, var(--color-gold) 22%, var(--color-surface));
 }
 .ticket-state[data-status='submitted'] {
@@ -1348,10 +1348,10 @@ onMounted(initialize)
   border-radius: var(--radius-pill);
   color: var(--color-ink-soft);
   background: var(--color-paper);
-  font-weight: 800;
+  font-weight: 700;
 }
 .submission-chip[data-tone='draft'] {
-  color: #6b4c14;
+  color: var(--color-gold-ink);
   background: color-mix(in srgb, var(--color-gold) 24%, var(--color-surface));
 }
 .submission-chip[data-tone='submitted'] {
@@ -1484,7 +1484,7 @@ onMounted(initialize)
   margin: 0 0 5px;
   color: var(--muted);
   font-size: 0.75rem;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.08em;
 }
 .question-map > button {
@@ -1558,7 +1558,7 @@ onMounted(initialize)
   color: var(--color-jade);
   font-family: var(--font-mono);
   font-size: 0.75rem;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.12em;
 }
 .question-heading em {
@@ -1641,7 +1641,7 @@ onMounted(initialize)
   padding: 4px 10px;
   border-radius: var(--radius-pill);
   font-size: 0.75rem;
-  font-weight: 800;
+  font-weight: 700;
   color: var(--color-ink);
   background: var(--color-surface);
 }
@@ -1775,6 +1775,17 @@ onMounted(initialize)
   }
   .question-paper {
     padding: 26px 20px;
+  }
+  .question-actions {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .question-actions :deep(.el-button) {
+    width: 100%;
+    margin: 0;
+  }
+  .question-actions span {
+    line-height: 1.5;
   }
   .submit-bar {
     align-items: stretch;

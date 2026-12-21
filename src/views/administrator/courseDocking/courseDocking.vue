@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUpdated, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import {
@@ -40,6 +40,7 @@ const pageSize = ref(10)
 const total = ref(0)
 const detailVisible = ref(false)
 const selectedAppointment = ref(null)
+const paginationWrap = ref(null)
 let requestSequence = 0
 
 const dateLocale = computed(() => (locale.value === 'zh' ? 'zh-CN' : 'en-US'))
@@ -181,6 +182,32 @@ const showDetail = (appointment) => {
   detailVisible.value = true
 }
 
+const syncPaginationSelectLabel = () => {
+  const root = paginationWrap.value
+  if (!root) return
+  const label = locale.value === 'zh' ? '每页显示条数' : 'Items per page'
+  const targets = root.querySelectorAll(
+    '.el-pagination__sizes input.el-select__input, .el-pagination__sizes .el-select__wrapper'
+  )
+  for (const el of targets) {
+    if (el.getAttribute('aria-label') !== label) {
+      el.setAttribute('aria-label', label)
+    }
+  }
+}
+
+onMounted(() => {
+  nextTick(syncPaginationSelectLabel)
+})
+
+onUpdated(() => {
+  syncPaginationSelectLabel()
+})
+
+watch([total, pageSize, locale], () => {
+  nextTick(syncPaginationSelectLabel)
+})
+
 watch(
   () => route.fullPath,
   () => {
@@ -202,7 +229,7 @@ watch(
           {{ t('administratorOperations.docking.title') }}
         </h1>
         <p>{{ t('administratorOperations.docking.description') }}</p>
-        <span class="timezone-note">
+        <span class="timezone-note tabular-nums">
           {{
             t('administratorOperations.docking.timezone', {
               timezone: timeZone
@@ -224,7 +251,7 @@ watch(
           <h2 id="ledger-title">
             {{ t('administratorOperations.docking.panelTitle') }}
           </h2>
-          <span>
+          <span class="tabular-nums">
             {{
               t('administratorOperations.docking.resultCount', { count: total })
             }}
@@ -318,13 +345,15 @@ watch(
           :class="['record-card', 'record-card--' + appointment.status]"
         >
           <div class="schedule">
-            <span>{{ formatDate(appointment.scheduledStart) }}</span>
-            <strong
+            <span class="tabular-nums">{{
+              formatDate(appointment.scheduledStart)
+            }}</span>
+            <strong class="tabular-nums"
               >{{ formatTime(appointment.scheduledStart) }}–{{
                 formatTime(appointment.scheduledEnd)
               }}</strong
             >
-            <small>{{
+            <small class="tabular-nums">{{
               t('administratorOperations.common.minutes', {
                 count: appointment.durationMinutes
               })
@@ -397,7 +426,9 @@ watch(
               t('administratorOperations.docking.classroom')
             }}</span>
             <template v-if="appointment.classroom">
-              <strong>{{ appointment.classroom.roomCode }}</strong>
+              <strong class="tabular-nums">{{
+                appointment.classroom.roomCode
+              }}</strong>
               <small>{{ appointment.classroom.status }}</small>
             </template>
             <template v-else>
@@ -435,8 +466,8 @@ watch(
         </el-button>
       </div>
 
-      <footer v-if="total > 0" class="pagination-footer">
-        <span>{{
+      <footer v-if="total > 0" ref="paginationWrap" class="pagination-footer">
+        <span class="tabular-nums">{{
           t('administratorOperations.docking.resultCount', { count: total })
         }}</span>
         <el-pagination
@@ -488,11 +519,13 @@ watch(
         <dl>
           <div>
             <dt>{{ t('administratorOperations.docking.scheduledTime') }}</dt>
-            <dd>{{ formatDateTime(selectedAppointment.scheduledStart) }}</dd>
+            <dd class="tabular-nums">
+              {{ formatDateTime(selectedAppointment.scheduledStart) }}
+            </dd>
           </div>
           <div>
             <dt>{{ t('administratorOperations.docking.duration') }}</dt>
-            <dd>
+            <dd class="tabular-nums">
               {{
                 t('administratorOperations.common.minutes', {
                   count: selectedAppointment.durationMinutes
@@ -511,7 +544,7 @@ watch(
           </div>
           <div>
             <dt>{{ t('administratorOperations.docking.roomCode') }}</dt>
-            <dd>
+            <dd class="tabular-nums">
               {{
                 selectedAppointment.classroom?.roomCode ||
                 t('administratorOperations.docking.notCreated')
@@ -562,23 +595,28 @@ watch(
   min-height: 224px;
   align-items: center;
   justify-content: space-between;
+  gap: 24px;
   overflow: hidden;
   padding: clamp(28px, 4vw, 48px);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-xl);
   color: var(--color-surface);
   background:
     linear-gradient(
       90deg,
       transparent 0 48px,
-      rgb(255 255 255 / 3.5%) 49px 50px
+      rgba(255, 255, 255, 0.035) 49px 50px
     ),
     linear-gradient(
       0deg,
       transparent 0 48px,
-      rgb(255 255 255 / 3.5%) 49px 50px
+      rgba(255, 255, 255, 0.035) 49px 50px
     ),
-    radial-gradient(circle at 90% 25%, rgb(184 138 59 / 30%), transparent 26%),
-    var(--color-ink);
+    radial-gradient(
+      circle at 90% 25%,
+      rgba(184, 137, 54, 0.28),
+      transparent 30%
+    ),
+    linear-gradient(128deg, var(--color-ink), var(--color-ink-soft));
   background-size:
     50px 50px,
     50px 50px,
@@ -587,14 +625,16 @@ watch(
   box-shadow: var(--shadow-md);
 }
 .overview-hero > div {
+  min-width: 0;
   max-width: 780px;
 }
 .eyebrow,
 .label {
   margin: 0;
   color: var(--color-gold);
+  font-family: var(--font-mono);
   font-size: 0.75rem;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
 }
@@ -606,12 +646,14 @@ watch(
   margin: 12px 0 0;
   font-family: var(--font-display);
   font-size: clamp(2rem, 4vw, 3.25rem);
+  font-weight: 700;
   line-height: 1.15;
 }
 .overview-hero p:not(.eyebrow) {
   max-width: 720px;
   margin: 16px 0 0;
-  color: rgb(255 253 247 / 72%);
+  color: rgba(255, 253, 248, 0.8);
+  line-height: 1.65;
 }
 .timezone-note {
   display: inline-flex;
@@ -619,9 +661,12 @@ watch(
   align-items: center;
   margin-top: 20px;
   padding: 4px 12px;
-  border: 1px solid rgb(255 253 247 / 18%);
+  border: 1px solid rgba(255, 253, 248, 0.22);
   border-radius: var(--radius-pill);
-  font-size: 0.78rem;
+  color: rgba(255, 253, 248, 0.9);
+  background: rgba(255, 253, 248, 0.08);
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
 }
 .hero-seal {
   display: grid;
@@ -629,13 +674,19 @@ watch(
   height: 92px;
   flex: 0 0 auto;
   place-items: center;
-  margin-inline: 40px;
-  border: 2px solid rgb(255 253 247 / 65%);
-  color: white;
-  background: var(--color-cinnabar);
-  box-shadow: 8px 8px 0 rgb(0 0 0 / 18%);
+  margin-inline: 28px;
+  border: 2px solid rgba(255, 253, 248, 0.65);
+  border-radius: var(--radius-md);
+  color: #fffdf8;
+  background: linear-gradient(
+    145deg,
+    var(--color-cinnabar),
+    var(--color-cinnabar-hover)
+  );
+  box-shadow: var(--shadow-md);
   font-family: var(--font-display);
   font-size: 2rem;
+  font-weight: 700;
   transform: rotate(-3deg);
 }
 .data-panel {
@@ -657,11 +708,15 @@ watch(
   margin: 4px 0 0;
   font-family: var(--font-display);
   font-size: clamp(1.55rem, 3vw, 2rem);
+  font-weight: 700;
+  line-height: 1.2;
 }
 .panel-header > div > span,
 .pagination-footer > span {
+  display: inline-block;
+  margin-top: 4px;
   color: var(--color-muted);
-  font-size: 0.8rem;
+  font-size: 0.82rem;
 }
 .header-actions {
   display: grid;
@@ -669,10 +724,14 @@ watch(
   grid-template-columns: minmax(200px, 1fr) auto 44px;
   gap: 8px;
 }
+.header-actions :deep(.el-button + .el-button) {
+  margin-left: 0;
+}
 .header-actions :deep(.el-input__wrapper),
 .header-actions :deep(.el-button),
 .status-tabs button,
-.record-actions :deep(.el-button) {
+.record-actions :deep(.el-button),
+.load-alert :deep(.el-button) {
   min-height: 44px;
 }
 .status-tabs {
@@ -680,7 +739,7 @@ watch(
   max-width: 100%;
   gap: 8px;
   overflow-x: auto;
-  margin: 22px 0;
+  margin: 22px 0 18px;
   padding: 18px 0 4px;
   border-top: 1px solid var(--color-line);
 }
@@ -690,17 +749,34 @@ watch(
   border: 1px solid var(--color-line);
   border-radius: var(--radius-pill);
   color: var(--color-muted);
-  background: transparent;
-  font-weight: 700;
+  background: var(--color-paper-soft);
+  font-weight: 600;
+  transition:
+    border-color var(--transition-fast),
+    color var(--transition-fast),
+    background-color var(--transition-fast),
+    box-shadow var(--transition-fast),
+    transform var(--transition-fast);
 }
 .status-tabs button:hover {
   border-color: var(--color-jade);
-  color: var(--color-jade);
+  color: var(--color-jade-hover);
+  background: var(--color-jade-soft);
 }
 .status-tabs button.active {
   border-color: var(--color-ink);
   color: var(--color-surface);
   background: var(--color-ink);
+  box-shadow: var(--shadow-xs);
+  font-weight: 700;
+}
+.status-tabs button:active {
+  transform: scale(0.985);
+}
+.status-tabs button:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+  box-shadow: var(--shadow-focus);
 }
 .load-alert {
   margin-bottom: 18px;
@@ -719,11 +795,15 @@ watch(
   gap: 18px;
   align-items: center;
   overflow: hidden;
-  padding: 18px;
+  padding: 18px 18px 18px 22px;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-md);
-  background: #fbf8f0;
-  transition: var(--transition-fast);
+  background: var(--color-paper);
+  transition:
+    border-color var(--transition-fast),
+    background-color var(--transition-fast),
+    box-shadow var(--transition-fast),
+    transform var(--transition-fast);
 }
 .record-card::before {
   position: absolute;
@@ -744,7 +824,8 @@ watch(
   background: var(--color-cinnabar);
 }
 .record-card:hover {
-  border-color: var(--color-line-strong);
+  border-color: var(--color-line-jade);
+  background: var(--color-surface);
   box-shadow: var(--shadow-sm);
   transform: translateY(-1px);
 }
@@ -772,6 +853,7 @@ watch(
 }
 .schedule strong {
   margin: 4px 0;
+  font-weight: 700;
 }
 .people {
   display: grid;
@@ -785,6 +867,9 @@ watch(
   min-width: 0;
   gap: 9px;
   align-items: center;
+}
+.person :deep(.el-avatar) {
+  flex: 0 0 auto;
 }
 .person > span,
 .record-actions {
@@ -810,6 +895,7 @@ watch(
 .lesson h3 {
   margin: 4px 0 2px;
   font-size: 0.95rem;
+  font-weight: 700;
 }
 .lesson p {
   margin: 0;
@@ -819,9 +905,10 @@ watch(
   color: var(--color-jade);
   font-family: var(--font-mono);
   font-size: 0.82rem;
+  font-weight: 600;
 }
 .record-actions {
-  gap: 4px;
+  gap: 6px;
   align-items: flex-end;
 }
 .empty-state {
@@ -830,25 +917,29 @@ watch(
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 24px;
+  padding: 28px 24px;
   border: 1px dashed var(--color-line-strong);
   border-radius: var(--radius-md);
   text-align: center;
-  background: #fbf8f0;
+  background: var(--color-paper);
 }
 .empty-state > span {
   display: grid;
   width: 58px;
   height: 58px;
   place-items: center;
-  border: 1px solid var(--color-cinnabar);
+  border: 1px solid rgba(179, 66, 52, 0.34);
+  border-radius: var(--radius-md);
   color: var(--color-cinnabar);
+  background: var(--color-danger-soft);
   font-family: var(--font-display);
   font-size: 1.5rem;
+  font-weight: 700;
 }
 .empty-state h2 {
-  margin: 16px 0 4px;
+  margin: 16px 0 6px;
   font-family: var(--font-display);
+  font-weight: 700;
 }
 .empty-state p {
   margin: 0 0 18px;
@@ -869,11 +960,13 @@ watch(
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
+  padding-bottom: 14px;
   border-bottom: 1px solid var(--color-line);
 }
 .detail-sheet h2 {
-  margin: 0 0 16px;
+  margin: 0;
   font-family: var(--font-display);
+  font-weight: 700;
 }
 .detail-people {
   display: grid;
@@ -888,8 +981,9 @@ watch(
   gap: 10px;
   align-items: center;
   padding: 12px;
+  border: 1px solid var(--color-line-jade);
   border-radius: var(--radius-sm);
-  background: var(--color-success-soft);
+  background: var(--color-jade-soft);
 }
 .detail-people svg {
   width: 20px;
@@ -921,6 +1015,7 @@ watch(
   padding: 12px;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-sm);
+  background: var(--color-paper-soft);
 }
 .detail-sheet .wide {
   grid-column: 1 / -1;
@@ -928,6 +1023,7 @@ watch(
 .detail-sheet dt {
   color: var(--color-muted);
   font-size: 0.75rem;
+  font-weight: 600;
 }
 .detail-sheet dd {
   margin: 4px 0 0;
@@ -936,6 +1032,12 @@ watch(
 .technical dd {
   font-family: var(--font-mono);
   font-size: 0.75rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  .status-tabs button,
+  .record-card {
+    transition: none;
+  }
 }
 @media (max-width: 1120px) {
   .record-card {
@@ -985,7 +1087,8 @@ watch(
 @media (max-width: 560px) {
   .overview-hero {
     min-height: 0;
-    padding: 26px 20px;
+    padding: 24px 20px;
+    border-radius: var(--radius-lg);
   }
   .data-panel {
     padding: 16px 12px;
@@ -1001,6 +1104,7 @@ watch(
   .record-card {
     grid-template-columns: 1fr;
     gap: 14px;
+    padding: 16px 16px 16px 20px;
   }
   .schedule {
     padding: 0 0 12px;

@@ -228,7 +228,9 @@ loadMetrics()
       <div class="header-actions">
         <div v-if="metrics?.generatedAt" class="generated-time">
           <span>{{ t('administratorOperations.data.generatedAt') }}</span>
-          <strong>{{ formatDate(metrics.generatedAt) }}</strong>
+          <strong class="tabular-nums">{{
+            formatDate(metrics.generatedAt)
+          }}</strong>
         </div>
         <el-button :loading="isLoading" @click="loadMetrics">
           {{ t('administratorOperations.common.refresh') }}
@@ -266,10 +268,10 @@ loadMetrics()
           class="metric-card"
           :class="'tone-' + item.tone"
         >
-          <span class="metric-index">0{{ index + 1 }}</span>
+          <span class="metric-index tabular-nums">0{{ index + 1 }}</span>
           <p>{{ item.label }}</p>
-          <strong>{{ item.value }}</strong>
-          <small>{{ item.detail }}</small>
+          <strong class="tabular-nums">{{ item.value }}</strong>
+          <small class="tabular-nums">{{ item.detail }}</small>
         </article>
       </section>
 
@@ -282,7 +284,7 @@ loadMetrics()
               </p>
               <h2>{{ t('administratorOperations.data.pipelineTitle') }}</h2>
             </div>
-            <span>
+            <span class="tabular-nums">
               {{
                 t('administratorOperations.data.courseCount', {
                   count: metrics.courses?.total || 0
@@ -301,7 +303,7 @@ loadMetrics()
                   ><i :style="{ background: item.color }"></i
                   >{{ item.label }}</span
                 >
-                <strong
+                <strong class="tabular-nums"
                   >{{ item.value }}
                   <small>/ {{ item.percentage }}%</small></strong
                 >
@@ -335,18 +337,22 @@ loadMetrics()
             :style="{ '--rate': reviewApprovalRate * 3.6 + 'deg' }"
           >
             <div>
-              <strong>{{ reviewApprovalRate }}%</strong>
+              <strong class="tabular-nums">{{ reviewApprovalRate }}%</strong>
               <span>{{ t('administratorOperations.data.approvalRate') }}</span>
             </div>
           </div>
           <div class="review-summary">
             <div>
               <span>{{ t('administratorOperations.data.approved') }}</span
-              ><strong>{{ metrics.reviews?.approved || 0 }}</strong>
+              ><strong class="tabular-nums">{{
+                metrics.reviews?.approved || 0
+              }}</strong>
             </div>
             <div>
               <span>{{ t('administratorOperations.data.rejected') }}</span
-              ><strong>{{ metrics.reviews?.rejected || 0 }}</strong>
+              ><strong class="tabular-nums">{{
+                metrics.reviews?.rejected || 0
+              }}</strong>
             </div>
           </div>
         </article>
@@ -359,20 +365,26 @@ loadMetrics()
           <div class="learning-flow">
             <div>
               <span>{{ t('administratorOperations.data.appointments') }}</span
-              ><strong>{{ metrics.learning?.appointments || 0 }}</strong>
+              ><strong class="tabular-nums">{{
+                metrics.learning?.appointments || 0
+              }}</strong>
             </div>
             <i aria-hidden="true">→</i>
             <div>
               <span>{{ t('administratorOperations.data.assignments') }}</span
-              ><strong>{{ metrics.learning?.assignments || 0 }}</strong>
+              ><strong class="tabular-nums">{{
+                metrics.learning?.assignments || 0
+              }}</strong>
             </div>
             <i aria-hidden="true">→</i>
             <div>
               <span>{{ t('administratorOperations.data.submissions') }}</span
-              ><strong>{{ metrics.learning?.submissions || 0 }}</strong>
+              ><strong class="tabular-nums">{{
+                metrics.learning?.submissions || 0
+              }}</strong>
             </div>
           </div>
-          <p class="learning-note">
+          <p class="learning-note tabular-nums">
             {{
               t('administratorOperations.data.learningNote', {
                 appointments: metrics.learning?.activeAppointments || 0,
@@ -405,16 +417,20 @@ loadMetrics()
             <span>{{
               t('administratorOperations.data.verifiedTeachers')
             }}</span>
-            <strong>{{ teacherVerificationStats.verified }}</strong>
+            <strong class="tabular-nums">{{
+              teacherVerificationStats.verified
+            }}</strong>
           </div>
           <div class="verification-kpi is-pending">
             <span>{{
               t('administratorOperations.data.pendingVerificationTeachers')
             }}</span>
-            <strong>{{ teacherVerificationStats.pendingVerification }}</strong>
+            <strong class="tabular-nums">{{
+              teacherVerificationStats.pendingVerification
+            }}</strong>
           </div>
           <div class="verification-kpi">
-            <span>{{
+            <span class="tabular-nums">{{
               t('administratorOperations.data.teacherVerificationSummary', {
                 total: teacherVerificationStats.total,
                 rate: teacherVerificationStats.verifiedRate
@@ -449,7 +465,7 @@ loadMetrics()
             </p>
             <h2>{{ t('administratorOperations.data.activityTitle') }}</h2>
           </div>
-          <span>
+          <span class="tabular-nums">
             {{
               t('administratorOperations.data.activityCount', {
                 count: metrics.recentActivity?.length || 0
@@ -476,7 +492,7 @@ loadMetrics()
             <span class="activity-detail">{{
               getActivityDetail(activity)
             }}</span>
-            <time :datetime="activity.createdAt">{{
+            <time class="tabular-nums" :datetime="activity.createdAt">{{
               formatDate(activity.createdAt)
             }}</time>
           </article>
@@ -508,20 +524,24 @@ loadMetrics()
 .section-label {
   margin: 0 0 8px;
   color: var(--color-cinnabar);
+  font-family: var(--font-mono);
   font-size: 0.75rem;
-  font-weight: 900;
+  font-weight: 700;
   letter-spacing: 0.16em;
+  text-transform: uppercase;
 }
 .dashboard-header h1 {
   max-width: 800px;
   margin: 0;
   font-family: var(--font-display);
   font-size: clamp(2rem, 4vw, 3.15rem);
+  font-weight: 700;
   line-height: 1.15;
 }
 .dashboard-header > div:first-child > p:last-child {
   margin: 13px 0 0;
   color: var(--color-muted);
+  line-height: 1.65;
 }
 .header-actions {
   display: flex;
@@ -563,6 +583,15 @@ loadMetrics()
 .metric-card {
   position: relative;
   overflow: hidden;
+  transition:
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast),
+    transform var(--transition-fast);
+}
+.metric-card:hover {
+  border-color: var(--color-line-strong);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-1px);
 }
 .metric-card::after {
   position: absolute;
@@ -587,20 +616,25 @@ loadMetrics()
   color: var(--color-muted);
   font-family: var(--font-mono);
   font-size: 0.75rem;
+  font-weight: 600;
 }
 .metric-card p {
   margin: 18px 0 0;
   color: var(--color-muted);
-  font-size: 0.82rem;
+  font-size: 0.84rem;
+  font-weight: 500;
 }
 .metric-card > strong {
   display: block;
-  margin: 2px 0;
-  font-family: Georgia, serif;
+  margin: 4px 0;
+  font-family: var(--font-display);
   font-size: 2.25rem;
+  font-weight: 700;
+  line-height: 1.15;
 }
 .metric-card small {
   color: var(--color-muted);
+  font-size: 0.8rem;
   overflow-wrap: anywhere;
 }
 .insight-grid {
@@ -624,6 +658,8 @@ loadMetrics()
   margin: 0;
   font-family: var(--font-display);
   font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.25;
 }
 .panel-heading {
   display: flex;
@@ -665,12 +701,13 @@ loadMetrics()
   overflow: hidden;
   margin-top: 7px;
   border-radius: var(--radius-pill);
-  background: #e7e1d5;
+  background: var(--color-paper-warm);
 }
 .bar-track > span {
   display: block;
   height: 100%;
   border-radius: inherit;
+  transition: width var(--transition-slow);
 }
 .quality-card {
   text-align: center;
@@ -688,10 +725,11 @@ loadMetrics()
   place-items: center;
   margin: 22px auto;
   border-radius: 50%;
-  background: conic-gradient(var(--color-jade) var(--rate), #e6e0d4 0);
-}
-.approval-ring::before {
-  position: absolute;
+  background: conic-gradient(
+    var(--color-jade) var(--rate),
+    var(--color-paper-warm) 0
+  );
+  box-shadow: var(--shadow-xs);
 }
 .approval-ring > div {
   display: grid;
@@ -703,8 +741,9 @@ loadMetrics()
   background: var(--color-surface);
 }
 .approval-ring strong {
-  font-family: Georgia, serif;
+  font-family: var(--font-display);
   font-size: 1.8rem;
+  font-weight: 700;
 }
 .approval-ring span {
   color: var(--color-muted);
@@ -719,6 +758,7 @@ loadMetrics()
   padding: 10px;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-sm);
+  background: var(--color-paper-soft);
 }
 .review-summary span,
 .review-summary strong {
@@ -738,9 +778,10 @@ loadMetrics()
 .learning-flow > div {
   min-width: 0;
   padding: 14px 6px;
+  border: 1px solid var(--color-line);
   border-radius: var(--radius-sm);
   text-align: center;
-  background: #f0ece3;
+  background: var(--color-paper-tint);
 }
 .learning-flow span,
 .learning-flow strong {
@@ -751,12 +792,15 @@ loadMetrics()
   font-size: 0.75rem;
 }
 .learning-flow strong {
-  font-family: Georgia, serif;
+  margin-top: 4px;
+  font-family: var(--font-display);
   font-size: 1.4rem;
+  font-weight: 700;
 }
 .learning-flow i {
-  color: var(--color-gold);
+  color: var(--color-gold-ink);
   font-style: normal;
+  font-weight: 700;
 }
 .learning-note {
   margin: 18px 0 0;
@@ -771,16 +815,30 @@ loadMetrics()
   min-height: 44px;
   align-items: center;
   padding: 6px 14px;
-  border: 1px solid var(--color-line-strong);
+  border: 1px solid var(--color-line-jade);
   border-radius: var(--radius-sm);
-  color: var(--color-jade);
+  color: var(--color-jade-hover);
+  background: var(--color-paper-soft);
   font-size: 0.85rem;
   font-weight: 700;
   text-decoration: none;
   white-space: nowrap;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    transform var(--transition-fast);
 }
 .verification-link:hover {
-  background: var(--color-success-soft);
+  border-color: var(--color-jade);
+  background: var(--color-jade-soft);
+}
+.verification-link:active {
+  transform: scale(0.985);
+}
+.verification-link:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+  box-shadow: var(--shadow-focus);
 }
 .verification-kpis {
   display: grid;
@@ -793,7 +851,10 @@ loadMetrics()
   padding: 14px 16px;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-md);
-  background: #fbf8f0;
+  background: var(--color-paper);
+}
+.verification-kpi.is-pending {
+  border-color: rgba(179, 66, 52, 0.24);
 }
 .verification-kpi span {
   display: block;
@@ -803,8 +864,9 @@ loadMetrics()
 .verification-kpi strong {
   display: block;
   margin-top: 6px;
-  font-family: Georgia, serif;
+  font-family: var(--font-display);
   font-size: 1.65rem;
+  font-weight: 700;
 }
 .verification-kpi.is-pending strong {
   color: var(--color-cinnabar);
@@ -822,8 +884,13 @@ loadMetrics()
   grid-template-columns: 12px minmax(190px, 1.1fr) minmax(150px, 0.9fr) auto;
   gap: 14px;
   align-items: center;
-  padding: 14px 0;
+  padding: 14px 8px;
   border-bottom: 1px solid var(--color-line);
+  border-radius: var(--radius-xs);
+  transition: background-color var(--transition-fast);
+}
+.activity-row:hover {
+  background: var(--color-paper-tint);
 }
 .activity-dot {
   width: 8px;
@@ -841,11 +908,13 @@ loadMetrics()
   margin: 3px 0 0;
 }
 .role-chip {
-  padding: 2px 8px;
+  padding: 2px 9px;
+  border: 1px solid var(--color-line-jade);
   border-radius: var(--radius-pill);
-  color: var(--color-jade);
-  background: var(--color-success-soft);
+  color: var(--color-jade-hover);
+  background: var(--color-jade-soft);
   font-size: 0.75rem;
+  font-weight: 600;
 }
 .activity-detail,
 .activity-row time {
@@ -869,8 +938,12 @@ loadMetrics()
   width: 44px;
   height: 44px;
   place-items: center;
-  border: 1px solid var(--color-cinnabar);
+  border: 1px solid rgba(179, 66, 52, 0.32);
+  border-radius: var(--radius-sm);
   color: var(--color-cinnabar);
+  background: var(--color-danger-soft);
+  font-family: var(--font-display);
+  font-weight: 700;
 }
 .error-panel {
   display: grid;
@@ -889,18 +962,28 @@ loadMetrics()
   height: 52px;
   place-items: center;
   border-radius: 50%;
-  color: white;
+  color: var(--color-surface);
   background: var(--color-cinnabar);
   font-size: 1.5rem;
+  font-weight: 700;
 }
 .error-panel h2 {
   margin: 16px 0 4px;
   font-family: var(--font-display);
+  font-weight: 700;
 }
 .error-panel p {
   max-width: 560px;
   margin: 0 0 18px;
   color: var(--color-muted);
+}
+@media (prefers-reduced-motion: reduce) {
+  .metric-card,
+  .bar-track > span,
+  .verification-link,
+  .activity-row {
+    transition: none;
+  }
 }
 @media (max-width: 1100px) {
   .metric-grid {
@@ -942,6 +1025,17 @@ loadMetrics()
   }
 }
 @media (max-width: 440px) {
+  .panel {
+    padding: 18px 16px;
+    border-radius: var(--radius-md);
+  }
+  .panel-heading {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .verification-link {
+    white-space: normal;
+  }
   .metric-grid {
     grid-template-columns: 1fr;
   }
@@ -962,6 +1056,7 @@ loadMetrics()
     grid-template-columns: 1fr;
   }
   .learning-flow i {
+    justify-self: center;
     transform: rotate(90deg);
   }
 }

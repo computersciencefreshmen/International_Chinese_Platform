@@ -930,7 +930,7 @@ watch(courseId, loadCourse)
 </script>
 
 <template>
-  <section class="course-details mx-auto overflow-hidden rounded-[28px]">
+  <section class="course-details">
     <div v-if="isLoading" class="loading-panel" aria-live="polite">
       <el-skeleton animated :rows="9" />
     </div>
@@ -939,7 +939,7 @@ watch(courseId, loadCourse)
       <span aria-hidden="true">!</span>
       <h1>{{ t('courseDetails.header.errorTitle') }}</h1>
       <p>{{ errorMessage }}</p>
-      <div>
+      <div class="error-panel__actions">
         <el-button @click="router.push('/teacher/onlineCourses')">
           {{ t('courseDetails.header.backToList') }}
         </el-button>
@@ -957,10 +957,10 @@ watch(courseId, loadCourse)
           :aria-label="t('courseDetails.header.backAria')"
           @click="router.push('/teacher/onlineCourses')"
         >
-          ←
+          <span aria-hidden="true">←</span>
         </button>
         <div class="header-copy">
-          <p class="eyebrow">
+          <p class="eyebrow tabular-nums">
             {{
               t('courseDetails.header.courseFile', {
                 id: course.id.slice(0, 8)
@@ -979,12 +979,12 @@ watch(courseId, loadCourse)
         <div class="review-symbol" aria-hidden="true">
           {{ t('courseDetails.review.seal') }}
         </div>
-        <div>
+        <div class="review-alert__body">
           <p>{{ t('courseDetails.review.title') }}</p>
           <strong>{{
             reviewNote || t('courseDetails.review.fallbackNote')
           }}</strong>
-          <small v-if="course.latestReview?.createdAt">
+          <small v-if="course.latestReview?.createdAt" class="tabular-nums">
             {{
               t('courseDetails.review.reviewedAt', {
                 date: formatDate(course.latestReview.createdAt)
@@ -1036,7 +1036,7 @@ watch(courseId, loadCourse)
               </div>
               <div>
                 <span>{{ t('courseDetails.overview.duration') }}</span>
-                <strong>{{
+                <strong class="tabular-nums">{{
                   t('courseDetails.overview.minutes', {
                     count: course.durationMinutes
                   })
@@ -1044,7 +1044,7 @@ watch(courseId, loadCourse)
               </div>
               <div>
                 <span>{{ t('courseDetails.overview.capacity') }}</span>
-                <strong>{{
+                <strong class="tabular-nums">{{
                   t('courseDetails.overview.capacityUnit', {
                     count: course.capacity
                   })
@@ -1052,11 +1052,15 @@ watch(courseId, loadCourse)
               </div>
               <div>
                 <span>{{ t('courseDetails.overview.price') }}</span>
-                <strong>{{ formatPrice(course.priceCents) }}</strong>
+                <strong class="tabular-nums">{{
+                  formatPrice(course.priceCents)
+                }}</strong>
               </div>
               <div>
                 <span>{{ t('courseDetails.overview.updatedAt') }}</span>
-                <strong>{{ formatDate(course.updatedAt) }}</strong>
+                <strong class="tabular-nums">{{
+                  formatDate(course.updatedAt)
+                }}</strong>
               </div>
             </div>
           </div>
@@ -1238,7 +1242,7 @@ watch(courseId, loadCourse)
               </div>
               <div>
                 <dt>{{ t('courseDetails.sidebar.rating') }}</dt>
-                <dd>
+                <dd class="tabular-nums">
                   {{
                     course.teacher?.rating
                       ? t('courseDetails.sidebar.ratingFormat', {
@@ -1259,7 +1263,9 @@ watch(courseId, loadCourse)
               <span aria-hidden="true"></span>
               <div>
                 <strong>{{ t('courseDetails.sidebar.created') }}</strong>
-                <small>{{ formatDate(course.createdAt) }}</small>
+                <small class="tabular-nums">{{
+                  formatDate(course.createdAt)
+                }}</small>
               </div>
             </div>
             <div
@@ -1269,7 +1275,7 @@ watch(courseId, loadCourse)
               <span aria-hidden="true"></span>
               <div>
                 <strong>{{ t('courseDetails.sidebar.submitted') }}</strong>
-                <small>{{
+                <small class="tabular-nums">{{
                   course.status === 'draft'
                     ? t('courseDetails.sidebar.notSubmitted')
                     : formatDate(course.updatedAt)
@@ -1289,7 +1295,7 @@ watch(courseId, loadCourse)
                     ? t('courseDetails.sidebar.returned')
                     : t('courseDetails.sidebar.reviewed')
                 }}</strong>
-                <small>
+                <small class="tabular-nums">
                   {{
                     ['published', 'rejected'].includes(course.status)
                       ? formatDate(
@@ -1317,11 +1323,13 @@ watch(courseId, loadCourse)
           </div>
           <div class="studio-actions">
             <div class="assignment-stat">
-              <strong>{{ assignments.length }}</strong>
+              <strong class="tabular-nums">{{ assignments.length }}</strong>
               <span>{{ t('courseDetails.assignments.total') }}</span>
             </div>
             <div class="assignment-stat">
-              <strong>{{ publishedAssignmentCount }}</strong>
+              <strong class="tabular-nums">{{
+                publishedAssignmentCount
+              }}</strong>
               <span>{{ t('courseDetails.assignments.published') }}</span>
             </div>
             <el-button
@@ -1377,7 +1385,7 @@ watch(courseId, loadCourse)
             class="assignment-card"
           >
             <div class="assignment-card-top">
-              <span class="assignment-number">
+              <span class="assignment-number tabular-nums">
                 {{ String(index + 1).padStart(2, '0') }}
               </span>
               <span class="assignment-status" :data-status="item.status">
@@ -1394,7 +1402,7 @@ watch(courseId, loadCourse)
             <dl>
               <div>
                 <dt>{{ t('courseDetails.assignments.questionsLabel') }}</dt>
-                <dd>
+                <dd class="tabular-nums">
                   {{
                     t('courseDetails.assignments.questionsCount', {
                       count: item.questionCount
@@ -1404,7 +1412,7 @@ watch(courseId, loadCourse)
               </div>
               <div>
                 <dt>{{ t('courseDetails.assignments.maxScoreLabel') }}</dt>
-                <dd>
+                <dd class="tabular-nums">
                   {{
                     t('courseDetails.assignments.pointsUnit', {
                       count: item.maxScore
@@ -1414,7 +1422,7 @@ watch(courseId, loadCourse)
               </div>
               <div>
                 <dt>{{ t('courseDetails.assignments.dueLabel') }}</dt>
-                <dd>
+                <dd class="tabular-nums">
                   {{
                     item.dueAt
                       ? formatDate(item.dueAt)
@@ -1526,7 +1534,9 @@ watch(courseId, loadCourse)
                 <h3>{{ t('courseDetails.editor.questionSetTitle') }}</h3>
               </div>
               <div class="score-total">
-                <strong>{{ assignmentTotalPoints }}</strong>
+                <strong class="tabular-nums">{{
+                  assignmentTotalPoints
+                }}</strong>
                 <span>{{ t('courseDetails.editor.autoTotal') }}</span>
               </div>
             </header>
@@ -1537,7 +1547,9 @@ watch(courseId, loadCourse)
               class="question-editor"
             >
               <div class="question-editor-heading">
-                <span>Q{{ String(questionIndex + 1).padStart(2, '0') }}</span>
+                <span class="tabular-nums"
+                  >Q{{ String(questionIndex + 1).padStart(2, '0') }}</span
+                >
                 <el-select
                   v-model="question.type"
                   :aria-label="t('courseDetails.editor.typeAria')"
@@ -1702,7 +1714,7 @@ watch(courseId, loadCourse)
 
         <template #footer>
           <div class="drawer-footer">
-            <span>
+            <span class="tabular-nums">
               {{
                 t('courseDetails.editor.summaryFooter', {
                   count: assignmentForm.questions.length,
@@ -1710,7 +1722,7 @@ watch(courseId, loadCourse)
                 })
               }}
             </span>
-            <div>
+            <div class="drawer-footer__actions">
               <el-button @click="assignmentEditorOpen = false">{{
                 t('courseDetails.editor.cancel')
               }}</el-button>
@@ -1764,15 +1776,19 @@ watch(courseId, loadCourse)
         <template v-else-if="selectedAssignmentDetail">
           <section class="review-overview">
             <div>
-              <span>{{ submissions.length }}</span>
+              <span class="tabular-nums">{{ submissions.length }}</span>
               <small>{{ t('courseDetails.submissions.validCount') }}</small>
             </div>
             <div>
-              <span>{{ selectedAssignmentDetail.questionCount }}</span>
+              <span class="tabular-nums">{{
+                selectedAssignmentDetail.questionCount
+              }}</span>
               <small>{{ t('courseDetails.submissions.questionCount') }}</small>
             </div>
             <div>
-              <span>{{ selectedAssignmentDetail.maxScore }}</span>
+              <span class="tabular-nums">{{
+                selectedAssignmentDetail.maxScore
+              }}</span>
               <small>{{ t('courseDetails.submissions.maxScore') }}</small>
             </div>
             <p>{{ t('courseDetails.submissions.hint') }}</p>
@@ -1794,15 +1810,17 @@ watch(courseId, loadCourse)
             >
               <template #title>
                 <div class="submission-title">
-                  <span>{{ String(index + 1).padStart(2, '0') }}</span>
-                  <div>
+                  <span class="tabular-nums">{{
+                    String(index + 1).padStart(2, '0')
+                  }}</span>
+                  <div class="submission-title__meta">
                     <strong>
                       {{
                         submission.student?.displayName ||
                         t('courseDetails.submissions.learnerFallback')
                       }}
                     </strong>
-                    <small>
+                    <small class="tabular-nums">
                       {{
                         t('courseDetails.submissions.submittedAt', {
                           date: formatDate(submission.submittedAt)
@@ -1817,7 +1835,7 @@ watch(courseId, loadCourse)
                         : t('courseDetails.submissions.pending')
                     }}
                   </em>
-                  <b v-if="submission.status === 'graded'">
+                  <b v-if="submission.status === 'graded'" class="tabular-nums">
                     {{ submission.score }} /
                     {{ selectedAssignmentDetail.maxScore }}
                   </b>
@@ -1833,9 +1851,9 @@ watch(courseId, loadCourse)
                     :key="question.id"
                   >
                     <header>
-                      <span>Q{{ questionIndex + 1 }}</span>
+                      <span class="tabular-nums">Q{{ questionIndex + 1 }}</span>
                       <strong>{{ questionTypeLabel(question.type) }}</strong>
-                      <em>{{
+                      <em class="tabular-nums">{{
                         t('courseDetails.submissions.pointsUnit', {
                           points: question.points
                         })
@@ -1913,7 +1931,7 @@ watch(courseId, loadCourse)
                 <section v-else class="graded-result">
                   <span aria-hidden="true">✓</span>
                   <div>
-                    <strong>
+                    <strong class="tabular-nums">
                       {{
                         t('courseDetails.submissions.gradedSummary', {
                           score: submission.score,
@@ -1927,7 +1945,7 @@ watch(courseId, loadCourse)
                         t('courseDetails.submissions.noFeedback')
                       }}
                     </p>
-                    <small>{{
+                    <small class="tabular-nums">{{
                       t('courseDetails.submissions.gradedAt', {
                         date: formatDate(submission.gradedAt)
                       })
@@ -2023,7 +2041,9 @@ watch(courseId, loadCourse)
   width: 100%;
   min-width: 0;
   max-width: 1720px;
+  overflow: hidden;
   border: 1px solid var(--color-line);
+  border-radius: var(--radius-xl);
   color: var(--ink);
   font-family: var(--font-body);
   background: var(--color-paper);
@@ -2055,7 +2075,7 @@ watch(courseId, loadCourse)
   background: var(--color-danger-soft);
   place-items: center;
   font-size: 28px;
-  font-weight: 900;
+  font-weight: 700;
 }
 
 .error-panel h1 {
@@ -2109,7 +2129,7 @@ watch(courseId, loadCourse)
   color: var(--color-cinnabar);
   font-family: var(--font-mono);
   font-size: 0.75rem;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
 }
@@ -2134,7 +2154,7 @@ watch(courseId, loadCourse)
   border: 1px solid color-mix(in srgb, var(--color-surface) 55%, transparent);
   border-radius: var(--radius-pill);
   font-size: 0.8125rem;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .status-draft {
@@ -2187,7 +2207,7 @@ watch(courseId, loadCourse)
   margin: 0 0 5px;
   color: var(--color-cinnabar);
   font-size: 0.75rem;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.08em;
 }
 .review-alert strong {
@@ -2255,7 +2275,7 @@ watch(courseId, loadCourse)
   color: var(--color-jade);
   font-family: var(--font-mono);
   font-size: 0.75rem;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.16em;
 }
 .cover-placeholder strong {
@@ -2374,7 +2394,7 @@ watch(courseId, loadCourse)
   place-items: center;
   font-family: var(--font-display);
   font-size: 28px;
-  font-weight: 800;
+  font-weight: 700;
 }
 .teacher-profile h2 {
   margin: 0;
@@ -2544,7 +2564,7 @@ watch(courseId, loadCourse)
   place-items: center;
   font-family: var(--font-display);
   font-size: 23px;
-  font-weight: 900;
+  font-weight: 700;
 }
 .assignment-empty h3 {
   margin: 0;
@@ -2585,7 +2605,7 @@ watch(courseId, loadCourse)
   color: var(--color-jade);
   font-family: var(--font-display);
   font-size: 0.75rem;
-  font-weight: 900;
+  font-weight: 700;
   letter-spacing: 0.12em;
 }
 .assignment-status {
@@ -2594,7 +2614,7 @@ watch(courseId, loadCourse)
   color: #6b4c14;
   background: color-mix(in srgb, var(--color-gold) 24%, var(--color-surface));
   font-size: 0.75rem;
-  font-weight: 800;
+  font-weight: 700;
 }
 .assignment-status[data-status='published'] {
   color: var(--color-jade);
@@ -2645,7 +2665,7 @@ watch(courseId, loadCourse)
 .assignment-card dd {
   margin: 4px 0 0;
   font-size: 0.75rem;
-  font-weight: 800;
+  font-weight: 700;
 }
 .assignment-card > small {
   display: block;
@@ -2684,7 +2704,7 @@ watch(courseId, loadCourse)
   color: var(--color-cinnabar);
   font-family: var(--font-mono);
   font-size: 0.75rem;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.16em;
 }
 .drawer-heading h2 {
@@ -2760,7 +2780,7 @@ watch(courseId, loadCourse)
   color: var(--color-jade);
   font-family: var(--font-display);
   font-size: 0.75rem;
-  font-weight: 900;
+  font-weight: 700;
 }
 .question-editor-heading .el-button {
   justify-self: end;
@@ -2784,7 +2804,7 @@ watch(courseId, loadCourse)
   margin: 0 0 10px;
   color: var(--muted);
   font-size: 0.75rem;
-  font-weight: 800;
+  font-weight: 700;
 }
 .option-row {
   display: grid;
@@ -2803,7 +2823,7 @@ watch(courseId, loadCourse)
   place-items: center;
   font-family: var(--font-display);
   font-size: 0.75rem;
-  font-weight: 900;
+  font-weight: 700;
 }
 .correct-answer {
   margin-top: 14px;
@@ -2857,7 +2877,7 @@ watch(courseId, loadCourse)
   place-items: center;
   font-family: var(--font-display);
   font-size: 24px;
-  font-weight: 900;
+  font-weight: 700;
 }
 .review-state[role='alert'] > span {
   color: var(--color-cinnabar);
@@ -2947,7 +2967,7 @@ watch(courseId, loadCourse)
   background: color-mix(in srgb, var(--color-gold) 22%, var(--color-surface));
   font-size: 0.75rem;
   font-style: normal;
-  font-weight: 800;
+  font-weight: 700;
 }
 .submission-title em[data-status='graded'] {
   color: var(--color-jade);
@@ -2976,7 +2996,7 @@ watch(courseId, loadCourse)
   color: var(--color-jade);
   font-family: var(--font-display);
   font-size: 0.75rem;
-  font-weight: 900;
+  font-weight: 700;
 }
 .answer-review-list header strong {
   padding: 3px 9px;
@@ -3009,7 +3029,7 @@ watch(courseId, loadCourse)
 .answer-comparison label {
   color: var(--muted);
   font-size: 0.75rem;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.06em;
 }
 .answer-comparison p {
@@ -3039,7 +3059,7 @@ watch(courseId, loadCourse)
   margin-bottom: 8px;
   color: var(--color-ink-soft);
   font-size: 0.75rem;
-  font-weight: 800;
+  font-weight: 700;
 }
 .grading-panel > div:first-child {
   display: flex;
@@ -3222,7 +3242,7 @@ watch(courseId, loadCourse)
 }
 
 .back-button:focus-visible {
-  outline: 3px solid var(--color-focus);
+  outline: 3px solid var(--color-focus-dark);
   outline-offset: 2px;
 }
 

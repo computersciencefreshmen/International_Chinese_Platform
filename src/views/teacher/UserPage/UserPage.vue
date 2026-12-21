@@ -60,20 +60,24 @@ const activeTab = computed({
 <style scoped>
 .teacher-account {
   min-height: 100%;
-  background: var(--color-surface, #fffdf7);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
 }
 
 nav {
   position: sticky;
   z-index: 5;
-  top: var(--app-header-height, 72px);
+  top: var(--header-height, 72px);
   display: flex;
-  gap: 2px;
+  gap: var(--space-2);
   overflow-x: auto;
-  border-bottom: 1px solid var(--color-line, rgba(23, 44, 53, 0.16));
-  padding: 12px clamp(16px, 4vw, 52px) 0;
-  background: rgba(255, 253, 247, 0.94);
-  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--color-line);
+  padding: 12px clamp(16px, 4vw, 40px) 0;
+  background: rgba(255, 253, 248, 0.92);
+  backdrop-filter: blur(18px) saturate(140%);
 }
 
 button {
@@ -81,27 +85,53 @@ button {
   min-height: 44px;
   border: 0;
   border-bottom: 3px solid transparent;
-  padding: 11px 18px;
-  color: var(--color-muted, #53696b);
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  padding: 10px 18px;
+  color: var(--color-ink-muted);
   white-space: nowrap;
   background: transparent;
   cursor: pointer;
   font-family: var(--font-display);
+  font-size: 0.95rem;
+  font-weight: 600;
+  transition:
+    color var(--transition-fast),
+    border-color var(--transition-fast),
+    background-color var(--transition-fast),
+    transform var(--transition-fast);
 }
 
-button:hover,
-button.active {
-  border-color: var(--color-cinnabar, #b64738);
-  color: var(--color-ink, #172c35);
+button:hover {
+  color: var(--color-ink);
+  background: var(--color-paper-tint);
 }
 
 button.active {
+  border-color: var(--color-cinnabar);
+  color: var(--color-ink);
   font-weight: 700;
 }
 
+button:active {
+  transform: scale(0.985);
+}
+
 button:focus-visible {
-  border-radius: var(--radius-control, 10px);
-  outline: 3px solid var(--color-focus, #1769d2);
+  border-radius: var(--radius-xs);
+  outline: 3px solid var(--color-focus);
   outline-offset: 2px;
+  box-shadow: var(--shadow-focus);
+}
+
+@media (max-width: 640px) {
+  .teacher-account {
+    border-radius: var(--radius-md);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button {
+    transition: none;
+  }
 }
 </style>

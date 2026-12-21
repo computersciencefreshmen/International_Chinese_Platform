@@ -90,7 +90,7 @@ const handleLogout = async () => {
 }
 
 onMounted(() => {
-  refreshUnread()
+  void refreshUnread()
   if (typeof window !== 'undefined') {
     window.addEventListener('notifications:updated', handleNotificationsUpdated)
   }
@@ -106,13 +106,14 @@ onBeforeUnmount(() => {
 watch(
   () => route.fullPath,
   () => {
-    refreshUnread()
+    void refreshUnread()
   }
 )
 </script>
 
 <template>
   <AppHeader
+    class="teacher-header-nav"
     role="teacher"
     :role-label="roleLabel"
     :navigation="navigation"
@@ -127,3 +128,13 @@ watch(
     @logout="handleLogout"
   />
 </template>
+
+<style scoped>
+.teacher-header-nav {
+  border-bottom-color: var(--color-line-jade);
+  box-shadow:
+    inset 0 2px 0 var(--color-jade),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.72),
+    var(--shadow-xs);
+}
+</style>

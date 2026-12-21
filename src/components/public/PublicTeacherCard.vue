@@ -83,7 +83,7 @@ const money = computed(() => {
     <dl class="teacher-card__facts">
       <div>
         <dt>{{ t('public.teacher.experience') }}</dt>
-        <dd>
+        <dd class="tabular-nums">
           {{
             t('public.teacher.years', {
               count: Number(teacher.experienceYears) || 0
@@ -93,7 +93,9 @@ const money = computed(() => {
       </div>
       <div>
         <dt>{{ t('public.teacher.courses') }}</dt>
-        <dd>{{ Number(teacher.publishedCourseCount) || 0 }}</dd>
+        <dd class="tabular-nums">
+          {{ Number(teacher.publishedCourseCount) || 0 }}
+        </dd>
       </div>
       <div>
         <dt>{{ t('public.teacher.languages') }}</dt>
@@ -104,7 +106,7 @@ const money = computed(() => {
     <footer class="teacher-card__footer">
       <span>
         <small>{{ t('public.teacher.referenceRate') }}</small>
-        <strong>{{ money }}</strong>
+        <strong class="tabular-nums">{{ money }}</strong>
       </span>
       <RouterLink
         :to="`/teachers/${teacher.id}`"
@@ -127,29 +129,29 @@ const money = computed(() => {
   display: flex;
   min-width: 0;
   height: 100%;
-  padding: 1.35rem;
+  padding: 1.4rem;
   flex-direction: column;
-  border: 1px solid var(--public-line, #d8d3c7);
-  border-radius: var(--public-radius-md, 1rem);
-  background: var(--public-surface, #fffdf7);
-  box-shadow: var(--public-shadow-sm, 0 8px 24px rgba(16, 42, 47, 0.06));
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
   transition:
-    transform var(--transition-base, 240ms cubic-bezier(0.2, 0.8, 0.2, 1)),
-    border-color var(--transition-fast, 160ms ease),
-    box-shadow var(--transition-base, 240ms cubic-bezier(0.2, 0.8, 0.2, 1));
+    transform var(--transition-base),
+    border-color var(--transition-fast),
+    box-shadow var(--transition-base);
 }
 
 .teacher-card:hover,
 .teacher-card:focus-within {
   transform: translateY(-3px);
-  border-color: color-mix(in srgb, var(--public-jade) 38%, var(--public-line));
-  box-shadow: var(--public-shadow-md, 0 18px 45px rgba(16, 42, 47, 0.11));
+  border-color: var(--color-line-jade);
+  box-shadow: var(--shadow-md);
 }
 
 .teacher-card__header {
   display: flex;
   align-items: center;
-  gap: 0.9rem;
+  gap: 0.95rem;
 }
 
 .teacher-card__avatar {
@@ -159,12 +161,18 @@ const money = computed(() => {
   flex: 0 0 auto;
   overflow: hidden;
   place-items: center;
-  border: 1px solid color-mix(in srgb, var(--public-gold) 32%, transparent);
-  border-radius: 1.35rem 1.35rem 1.35rem 0.35rem;
-  color: var(--public-surface, #fffdf7);
-  font-family: var(--public-display-font);
+  border: 1px solid color-mix(in srgb, var(--color-gold) 35%, var(--color-line));
+  border-radius: var(--radius-md);
+  color: var(--color-surface);
+  font-family: var(--font-display);
   font-size: 1.55rem;
-  background: var(--public-ink, #102a2f);
+  font-weight: 700;
+  background: linear-gradient(
+    145deg,
+    var(--color-ink) 0%,
+    var(--color-ink-soft) 100%
+  );
+  box-shadow: var(--shadow-xs);
 }
 
 .teacher-card__avatar img {
@@ -190,16 +198,17 @@ const money = computed(() => {
 }
 
 .teacher-card h3 {
-  color: var(--public-ink, #102a2f);
-  font-family: var(--public-display-font);
-  font-size: 1.2rem;
+  color: var(--color-ink);
+  font-family: var(--font-display);
+  font-size: 1.22rem;
+  font-weight: 700;
 }
 
 .teacher-card__identity p,
 .teacher-card__identity small {
   display: block;
   overflow: hidden;
-  color: var(--public-muted, #435658);
+  color: var(--color-ink-muted);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -211,24 +220,29 @@ const money = computed(() => {
 
 .teacher-card__identity small {
   margin-top: 0.2rem;
+  color: var(--color-ink-subtle);
   font-size: 0.78rem;
 }
 
 .teacher-card__verified {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
-  color: var(--public-jade, #2b665a);
-  font-size: 0.75rem;
-  font-weight: 780;
+  gap: 0.3rem;
+  padding: 0.16rem 0.55rem 0.16rem 0.35rem;
+  border: 1px solid var(--color-line-jade);
+  border-radius: var(--radius-pill);
+  background: var(--color-jade-soft);
+  color: var(--color-jade-hover);
+  font-size: 0.72rem;
+  font-weight: 700;
 }
 
 .teacher-card__verified svg {
-  width: 1rem;
-  height: 1rem;
+  width: 0.95rem;
+  height: 0.95rem;
   border-radius: 50%;
-  fill: var(--public-jade, #2f746b);
-  stroke: #fff;
+  fill: var(--color-jade);
+  stroke: #fffdf8;
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 2;
@@ -236,12 +250,12 @@ const money = computed(() => {
 
 .teacher-card__bio {
   display: -webkit-box;
-  min-height: 3.3rem;
+  min-height: 3.15rem;
   margin-top: 1.1rem !important;
   overflow: hidden;
-  color: var(--public-muted, #62757a);
+  color: var(--color-ink-muted);
   font-size: 0.91rem;
-  line-height: 1.72;
+  line-height: 1.7;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
@@ -255,20 +269,21 @@ const money = computed(() => {
 }
 
 .teacher-card__tags span {
-  padding: 0.35rem 0.65rem;
-  border-radius: 999px;
-  color: var(--public-jade, #2f746b);
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--color-line-jade);
+  border-radius: var(--radius-pill);
+  color: var(--color-jade-hover);
   font-size: 0.75rem;
-  font-weight: 680;
-  background: color-mix(in srgb, var(--public-jade) 8%, transparent);
+  font-weight: 600;
+  background: var(--color-jade-soft);
 }
 
 .teacher-card__facts {
   display: grid;
   margin: 1.15rem 0 0;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  border-top: 1px solid var(--public-line, #d8d3c7);
-  border-bottom: 1px solid var(--public-line, #d8d3c7);
+  border-top: 1px solid var(--color-line);
+  border-bottom: 1px solid var(--color-line);
 }
 
 .teacher-card__facts div {
@@ -277,7 +292,7 @@ const money = computed(() => {
 }
 
 .teacher-card__facts div + div {
-  border-left: 1px solid var(--public-line, #d8d3c7);
+  border-left: 1px solid var(--color-line);
 }
 
 .teacher-card__facts dt,
@@ -289,15 +304,15 @@ const money = computed(() => {
 }
 
 .teacher-card__facts dt {
-  color: var(--public-muted, #435658);
+  color: var(--color-ink-subtle);
   font-size: 0.75rem;
 }
 
 .teacher-card__facts dd {
   margin-top: 0.25rem;
-  color: var(--public-ink, #102a2f);
+  color: var(--color-ink);
   font-size: 0.84rem;
-  font-weight: 760;
+  font-weight: 700;
 }
 
 .teacher-card__footer {
@@ -314,14 +329,15 @@ const money = computed(() => {
 }
 
 .teacher-card__footer small {
-  color: var(--public-muted, #435658);
+  color: var(--color-ink-subtle);
   font-size: 0.75rem;
 }
 
 .teacher-card__footer strong {
-  margin-top: 0.18rem;
-  color: var(--public-vermilion, #b64738);
-  font-size: 1rem;
+  margin-top: 0.15rem;
+  color: var(--color-cinnabar);
+  font-size: 1.02rem;
+  font-weight: 700;
 }
 
 .teacher-card__link {
@@ -329,23 +345,29 @@ const money = computed(() => {
   min-height: 2.75rem;
   align-items: center;
   justify-content: center;
-  gap: 0.45rem;
-  padding: 0.65rem 0.9rem;
-  border: 1px solid var(--public-ink, #102a2f);
-  border-radius: 999px;
-  color: var(--public-ink, #102a2f);
+  gap: 0.4rem;
+  padding: 0.6rem 1rem;
+  border: 1px solid var(--color-ink);
+  border-radius: var(--radius-pill);
+  color: var(--color-ink);
   font-size: 0.82rem;
-  font-weight: 760;
+  font-weight: 600;
   text-decoration: none;
   transition:
-    color var(--transition-fast, 160ms ease),
-    background-color var(--transition-fast, 160ms ease),
-    transform var(--transition-fast, 160ms ease);
+    color var(--transition-fast),
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    transform var(--transition-fast);
 }
 
 .teacher-card__link:hover {
-  color: var(--public-surface, #fffdf7);
-  background: var(--public-ink, #102a2f);
+  border-color: var(--color-jade);
+  color: var(--color-surface);
+  background: var(--color-jade);
+}
+
+.teacher-card__link:active {
+  transform: scale(0.985);
 }
 
 @media (max-width: 28rem) {
@@ -355,7 +377,7 @@ const money = computed(() => {
 
   .teacher-card__facts div:nth-child(3) {
     grid-column: 1 / -1;
-    border-top: 1px solid var(--public-line, #d8d3c7);
+    border-top: 1px solid var(--color-line);
     border-left: 0;
   }
 }

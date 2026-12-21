@@ -70,13 +70,14 @@ defineEmits(['action'])
   place-items: center;
   align-content: center;
   gap: 1rem;
-  border: 1px solid var(--public-line, #d8d3c7);
-  border-radius: var(--public-radius-lg, 1.5rem);
-  color: var(--public-ink, #102a2f);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  color: var(--color-ink);
   text-align: center;
   background:
-    linear-gradient(135deg, rgba(184, 138, 59, 0.05), transparent 52%),
-    var(--public-surface, #fffdf7);
+    linear-gradient(135deg, rgba(184, 137, 54, 0.06), transparent 55%),
+    var(--color-surface);
+  box-shadow: var(--shadow-sm);
 }
 
 .public-state--compact {
@@ -89,12 +90,13 @@ defineEmits(['action'])
   width: 3.25rem;
   height: 3.25rem;
   place-items: center;
-  border: 1px solid color-mix(in srgb, var(--public-vermilion) 35%, transparent);
-  border-radius: 1rem;
-  color: var(--public-vermilion, #b64738);
-  font-family: var(--public-display-font);
-  font-size: 1.1rem;
-  background: color-mix(in srgb, var(--public-vermilion) 7%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-cinnabar) 32%, transparent);
+  border-radius: var(--radius-md);
+  color: var(--color-cinnabar);
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 700;
+  background: var(--color-danger-soft);
 }
 
 .public-state h2,
@@ -103,42 +105,50 @@ defineEmits(['action'])
 }
 
 .public-state h2 {
-  font-family: var(--public-display-font);
+  font-family: var(--font-display);
   font-size: 1.25rem;
+  font-weight: 700;
 }
 
 .public-state p {
   max-width: 34rem;
   margin-top: 0.55rem;
-  color: var(--public-muted, #435658);
+  color: var(--color-ink-muted);
   line-height: 1.7;
 }
 
 .public-state__action {
   min-height: 2.75rem;
-  padding: 0.7rem 1.25rem;
+  padding: 0.65rem 1.35rem;
   border: 0;
-  border-radius: 999px;
-  color: #fff;
+  border-radius: var(--radius-pill);
+  color: var(--color-surface);
   font: inherit;
-  font-weight: 750;
-  background: var(--public-jade, #2b665a);
+  font-weight: 600;
+  background: var(--color-jade);
+  box-shadow: 0 2px 8px rgba(36, 94, 83, 0.22);
   cursor: pointer;
   transition:
-    background-color var(--transition-fast, 160ms ease),
-    transform var(--transition-fast, 160ms ease);
+    background-color var(--transition-fast),
+    box-shadow var(--transition-fast),
+    transform var(--transition-fast);
 }
 
 .public-state__action:hover {
-  background: var(--color-ink-soft, #173a40);
+  background: var(--color-jade-hover);
+  box-shadow: 0 4px 12px rgba(27, 75, 66, 0.28);
   transform: translateY(-1px);
+}
+
+.public-state__action:active {
+  transform: translateY(0) scale(0.985);
 }
 
 .public-state__loader {
   width: 2.4rem;
   height: 2.4rem;
-  border: 2px solid color-mix(in srgb, var(--public-jade) 20%, transparent);
-  border-top-color: var(--public-jade, #2f746b);
+  border: 2.5px solid color-mix(in srgb, var(--color-jade) 18%, transparent);
+  border-top-color: var(--color-jade);
   border-radius: 50%;
   animation: state-spin 800ms linear infinite;
 }
@@ -152,8 +162,15 @@ defineEmits(['action'])
 .public-state__skeletons span {
   height: 0.65rem;
   overflow: hidden;
-  border-radius: 999px;
-  background: #e9e4da;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(
+    90deg,
+    var(--color-paper-warm) 25%,
+    var(--color-paper-tint) 50%,
+    var(--color-paper-warm) 75%
+  );
+  background-size: 200% 100%;
+  animation: state-shimmer 1.4s ease-in-out infinite;
 }
 
 .public-state__skeletons span:nth-child(2) {
@@ -181,9 +198,21 @@ defineEmits(['action'])
   }
 }
 
+@keyframes state-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .public-state__loader {
     animation-duration: 2s;
+  }
+  .public-state__skeletons span {
+    animation: none;
   }
 }
 </style>

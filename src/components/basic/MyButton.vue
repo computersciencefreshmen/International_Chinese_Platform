@@ -69,74 +69,95 @@ const handleClick = (event) => {
   justify-content: center;
   gap: 8px;
   border: 1px solid transparent;
-  border-radius: 999px;
-  padding: 0 18px;
+  border-radius: var(--radius-pill);
+  padding: 0 20px;
   font: inherit;
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1.2;
+  letter-spacing: 0.01em;
   cursor: pointer;
   transition:
-    transform 160ms ease,
-    border-color 160ms ease,
-    background-color 160ms ease,
-    box-shadow 160ms ease;
+    transform var(--transition-fast),
+    border-color var(--transition-fast),
+    background-color var(--transition-fast),
+    box-shadow var(--transition-fast);
 }
 
 .app-button:hover:not(:disabled) {
   transform: translateY(-1px);
 }
 
+.app-button:active:not(:disabled) {
+  transform: translateY(0) scale(0.985);
+}
+
 .app-button:focus-visible {
-  outline: 3px solid var(--color-focus, #1769d2);
-  outline-offset: 3px;
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+  box-shadow: var(--shadow-focus);
 }
 
 .app-button:disabled {
   cursor: not-allowed;
   opacity: 0.56;
   transform: none;
+  box-shadow: none;
 }
 
 .app-button--default {
-  border-color: #cad3d1;
-  color: #173a40;
-  background: #fffdf7;
+  border-color: var(--color-line-strong);
+  color: var(--color-ink);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-xs);
 }
 
 .app-button--default:hover:not(:disabled) {
-  border-color: #2f746b;
-  background: #f5f1e8;
+  border-color: var(--color-jade);
+  color: var(--color-jade-hover);
+  background: var(--color-paper-tint);
 }
 
 .app-button--primary,
 .app-button--success {
-  color: #fffdf7;
-  background: #173a40;
-  box-shadow: 0 7px 18px rgba(16, 42, 47, 0.16);
+  border-color: var(--color-ink-soft);
+  color: #fffdf8;
+  background: var(--color-ink-soft);
+  box-shadow: 0 4px 14px rgba(15, 38, 43, 0.16);
 }
 
 .app-button--primary:hover:not(:disabled),
 .app-button--success:hover:not(:disabled) {
-  background: #2f746b;
+  border-color: var(--color-jade);
+  background: var(--color-jade);
+  box-shadow: 0 8px 20px rgba(36, 94, 83, 0.22);
 }
 
 .app-button--warning {
-  color: #102a2f;
-  background: #e7c98f;
+  border-color: rgba(184, 137, 54, 0.45);
+  color: var(--color-ink);
+  background: var(--color-gold-soft);
+}
+
+.app-button--warning:hover:not(:disabled) {
+  border-color: var(--color-gold-ink);
+  background: #f2e5c6;
 }
 
 .app-button--danger {
-  color: #fffdf7;
-  background: #b64738;
+  border-color: var(--color-cinnabar);
+  color: #fffdf8;
+  background: var(--color-cinnabar);
+  box-shadow: 0 4px 14px rgba(179, 66, 52, 0.18);
 }
 
 .app-button--danger:hover:not(:disabled) {
-  background: #96392e;
+  border-color: var(--color-cinnabar-hover);
+  background: var(--color-cinnabar-hover);
 }
 
 .app-button--small {
   min-height: 44px;
-  padding-inline: 14px;
+  padding-inline: 15px;
   font-size: 0.875rem;
 }
 
@@ -146,7 +167,7 @@ const handleClick = (event) => {
 
 .app-button--large {
   min-height: 48px;
-  padding-inline: 22px;
+  padding-inline: 24px;
   font-size: 1rem;
 }
 
@@ -165,7 +186,7 @@ const handleClick = (event) => {
   width: 1px;
   height: 1px;
   overflow: hidden;
-  clip: rect(0, 0, 0, 0);
+  clip: rect(0 0 0 0);
   white-space: nowrap;
   clip-path: inset(50%);
 }

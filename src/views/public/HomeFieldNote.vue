@@ -158,7 +158,9 @@ function changeScene(offset) {
         >
           <ArrowLeft aria-hidden="true" />
         </button>
-        <span aria-hidden="true">{{ current + 1 }} / {{ scenes.length }}</span>
+        <span class="tabular-nums" aria-hidden="true"
+          >{{ current + 1 }} / {{ scenes.length }}</span
+        >
         <button
           type="button"
           :aria-label="localT('nextLabel')"
@@ -176,21 +178,22 @@ function changeScene(offset) {
   position: relative;
   min-width: 0;
   margin: 0;
-  padding: 0.5rem 0.5rem 0;
-  border: 1px solid #dad6c8;
-  border-radius: 0.3rem;
-  background: #fffdf5;
-  box-shadow:
-    0 1.1rem 2rem -1.5rem #263c2c55,
-    0.45rem 0.45rem 0 -0.1rem #e7e4d7;
+  padding: 0.65rem 0.65rem 0;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-md);
 }
+
 .field-note__visual {
   position: relative;
   height: clamp(21rem, 32vw, 30rem);
   overflow: hidden;
-  background: #293b32;
+  border-radius: var(--radius-md);
+  background: var(--color-ink-soft);
   isolation: isolate;
 }
+
 .field-note__visual img,
 .field-note__visual::after {
   position: absolute;
@@ -198,122 +201,159 @@ function changeScene(offset) {
   width: 100%;
   height: 100%;
 }
+
 .field-note__visual img {
   object-fit: cover;
+  transition: transform var(--transition-slow);
 }
+
+.field-note:hover .field-note__visual img {
+  transform: scale(1.025);
+}
+
 .field-note__visual::after {
   z-index: 0;
   background: linear-gradient(
     180deg,
-    transparent 25%,
-    rgba(11, 26, 22, 0.26) 48%,
-    rgba(9, 23, 18, 0.94)
+    transparent 24%,
+    rgba(15, 38, 43, 0.28) 48%,
+    rgba(15, 38, 43, 0.94)
   );
   content: '';
 }
+
 .field-note__location {
   position: absolute;
   z-index: 1;
-  top: 1.15rem;
-  left: 1.15rem;
-  display: flex;
+  top: 1rem;
+  left: 1rem;
+  display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  padding: 0.32rem 0.65rem;
-  background: #faf8ed;
-  color: #294435;
+  padding: 0.34rem 0.72rem;
+  border: 1px solid rgba(15, 38, 43, 0.1);
+  border-radius: var(--radius-pill);
+  background: rgba(255, 253, 248, 0.92);
+  color: var(--color-ink);
   font-size: 0.75rem;
-  font-weight: 650;
-  border-radius: 0.15rem;
+  font-weight: 600;
+  box-shadow: var(--shadow-xs);
+  backdrop-filter: blur(8px);
 }
+
 .field-note__location svg {
-  width: 1rem;
+  width: 0.95rem;
+  color: var(--color-cinnabar);
 }
+
 .field-note__sample {
   position: absolute;
-  bottom: 1.6rem;
+  bottom: 1.55rem;
   inset-inline: clamp(1.2rem, 3vw, 2.25rem);
   z-index: 1;
-  color: white;
+  color: #ffffff;
 }
+
 .field-note__pinyin {
-  font-family: Georgia, serif;
+  font-family: var(--font-display);
   font-size: 1.2rem;
   font-style: italic;
   letter-spacing: 0.05em;
+  color: rgba(255, 253, 248, 0.92);
 }
+
 .field-note__sample strong {
   display: block;
-  font-family: var(--public-display-font);
+  font-family: var(--font-display);
   font-size: clamp(3.3rem, 5vw, 4.65rem);
   font-weight: 500;
   line-height: 1.12;
   letter-spacing: 0.1em;
   margin-bottom: 0.7rem;
 }
+
 .field-note__sample p {
   margin: 0;
   line-height: 1.65;
   font-size: 0.92rem;
 }
+
 .field-note__sample p[lang='en'] {
-  font-size: 0.85rem;
-  color: #fff8e5;
+  font-size: 0.86rem;
+  color: rgba(255, 253, 248, 0.88);
 }
+
 figcaption {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  padding: 0.58rem 0.7rem;
+  padding: 0.7rem 0.65rem;
 }
+
 .field-note__caption {
   min-width: 0;
 }
+
 .field-note__caption strong {
   display: block;
-  font-family: var(--public-display-font);
-  font-size: 1.15rem;
+  font-family: var(--font-display);
+  font-size: 1.12rem;
+  font-weight: 700;
+  color: var(--color-ink);
 }
+
 .field-note__caption small {
   font-size: 0.75rem;
-  color: var(--color-ink-muted, #435658);
+  color: var(--color-ink-muted);
 }
+
 .field-note__caption a {
   color: inherit;
-  text-underline-offset: 0.12em;
+  text-underline-offset: 0.14em;
 }
+
 .field-note__controls {
   display: flex;
   align-items: center;
-  gap: 0.1rem;
+  gap: 0.2rem;
 }
+
 .field-note__controls span {
   white-space: nowrap;
-  color: var(--color-ink-muted, #435658);
-  font:
-    0.75rem ui-monospace,
-    monospace;
+  padding-inline: 0.25rem;
+  color: var(--color-ink-muted);
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
 }
+
 .field-note__controls button {
   display: grid;
   width: 2.75rem;
   height: 2.75rem;
   place-items: center;
-  color: #234539;
+  color: var(--color-ink);
   background: transparent;
-  border: 0;
-  border-radius: 6px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
   cursor: pointer;
-  transition: background-color var(--transition-fast, 160ms ease);
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast);
 }
+
 .field-note__controls button:hover {
-  background: #eeeee2;
+  border-color: var(--color-line);
+  color: var(--color-jade-hover);
+  background: var(--color-paper-tint);
 }
+
 .field-note__controls svg {
   width: 1.05rem;
   height: 1.05rem;
 }
+
 @media (max-width: 48rem) {
   .field-note__visual {
     height: auto;
@@ -323,9 +363,10 @@ figcaption {
     bottom: 1.1rem;
   }
 }
+
 @media (max-width: 25rem) {
   figcaption {
-    padding-inline: 0.2rem;
+    padding-inline: 0.25rem;
   }
   .field-note__caption strong {
     font-size: 1rem;

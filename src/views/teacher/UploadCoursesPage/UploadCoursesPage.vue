@@ -176,7 +176,7 @@ const saveCourse = async (shouldSubmit) => {
 </script>
 
 <template>
-  <section class="course-create mx-auto overflow-hidden rounded-[28px]">
+  <section class="course-create">
     <header class="create-header">
       <button
         type="button"
@@ -184,37 +184,44 @@ const saveCourse = async (shouldSubmit) => {
         :aria-label="t('courseCreate.back')"
         @click="router.push('/teacher/onlineCourses')"
       >
-        ←
+        <span aria-hidden="true">←</span>
       </button>
-      <div>
+      <div class="create-header__copy">
         <p class="eyebrow">{{ t('courseCreate.eyebrow') }}</p>
         <h1>{{ t('courseCreate.title') }}</h1>
-        <p>{{ t('courseCreate.lead') }}</p>
+        <p class="lead">{{ t('courseCreate.lead') }}</p>
       </div>
-      <span class="draft-mark">{{ t('courseCreate.draft') }}</span>
+      <span class="draft-mark tabular-nums">{{ t('courseCreate.draft') }}</span>
     </header>
 
     <section class="create-body">
       <aside class="preview-column">
         <div class="preview-note">
-          <span class="note-index">01</span>
+          <span class="note-index tabular-nums" aria-hidden="true">01</span>
           <div>
             <h2>{{ t('courseCreate.coverTitle') }}</h2>
             <p>{{ t('courseCreate.coverBody') }}</p>
           </div>
         </div>
 
-        <CourseCoverUploader
-          ref="coverUploaderRef"
-          @cover-change="handleCoverChange"
-          @restore="handleCoverRestore"
-          @state="coverStatus = $event"
-        />
+        <div class="cover-panel">
+          <CourseCoverUploader
+            ref="coverUploaderRef"
+            @cover-change="handleCoverChange"
+            @restore="handleCoverRestore"
+            @state="coverStatus = $event"
+          />
+        </div>
       </aside>
 
       <section class="form-column">
         <div class="section-heading">
-          <span>{{ t('courseCreate.sectionTitle') }}</span>
+          <div class="section-heading__title">
+            <span class="section-index tabular-nums" aria-hidden="true"
+              >02</span
+            >
+            <span>{{ t('courseCreate.sectionTitle') }}</span>
+          </div>
           <small>{{ t('courseCreate.requiredHint') }}</small>
         </div>
 
@@ -311,7 +318,7 @@ const saveCourse = async (shouldSubmit) => {
                 :min="1"
                 :max="1440"
                 controls-position="right"
-                class="number-input"
+                class="number-input tabular-nums"
               />
             </el-form-item>
 
@@ -325,7 +332,7 @@ const saveCourse = async (shouldSubmit) => {
                 :max="1000000"
                 :precision="2"
                 controls-position="right"
-                class="number-input"
+                class="number-input tabular-nums"
               />
             </el-form-item>
 
@@ -338,7 +345,7 @@ const saveCourse = async (shouldSubmit) => {
                 :min="1"
                 :max="10000"
                 controls-position="right"
-                class="number-input"
+                class="number-input tabular-nums"
               />
             </el-form-item>
 
@@ -392,11 +399,14 @@ const saveCourse = async (shouldSubmit) => {
 
 <style lang="scss" scoped>
 .course-create {
-  --ink: var(--color-ink);
-  --muted: var(--color-muted);
-  max-width: 1720px;
+  width: 100%;
+  min-width: 0;
+  max-width: var(--content-max);
+  margin: 0 auto;
+  overflow: hidden;
   border: 1px solid var(--color-line);
-  color: var(--ink);
+  border-radius: var(--radius-xl);
+  color: var(--color-ink);
   font-family: var(--font-body);
   background: var(--color-paper);
   box-shadow: var(--shadow-md);
@@ -405,17 +415,22 @@ const saveCourse = async (shouldSubmit) => {
 .create-header {
   position: relative;
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: start;
-  gap: 22px;
+  gap: var(--space-5);
   padding: clamp(26px, 4vw, 42px) clamp(20px, 4vw, 48px);
   overflow: hidden;
   color: var(--color-surface);
   background:
     radial-gradient(
       circle at 84% 12%,
-      color-mix(in srgb, var(--color-gold) 24%, transparent),
+      rgba(184, 137, 54, 0.22),
       transparent 30%
+    ),
+    repeating-linear-gradient(
+      140deg,
+      transparent 0 26px,
+      rgba(255, 253, 248, 0.025) 26px 27px
     ),
     linear-gradient(125deg, var(--color-ink), var(--color-ink-soft));
 }
@@ -426,243 +441,351 @@ const saveCourse = async (shouldSubmit) => {
   bottom: -92px;
   width: 290px;
   height: 180px;
-  border: 1px solid color-mix(in srgb, var(--color-gold) 30%, transparent);
+  border: 1px solid rgba(184, 137, 54, 0.28);
   border-radius: 50%;
+  pointer-events: none;
   content: '';
   transform: rotate(-12deg);
 }
 
+.create-header__copy {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+}
+
 .back-button {
+  position: relative;
+  z-index: 1;
   display: grid;
   width: 44px;
   height: 44px;
-  border: 1px solid color-mix(in srgb, var(--color-surface) 32%, transparent);
-  border-radius: 50%;
+  border: 1px solid rgba(255, 253, 248, 0.3);
+  border-radius: var(--radius-pill);
   color: var(--color-surface);
-  background: color-mix(in srgb, var(--color-surface) 10%, transparent);
+  background: rgba(255, 253, 248, 0.1);
   place-items: center;
-  font-size: 20px;
+  font-size: 1.15rem;
+  font-weight: 600;
   transition:
-    background var(--transition-fast),
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
     transform var(--transition-fast);
 }
 
 .back-button:hover {
-  background: color-mix(in srgb, var(--color-surface) 20%, transparent);
+  border-color: rgba(255, 253, 248, 0.52);
+  background: rgba(255, 253, 248, 0.2);
   transform: translateX(-2px);
 }
 
+.back-button:active {
+  transform: scale(0.96);
+}
+
+.back-button:focus-visible {
+  outline: 3px solid var(--color-focus-dark);
+  outline-offset: 2px;
+}
+
 .eyebrow {
-  margin: 0 0 9px;
-  color: color-mix(in srgb, var(--color-paper) 72%, var(--color-gold));
+  margin: 0 0 8px;
+  color: #e4c686;
   font-family: var(--font-mono);
   font-size: 0.75rem;
-  font-weight: 800;
-  letter-spacing: 0.16em;
+  font-weight: 700;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
 }
 
 .create-header h1 {
   margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(28px, 3vw, 46px);
-  line-height: 1.2;
+  font-size: clamp(1.65rem, 3vw, 2.5rem);
+  font-weight: 700;
+  line-height: 1.18;
 }
 
-.create-header p:last-child {
-  margin: 12px 0 0;
-  color: color-mix(in srgb, var(--color-surface) 78%, transparent);
+.create-header .lead {
+  max-width: 66ch;
+  margin: 10px 0 0;
+  color: rgba(255, 253, 248, 0.8);
+  font-size: 0.95rem;
+  line-height: 1.65;
 }
 
 .draft-mark {
+  position: relative;
   z-index: 1;
   padding: 7px 14px;
-  border: 1px solid color-mix(in srgb, var(--color-gold) 45%, transparent);
+  border: 1px solid rgba(228, 198, 134, 0.45);
   border-radius: var(--radius-pill);
-  color: color-mix(in srgb, var(--color-paper) 78%, var(--color-gold));
+  color: #f3dfb0;
+  background: rgba(15, 38, 43, 0.35);
   font-family: var(--font-mono);
   font-size: 0.75rem;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.12em;
+  white-space: nowrap;
 }
 
 .create-body {
   display: grid;
-  grid-template-columns: minmax(300px, 0.72fr) minmax(560px, 1.28fr);
-  gap: 42px;
-  padding: 42px 48px 52px;
+  grid-template-columns: minmax(290px, 0.72fr) minmax(0, 1.28fr);
+  gap: clamp(24px, 3vw, 40px);
+  padding: clamp(24px, 3.2vw, 42px) clamp(20px, 4vw, 48px)
+    clamp(32px, 4vw, 50px);
 }
 
 .preview-column {
   position: sticky;
-  top: 130px;
+  top: calc(var(--header-height, 72px) + 24px);
+  min-width: 0;
   align-self: start;
+  display: grid;
+  gap: var(--space-4);
 }
 
 .preview-note {
   display: flex;
-  gap: 15px;
-  margin: 0 0 22px;
+  gap: 14px;
   padding: 18px;
   border: 1px solid var(--color-line);
   border-left: 3px solid var(--color-jade);
-  border-radius: var(--radius-sm);
-  background: var(--color-paper-soft, var(--color-surface));
+  border-radius: var(--radius-md);
+  background: var(--color-paper-soft);
+  box-shadow: var(--shadow-xs);
 }
 
 .note-index {
   color: var(--color-cinnabar);
   font-family: var(--font-display);
-  font-size: 28px;
+  font-size: 1.65rem;
+  font-weight: 700;
+  line-height: 1;
 }
 
 .preview-note h2 {
   margin: 2px 0 5px;
+  color: var(--color-ink);
   font-family: var(--font-display);
-  font-size: 1rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.3;
 }
+
 .preview-note p {
   margin: 0;
-  color: var(--muted);
-  font-size: 0.8125rem;
+  color: var(--color-ink-muted);
+  font-size: 0.84rem;
   line-height: 1.6;
 }
 
-.cover-uploader {
+.cover-panel {
   padding: 20px;
   border: 1px solid var(--color-line);
-  border-radius: var(--radius-md);
-  background: var(--color-paper-soft, var(--color-surface));
+  border-radius: var(--radius-lg);
+  background: var(--color-paper-soft);
+  box-shadow: var(--shadow-sm);
 }
 
 .form-column {
-  padding: 30px 34px;
+  min-width: 0;
+  padding: clamp(22px, 3vw, 34px);
   border: 1px solid var(--color-line);
   border-radius: var(--radius-lg);
-  background: var(--color-paper-soft, var(--color-surface));
+  background: var(--color-paper-soft);
   box-shadow: var(--shadow-sm);
 }
 
 .section-heading {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  margin-bottom: 26px;
-  padding-bottom: 18px;
+  gap: 12px;
+  margin-bottom: 24px;
+  padding-bottom: 16px;
   border-bottom: 1px solid var(--color-line);
 }
 
-.section-heading span {
-  font-family: var(--font-display);
-  font-size: 28px;
-  font-weight: 800;
+.section-heading__title {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
 }
+
+.section-index {
+  color: var(--color-jade);
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.section-heading__title span:last-child {
+  color: var(--color-ink);
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 2.2vw, 1.75rem);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
 .section-heading small {
-  color: var(--muted);
-  font-size: 0.75rem;
+  color: var(--color-ink-muted);
+  font-size: 0.78rem;
+  font-weight: 500;
 }
 
 .form-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 2px 22px;
+  gap: 4px 22px;
+}
+
+.form-grid :deep(.el-form-item__label) {
+  color: var(--color-ink-soft);
+  font-weight: 600;
 }
 
 .span-two {
   grid-column: span 2;
 }
+
 .number-input {
   width: 100%;
 }
 
 .process-card {
   display: flex;
-  min-height: 72px;
+  min-height: 44px;
   flex-direction: column;
   justify-content: center;
+  align-self: start;
   margin-top: 30px;
   padding: 12px 16px;
-  border: 1px solid color-mix(in srgb, var(--color-jade) 24%, transparent);
+  border: 1px solid var(--color-line-jade);
   border-radius: var(--radius-sm);
   color: var(--color-ink);
-  background: var(--color-success-soft);
+  background: var(--color-jade-soft);
 }
 
 .process-card strong {
+  color: var(--color-jade-hover);
   font-size: 0.8125rem;
-  color: var(--color-jade);
+  font-weight: 700;
 }
+
 .process-card span {
-  margin-top: 4px;
-  font-size: 0.75rem;
+  margin-top: 3px;
+  color: var(--color-ink-soft);
+  font-size: 0.78rem;
+  font-weight: 500;
 }
 
 .action-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 24px;
+  gap: 20px;
   margin-top: 14px;
-  padding-top: 24px;
+  padding-top: 22px;
   border-top: 1px solid var(--color-line);
 }
 
 .action-bar p {
-  max-width: 430px;
+  max-width: 46ch;
   margin: 0;
-  color: var(--muted);
-  font-size: 0.8125rem;
+  color: var(--color-ink-muted);
+  font-size: 0.84rem;
+  line-height: 1.55;
 }
+
 .action-buttons {
   display: flex;
   flex: 0 0 auto;
+  flex-wrap: wrap;
   gap: 10px;
 }
 
-@media (max-width: 1180px) {
+.action-buttons :deep(.el-button) {
+  min-height: 44px;
+}
+
+.action-buttons :deep(.el-button + .el-button) {
+  margin-left: 0;
+}
+
+@media (max-width: 1120px) {
   .create-body {
     grid-template-columns: 1fr;
   }
+
   .preview-column {
     position: static;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 24px;
-  }
-  .cover-uploader {
-    grid-column: 2;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    align-items: start;
+    gap: 20px;
   }
 }
 
 @media (max-width: 760px) {
+  .course-create {
+    border-radius: var(--radius-lg);
+  }
+
   .create-header {
-    grid-template-columns: auto 1fr;
-    padding: 34px 22px;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 14px;
+    padding: 26px 20px;
   }
+
   .draft-mark {
-    display: none;
+    grid-column: 2;
+    justify-self: start;
   }
+
   .create-body {
-    padding: 26px 18px 36px;
+    padding: 22px 16px 30px;
   }
+
   .preview-column {
-    display: block;
+    grid-template-columns: 1fr;
   }
+
   .form-column {
-    padding: 24px 18px;
+    padding: 22px 16px;
   }
+
   .form-grid {
     grid-template-columns: 1fr;
   }
+
   .span-two {
     grid-column: auto;
   }
+
+  .process-card {
+    margin-top: 4px;
+    margin-bottom: 14px;
+  }
+
   .action-bar {
     align-items: stretch;
     flex-direction: column;
   }
+
   .action-buttons {
-    justify-content: flex-end;
+    flex-direction: column;
+  }
+
+  .action-buttons :deep(.el-button) {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .back-button {
+    transition: none;
   }
 }
 </style>

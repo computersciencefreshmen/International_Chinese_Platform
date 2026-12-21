@@ -42,7 +42,7 @@ usePublicMeta('public.teachers.metaTitle', 'public.teachers.metaDescription')
         <p>{{ t('public.teachers.lead') }}</p>
       </div>
       <div v-if="status === 'ready'" class="directory-count" aria-live="polite">
-        <strong>{{ total }}</strong>
+        <strong class="tabular-nums">{{ total }}</strong>
         <span>{{ t('public.teachers.availableCount') }}</span>
       </div>
     </header>

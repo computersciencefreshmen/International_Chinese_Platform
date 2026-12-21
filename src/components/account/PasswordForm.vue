@@ -227,8 +227,8 @@ async function submit() {
   background:
     radial-gradient(
       circle at 88% 12%,
-      rgba(43, 102, 90, 0.08),
-      transparent 28%
+      color-mix(in srgb, var(--color-jade) 7%, transparent),
+      transparent 30%
     ),
     var(--color-paper);
   font-family: var(--font-body);
@@ -236,20 +236,20 @@ async function submit() {
 
 .security-card {
   position: relative;
-  max-width: 680px;
+  max-width: 660px;
   margin: 0 auto;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-lg);
-  padding: clamp(24px, 5vw, 48px);
+  padding: clamp(24px, 5vw, 44px);
   background: var(--color-surface);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-md);
 }
 
 .security-index {
   display: inline-flex;
   align-items: center;
   margin-bottom: 14px;
-  border: 1px solid rgba(182, 71, 56, 0.24);
+  border: 1px solid rgba(179, 66, 52, 0.25);
   border-radius: var(--radius-pill);
   padding: 4px 12px;
   color: var(--color-cinnabar);
@@ -261,7 +261,7 @@ async function submit() {
 }
 
 .security-header {
-  margin-bottom: 28px;
+  margin-bottom: 26px;
   border-bottom: 1px solid var(--color-line);
   padding-bottom: 20px;
 }
@@ -277,16 +277,17 @@ async function submit() {
 }
 
 .security-header h1 {
-  margin: 8px 0 8px;
+  margin: 8px 0;
   font-family: var(--font-display);
-  font-size: clamp(1.75rem, 4vw, 2.5rem);
+  font-size: clamp(1.75rem, 4vw, 2.4rem);
+  font-weight: 700;
   line-height: 1.15;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.025em;
 }
 
 .security-header .lead {
   margin: 0;
-  color: var(--color-muted);
+  color: var(--color-ink-muted);
   line-height: 1.7;
 }
 
@@ -296,24 +297,33 @@ async function submit() {
 
 .strength-meter {
   display: grid;
-  gap: 6px;
-  margin: -6px 0 18px;
+  gap: 8px;
+  margin: -4px 0 18px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  background: var(--color-paper-tint);
 }
 
 .strength-label {
-  color: var(--color-muted);
-  font-size: 0.78rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--color-ink-muted);
+  font-size: 0.8rem;
+  font-weight: 500;
 }
 
 .strength-label strong {
   color: var(--color-ink);
+  font-weight: 700;
 }
 
 .strength-track {
-  height: 6px;
+  height: 7px;
   overflow: hidden;
   border-radius: var(--radius-pill);
-  background: rgba(16, 42, 47, 0.1);
+  background: rgba(15, 38, 43, 0.1);
 }
 
 .strength-fill {
@@ -321,7 +331,7 @@ async function submit() {
   width: 0%;
   height: 100%;
   border-radius: inherit;
-  background: var(--color-muted);
+  background: var(--color-ink-muted);
   transition:
     width var(--transition-base),
     background var(--transition-base);
@@ -346,22 +356,27 @@ async function submit() {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin: 2px 0 18px;
+  margin: 4px 0 18px;
 }
 
 .password-rule span {
-  border: 1px solid var(--color-line-strong);
+  border: 1px solid var(--color-line);
   border-radius: var(--radius-pill);
-  padding: 5px 11px;
-  color: var(--color-muted);
-  background: rgba(245, 241, 232, 0.55);
+  padding: 5px 12px;
+  color: var(--color-ink-muted);
+  background: var(--color-paper-tint);
   font-size: 0.75rem;
+  font-weight: 500;
+  transition:
+    border-color var(--transition-fast),
+    background-color var(--transition-fast),
+    color var(--transition-fast);
 }
 
 .password-rule span.is-met {
-  border-color: rgba(43, 102, 90, 0.32);
-  color: var(--color-jade);
-  background: var(--color-success-soft);
+  border-color: var(--color-line-jade);
+  color: var(--color-jade-hover);
+  background: var(--color-jade-soft);
   font-weight: 600;
 }
 
@@ -372,7 +387,7 @@ async function submit() {
 }
 
 .live-feedback.is-match {
-  color: var(--color-jade);
+  color: var(--color-jade-hover);
 }
 
 .live-feedback.is-mismatch {
@@ -387,17 +402,17 @@ async function submit() {
   width: 100%;
   min-height: 46px;
   margin-top: 10px;
-  border-color: var(--color-ink);
+  border-color: var(--color-jade);
   border-radius: var(--radius-sm);
-  background: var(--color-ink);
-  font-weight: 700;
-  letter-spacing: 0.06em;
+  background: var(--color-jade);
+  font-weight: 600;
+  letter-spacing: 0.04em;
 }
 
-:deep(.el-button--primary:hover),
-:deep(.el-button--primary:focus-visible) {
-  border-color: var(--color-jade);
-  background: var(--color-jade);
+:deep(.el-button--primary:hover:not(:disabled)),
+:deep(.el-button--primary:focus-visible:not(:disabled)) {
+  border-color: var(--color-jade-hover);
+  background: var(--color-jade-hover);
 }
 
 @media (max-width: 560px) {
