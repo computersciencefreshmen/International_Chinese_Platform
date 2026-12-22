@@ -8,6 +8,7 @@ import {
   DEMO_IDS,
   DEMO_PASSWORD,
   hashPassword,
+  seedCatalog,
   seedDatabase,
   verifyPasswordHash
 } from './seed-data.js'
@@ -17,6 +18,7 @@ export {
   DEMO_IDS,
   DEMO_PASSWORD,
   hashPassword,
+  seedCatalog,
   seedDatabase,
   verifyPasswordHash
 }
@@ -33,7 +35,7 @@ if (isMainModule()) {
     throw new Error('db:seed is disabled in production')
   }
   const database = await createDatabase()
-  const result = await seedDatabase(database)
+  const result = await seedDatabase(database, { includeCatalog: true })
   await database.close()
   process.stdout.write(
     `Demo data seeded (${result.users} users, ${result.courses} courses)\n`

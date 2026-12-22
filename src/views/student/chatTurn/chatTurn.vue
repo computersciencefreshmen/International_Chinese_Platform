@@ -495,11 +495,10 @@ function speak(content, turnId = '') {
 
 function openDigitalHuman() {
   const sessionId = activeSession.value?.id
-  if (!sessionId) return
   stopSpeaking()
   router.push({
     path: '/student/digitalHuman',
-    query: { dialogueId: sessionId }
+    query: sessionId ? { dialogueId: sessionId } : {}
   })
 }
 
@@ -674,11 +673,7 @@ onBeforeUnmount(stopSpeaking)
                   : lt('coaching.toggleOff')
               }}
             </button>
-            <el-button
-              plain
-              :disabled="!activeSession?.id"
-              @click="openDigitalHuman"
-            >
+            <el-button plain @click="openDigitalHuman">
               {{ t('chatTurn.openImmersion') }}
             </el-button>
             <button
@@ -729,6 +724,18 @@ onBeforeUnmount(stopSpeaking)
                 >
                   {{ turn.coaching.pinyin }}
                 </p>
+                <div
+                  v-if="showCoaching && turn.coaching?.toneMarkers?.length"
+                  class="turn-tones"
+                >
+                  <span
+                    v-for="marker in turn.coaching.toneMarkers"
+                    :key="marker"
+                    class="turn-tone-pill"
+                  >
+                    {{ marker }}
+                  </span>
+                </div>
                 <div v-if="turn.speaker === 'tutor'" class="turn-actions">
                   <button
                     type="button"
@@ -1370,6 +1377,23 @@ onBeforeUnmount(stopSpeaking)
   margin-top: 6px !important;
   font-size: 13px;
   color: var(--jade);
+}
+
+.turn-tones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.turn-tone-pill {
+  padding: 2px 8px;
+  border: 1px solid var(--color-line-jade);
+  border-radius: var(--radius-pill);
+  background: var(--color-jade-soft);
+  color: var(--color-jade-hover);
+  font-size: 11px;
+  font-weight: 600;
 }
 
 .turn-actions {

@@ -41,6 +41,12 @@ const router = createRouter({
           component: () => import('@/views/public/PracticeStudio.vue')
         },
         {
+          path: 'digital-human',
+          name: 'PublicDigitalHuman',
+          component: () => import('@/views/public/DigitalHumanView.vue'),
+          meta: { public: true, titleKey: 'public.digitalHuman.metaTitle' }
+        },
+        {
           path: 'teachers',
           name: 'publicTeachers',
           component: () => import('@/views/public/TeacherDirectory.vue')

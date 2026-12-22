@@ -46,7 +46,24 @@ defineProps({
   position: relative;
   overflow: hidden;
   aspect-ratio: 8 / 5;
-  background: var(--color-paper-warm);
+  background: linear-gradient(
+    145deg,
+    var(--color-paper-warm) 0%,
+    var(--color-paper-tint) 100%
+  );
+}
+
+.editorial-cover::after {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(15, 38, 43, 0.14) 0%,
+    transparent 35%,
+    rgba(15, 38, 43, 0.12) 100%
+  );
+  content: '';
 }
 
 .editorial-cover img {

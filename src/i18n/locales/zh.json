@@ -300,6 +300,7 @@
     },
     "nav": {
       "practice": "情景练习",
+      "digitalHuman": "数字人助教",
       "home": "首页",
       "teachers": "找教师",
       "courses": "选课程",
@@ -309,6 +310,10 @@
       "primary": "主导航",
       "mobile": "移动端导航",
       "toggleMenu": "展开或收起导航菜单"
+    },
+    "digitalHuman": {
+      "metaTitle": "数字人互动中文助教",
+      "metaDescription": "与小雅数字人助教展开实时中文对话练习，体验拼音声调提示、语法讲评与个性化课程教师推荐。"
     },
     "footer": {
       "mission": "连接中文学习者、认证教师与真实学习场景的公开测试平台。",
@@ -346,7 +351,10 @@
       "referenceRate": "参考价格",
       "priceOnRequest": "请咨询教师",
       "viewProfile": "查看资料",
-      "viewNamed": "查看 {name} 的资料"
+      "viewNamed": "查看 {name} 的资料",
+      "ratingLabel": "评分 {rating}",
+      "lessonsCompleted": "已授 {count} 课时",
+      "certificatesLabel": "资质认证"
     },
     "course": {
       "untitled": "未命名课程",
@@ -354,6 +362,7 @@
       "teacher": "授课教师",
       "duration": "课时长度",
       "minutes": "{count} 分钟",
+      "lessonsCount": "共 {count} 课",
       "referencePrice": "参考价格",
       "free": "暂未标价",
       "viewDetails": "查看课程",
@@ -387,15 +396,15 @@
       "teachersTitle": "找到值得信赖的教师",
       "teachersLead": "所有公开资料都来自已启用并通过平台审核的教师。",
       "viewAllTeachers": "查看全部教师",
-      "noTeachersTitle": "首批教师正在准备",
-      "noTeachersBody": "生产环境不会用演示资料充数；教师通过审核后，真实资料会显示在这里。",
+      "noTeachersTitle": "暂无可展示的认证教师",
+      "noTeachersBody": "教师通过资质审核后，公开资料会显示在这里。",
       "joinAsTeacher": "申请成为教师",
       "coursesEyebrow": "选择学习方式",
       "coursesTitle": "探索已发布课程",
       "coursesLead": "先了解课程重点、水平、建议时长和参考价格，再判断是否适合。",
       "viewAllCourses": "查看全部课程",
       "noCoursesTitle": "课程正在准备",
-      "noCoursesBody": "认证教师正在完善首批公开课程。平台不会把演示内容伪装成真实课程。",
+      "noCoursesBody": "审核通过的新增中文课程发布后会显示在这里。",
       "valuesEyebrow": "兼顾学习与教学",
       "valuesTitle": "从容地开始一段学习",
       "valuesLead": "学生在行动前看清信息，教师则拥有围绕真实教学工作的专业空间。",
@@ -440,6 +449,8 @@
       "searchPlaceholder": "课程名称、技能或主题",
       "categoryLabel": "课程分类",
       "categoryPlaceholder": "例如：口语或 HSK",
+      "levelLabel": "适用水平",
+      "allLevels": "全部级别",
       "emptyTitle": "没有符合条件的课程",
       "emptyBody": "请扩大搜索范围或清除筛选。新课程审核通过后会显示在这里。",
       "results": "共 {count} 门课程",
@@ -455,12 +466,17 @@
       "signInToBook": "登录后预约",
       "requestBooking": "发起预约",
       "returnToWorkspace": "返回工作台",
+      "practiseDigitalHuman": "与数字人试练该方向话题",
       "confirmationRequired": "所有预约都需要教师确认。",
       "noCharge": "公开测试期间不会收取费用。",
       "timezone": "时间按你的设备时区显示：{timezone}。",
       "aboutEyebrow": "教师资料",
       "aboutTitle": "关于这位教师",
       "location": "所在地区",
+      "accentLabel": "口音与语域",
+      "certificatesTitle": "专业资质证书",
+      "lessonPlanEyebrow": "示范课结构",
+      "lessonPlanTitle": "一节一对一课堂如何展开",
       "methodEyebrow": "教学方式",
       "methodTitle": "课堂如何进行",
       "methodPending": "教师正在完善详细的教学说明。",
@@ -480,8 +496,18 @@
       "signInToContinue": "登录后继续",
       "openLearningSpace": "进入学习空间",
       "returnToWorkspace": "返回工作台",
+      "practiseDigitalHuman": "在数字人工作室预习",
       "suggestedCapacity": "建议人数",
       "learners": "{count} 人",
+      "hskLabel": "等级与标准",
+      "textbookLabel": "对标教材",
+      "vocabTargetLabel": "词汇目标",
+      "charTargetLabel": "汉字目标",
+      "lessonsTotalLabel": "课程节数",
+      "outcomesTitle": "学习成果",
+      "syllabusEyebrow": "结构化大纲",
+      "syllabusTitle": "课程模块与教学安排",
+      "targetAudienceTitle": "适合学习者",
       "meetTeacher": "查看教师资料",
       "noPurchaseNotice": "公开测试版暂不处理课程购买，页面价格仅供参考。",
       "overviewEyebrow": "课程概览",
@@ -633,7 +659,11 @@
       "topicLabel": "学习主题",
       "goToStudentHome": "前往学生首页",
       "stayHere": "留在当前页面",
-      "statusLabel": "预约状态"
+      "statusLabel": "预约状态",
+      "showcasePreviewTitle": "示例预约预览已保存",
+      "showcasePreviewBody": "向 {teacher} 发起的示例课程预约已在本地浏览器保存体验记录。示例教师处于公开展示模式，不会写入生产预约数据库。",
+      "showcasePreviewStatus": "本地展示预览已确认",
+      "showcasePreviewNote": "如需真实排课并同步至学习日程，可登录后预约已入驻平台的认证教师。"
     }
   },
   "account": {
@@ -750,7 +780,7 @@
       "years": "{count} 年",
       "referenceRate": "参考价格",
       "emptyTitle": "认证教师正在准备",
-      "emptyBody": "平台不会用演示账户充数；真实教师通过审核后会显示在这里。"
+      "emptyBody": "教师通过平台资质审核后，公开资料会显示在这里。"
     },
     "courses": {
       "eyebrow": "已发布学习内容",

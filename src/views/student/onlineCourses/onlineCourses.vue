@@ -38,9 +38,12 @@ const selectedCourse = ref(null)
 const CATEGORY_MAP = {
   综合汉语: 'courseCreate.categories.general',
   生活口语: 'courseCreate.categories.daily',
+  'HSK 备考': 'courseCreate.categories.hsk',
+  商务汉语: 'courseCreate.categories.business',
   文化口语: 'courseCreate.categories.culture',
-  语法精讲: 'courseCreate.categories.grammar',
-  'HSK 备考': 'courseCreate.categories.hsk'
+  语音声调: 'courseCreate.categories.pronunciation',
+  青少与考试: 'courseCreate.categories.youth',
+  语法精讲: 'courseCreate.categories.grammar'
 }
 
 const categoryLabel = (value) =>
@@ -52,9 +55,12 @@ const categories = computed(() => [
   { label: t('onlineCourses.allCategories'), value: '' },
   { label: t('courseCreate.categories.general'), value: '综合汉语' },
   { label: t('courseCreate.categories.daily'), value: '生活口语' },
+  { label: t('courseCreate.categories.hsk'), value: 'HSK 备考' },
+  { label: t('courseCreate.categories.business'), value: '商务汉语' },
   { label: t('courseCreate.categories.culture'), value: '文化口语' },
-  { label: t('courseCreate.categories.grammar'), value: '语法精讲' },
-  { label: t('courseCreate.categories.hsk'), value: 'HSK 备考' }
+  { label: t('courseCreate.categories.pronunciation'), value: '语音声调' },
+  { label: t('courseCreate.categories.youth'), value: '青少与考试' },
+  { label: t('courseCreate.categories.grammar'), value: '语法精讲' }
 ])
 
 const totalPages = computed(() =>
@@ -262,6 +268,9 @@ onMounted(() => loadCourses())
               <span>{{ categoryLabel(course.category) }}</span>
               <strong>{{ course.title.slice(0, 2) }}</strong>
             </div>
+            <span v-if="course.hskLevel" class="hsk-chip">{{
+              course.hskLevel
+            }}</span>
             <span class="level-chip">{{ levelLabel(course.level) }}</span>
           </div>
           <div class="course-body">
@@ -275,7 +284,13 @@ onMounted(() => loadCourses())
             <div class="course-meta">
               <span
                 ><el-icon aria-hidden="true"><User /></el-icon
-                >{{ course.teacher.displayName }}</span
+                >{{ course.teacher.displayName }}
+                <small
+                  v-if="Number(course.teacher?.rating) > 0"
+                  class="tabular-nums"
+                >
+                  ★ {{ Number(course.teacher.rating).toFixed(2) }}
+                </small></span
               >
               <span class="tabular-nums"
                 ><el-icon aria-hidden="true"><Clock /></el-icon
@@ -657,6 +672,20 @@ onMounted(() => loadCourses())
   font-weight: 700;
   line-height: 1;
   opacity: 0.28;
+}
+
+.hsk-chip {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  padding: 5px 10px;
+  border: 1px solid rgba(255, 253, 248, 0.35);
+  border-radius: var(--radius-pill);
+  color: #fffdf8;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: rgba(15, 38, 43, 0.78);
+  backdrop-filter: blur(8px);
 }
 
 .level-chip {

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" role="img" aria-label="HSKK Fluency and Storytelling cover">
+  <defs>
+    <linearGradient id="c6-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f1f2f7"/>
+      <stop offset="100%" stop-color="#dde3ed"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="420" fill="url(#c6-bg)"/>
+  <rect x="24" y="24" width="592" height="372" rx="18" fill="none" stroke="#3c4f65" stroke-opacity="0.22" stroke-width="2"/>
+  <circle cx="152" cy="210" r="82" fill="#3c4f65"/>
+  <text x="152" y="232" text-anchor="middle" font-family="serif" font-size="70" font-weight="700" fill="#fffdf8">言</text>
+  <path d="M270 278c18-32 36-32 54 0s36 32 54 0 36-32 54 0 36 32 54 0" fill="none" stroke="#b93e2c" stroke-width="5" stroke-linecap="round"/>
+  <text x="270" y="160" font-family="sans-serif" font-size="25" font-weight="700" fill="#243140">HSKK Oral Fluency Studio</text>
+  <text x="270" y="198" font-family="sans-serif" font-size="16" fill="#4f6073">Prosody · Shadowing · Picture Narration</text>
+</svg>

@@ -19,6 +19,7 @@ import authRoutes from './routes/auth.js'
 import appointmentRoutes from './routes/appointments.js'
 import courseRoutes from './routes/courses.js'
 import dialogueRoutes from './routes/dialogues.js'
+import digitalHumanRoutes from './routes/digital-human.js'
 import fileRoutes from './routes/files.js'
 import notificationRoutes from './routes/notifications.js'
 import profileRoutes from './routes/profile.js'
@@ -168,6 +169,8 @@ export async function buildApp({
     await app.register(teacherRoutes)
     await app.register(appointmentRoutes)
   }
+
+  await app.register(digitalHumanRoutes)
 
   app.get('/api/v1/health', async (_request, reply) =>
     sendSuccess(

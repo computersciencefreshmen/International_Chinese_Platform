@@ -17,6 +17,37 @@ const levelLabel = computed(() =>
   t(`public.course.levels.${props.course.level || 'all'}`)
 )
 
+const CATEGORY_MAP = {
+  综合汉语: 'courseCreate.categories.general',
+  生活口语: 'courseCreate.categories.daily',
+  'HSK 备考': 'courseCreate.categories.hsk',
+  商务汉语: 'courseCreate.categories.business',
+  文化口语: 'courseCreate.categories.culture',
+  语音声调: 'courseCreate.categories.pronunciation',
+  青少与考试: 'courseCreate.categories.youth',
+  语法精讲: 'courseCreate.categories.grammar'
+}
+
+const categoryLabel = (value) =>
+  CATEGORY_MAP[value] ? t(CATEGORY_MAP[value]) : value || ''
+
+const displaySummary = computed(() => {
+  if (locale.value === 'en' && props.course.summaryEn) {
+    return props.course.summaryEn
+  }
+  return props.course.summary || t('public.course.summaryPending')
+})
+
+const teacherRating = computed(() => {
+  const score = Number(props.course.teacher?.rating)
+  return Number.isFinite(score) && score > 0 ? score.toFixed(2) : ''
+})
+
+const lessonsCount = computed(() => {
+  const count = Number(props.course.lessonsCount)
+  return Number.isFinite(count) && count > 0 ? count : 0
+})
+
 const money = computed(() => {
   const cents = Number(props.course.priceCents)
   if (!Number.isFinite(cents) || cents <= 0) {
@@ -37,26 +68,53 @@ const money = computed(() => {
       <EditorialCover
         :src="course.coverUrl"
         :alt="course.title || t('public.course.untitled')"
-        :category="course.category"
+        :category="categoryLabel(course.category)"
       />
+      <span v-if="course.hskLevel" class="course-card__hsk">{{
+        course.hskLevel
+      }}</span>
       <span class="course-card__level">{{ levelLabel }}</span>
     </RouterLink>
 
     <div class="course-card__body">
-      <p class="course-card__category">{{ course.category }}</p>
+      <div class="course-card__meta-top">
+        <p class="course-card__category">
+          {{ categoryLabel(course.category) }}
+        </p>
+        <span v-if="lessonsCount" class="course-card__lessons tabular-nums">
+          {{ t('public.course.lessonsCount', { count: lessonsCount }) }}
+        </span>
+      </div>
       <h3>
         <RouterLink :to="`/courses/${course.id}`">
           {{ course.title || t('public.course.untitled') }}
         </RouterLink>
       </h3>
       <p class="course-card__summary">
-        {{ course.summary || t('public.course.summaryPending') }}
+        {{ displaySummary }}
+      </p>
+      <p v-if="course.textbookAlignment" class="course-card__textbook">
+        {{ course.textbookAlignment }}
       </p>
 
       <dl class="course-card__facts">
         <div>
           <dt>{{ t('public.course.teacher') }}</dt>
-          <dd>{{ course.teacher?.displayName || '—' }}</dd>
+          <dd class="course-card__teacher-cell">
+            <img
+              v-if="course.teacher?.avatarUrl"
+              :src="course.teacher.avatarUrl"
+              alt=""
+              width="20"
+              height="20"
+              loading="lazy"
+              decoding="async"
+            />
+            <span>{{ course.teacher?.displayName || '—' }}</span>
+            <small v-if="teacherRating" class="tabular-nums"
+              >★ {{ teacherRating }}</small
+            >
+          </dd>
         </div>
         <div>
           <dt>{{ t('public.course.duration') }}</dt>
@@ -121,6 +179,21 @@ const money = computed(() => {
   transform: scale(1.04);
 }
 
+.course-card__hsk {
+  position: absolute;
+  top: 0.85rem;
+  left: 0.85rem;
+  padding: 0.3rem 0.68rem;
+  border: 1px solid rgba(255, 253, 248, 0.35);
+  border-radius: var(--radius-pill);
+  color: #fffdf8;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  background: rgba(15, 38, 43, 0.78);
+  backdrop-filter: blur(8px);
+}
+
 .course-card__level {
   position: absolute;
   top: 0.85rem;
@@ -143,6 +216,13 @@ const money = computed(() => {
   flex-direction: column;
 }
 
+.course-card__meta-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
 .course-card__category {
   margin: 0;
   color: var(--color-cinnabar);
@@ -150,6 +230,50 @@ const money = computed(() => {
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+}
+
+.course-card__lessons {
+  color: var(--color-jade-hover);
+  font-size: 0.73rem;
+  font-weight: 700;
+}
+
+.course-card__textbook {
+  margin: 0.55rem 0 0;
+  color: var(--color-ink-subtle);
+  font-size: 0.76rem;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.course-card__teacher-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.38rem;
+}
+
+.course-card__teacher-cell img {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid var(--color-line);
+}
+
+.course-card__teacher-cell span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.course-card__teacher-cell small {
+  flex: 0 0 auto;
+  color: var(--color-gold-ink);
+  font-size: 0.74rem;
+  font-weight: 700;
 }
 
 .course-card h3 {

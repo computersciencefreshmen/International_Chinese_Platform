@@ -103,6 +103,22 @@ const formatCurrency = (cents) => {
   }).format(Number(cents) / 100)
 }
 
+const CATEGORY_MAP = {
+  综合汉语: 'courseCreate.categories.general',
+  生活口语: 'courseCreate.categories.daily',
+  'HSK 备考': 'courseCreate.categories.hsk',
+  商务汉语: 'courseCreate.categories.business',
+  文化口语: 'courseCreate.categories.culture',
+  语音声调: 'courseCreate.categories.pronunciation',
+  青少与考试: 'courseCreate.categories.youth',
+  语法精讲: 'courseCreate.categories.grammar'
+}
+
+const categoryLabel = (value) =>
+  CATEGORY_MAP[value]
+    ? t(CATEGORY_MAP[value])
+    : value || t('studentHome.courses.categoryFallback')
+
 const todayLabel = computed(() =>
   new Intl.DateTimeFormat(dateLocale.value, {
     month: 'long',
@@ -309,7 +325,10 @@ const loadAssignments = () => {
 
   assignmentsRequestPromise = (async () => {
     try {
-      const visibleCourses = await loadAllPublishedCourses()
+      const allCourses = await loadAllPublishedCourses()
+      const visibleCourses = allCourses.filter(
+        (course) => course && course.isSimulated !== true
+      )
       if (!visibleCourses.length) {
         assignments.value = []
         return
@@ -857,9 +876,17 @@ onMounted(loadDashboard)
               {{ t('studentHome.teachers.seal') }}
             </span>
             <div>
-              <span class="verified-badge">
-                {{ t('studentHome.teachers.verified') }}
-              </span>
+              <div class="teacher-badges">
+                <span class="verified-badge">
+                  {{ t('studentHome.teachers.verified') }}
+                </span>
+                <span
+                  v-if="Number(teacher.rating) > 0"
+                  class="rating-badge tabular-nums"
+                >
+                  ★ {{ Number(teacher.rating).toFixed(2) }}
+                </span>
+              </div>
               <h3>
                 {{
                   teacher.displayName || t('studentHome.common.teacherFallback')
@@ -979,9 +1006,14 @@ onMounted(loadDashboard)
             </div>
           </div>
           <div class="course-copy">
-            <span class="course-category">
-              {{ course.category || t('studentHome.courses.categoryFallback') }}
-            </span>
+            <div class="course-badges">
+              <span class="course-category">
+                {{ categoryLabel(course.category) }}
+              </span>
+              <span v-if="course.hskLevel" class="course-hsk">
+                {{ course.hskLevel }}
+              </span>
+            </div>
             <h3>
               {{ course.title || t('studentHome.courses.defaultTitle') }}
             </h3>
@@ -1383,12 +1415,29 @@ onMounted(loadDashboard)
 
 .status-badge,
 .verified-badge,
+.rating-badge,
 .course-category,
+.course-hsk,
 .specialty-list span {
   border-radius: var(--radius-pill);
   padding: 4px 10px;
   font-size: 0.75rem;
   font-weight: 700;
+}
+
+.teacher-badges,
+.course-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.rating-badge,
+.course-hsk {
+  border: 1px solid rgba(184, 137, 54, 0.34);
+  color: var(--color-gold-ink);
+  background: var(--color-gold-soft);
 }
 
 .status-badge,

@@ -39,6 +39,13 @@ const { t: lt } = useI18n({
           '在学生对话实验室进行多轮情境练习，或预约平台认证中文教师进行一对一实时指导。',
         studentPractice: '进入学生 AI 对话练习',
         exploreTutors: '浏览平台认证教师'
+      },
+      digitalBanner: {
+        eyebrow: 'AI 数字人实时对练',
+        title: '想自由开口聊几句？试试小雅数字人工作室',
+        description:
+          '无需登录即可直接进行多轮语音与文字对话，实时查看拼音变调、语法解析与课程推荐。',
+        cta: '打开数字人工作室'
       }
     },
     en: {
@@ -70,6 +77,14 @@ const { t: lt } = useI18n({
           'Continue with multi-turn coached dialogues in the Student Workspace or meet a certified Chinese tutor.',
         studentPractice: 'Continue in Student AI Practice',
         exploreTutors: 'Explore Certified Tutors'
+      },
+      digitalBanner: {
+        eyebrow: 'LIVE DIGITAL HUMAN STUDIO',
+        title:
+          'Ready for open-ended Mandarin conversation? Meet Teacher Xiaoya',
+        description:
+          'Practise multi-turn speaking & listening right in your browser with instant pinyin, tone sandhi tips, and course matches.',
+        cta: 'Open Digital Human Studio'
       }
     }
   }
@@ -249,6 +264,17 @@ onBeforeUnmount(stopSpeaking)
         </p>
       </div>
     </header>
+
+    <aside class="digital-human-banner" :aria-label="lt('digitalBanner.title')">
+      <div class="digital-human-banner__copy">
+        <span>{{ lt('digitalBanner.eyebrow') }}</span>
+        <h2>{{ lt('digitalBanner.title') }}</h2>
+        <p>{{ lt('digitalBanner.description') }}</p>
+      </div>
+      <RouterLink to="/digital-human" class="digital-human-banner__cta">
+        {{ lt('digitalBanner.cta') }} <span aria-hidden="true">→</span>
+      </RouterLink>
+    </aside>
 
     <div class="studio-grid">
       <nav class="index" :aria-label="t('practice.scenarios')">
@@ -600,6 +626,76 @@ h1 {
 
 .tally {
   margin: 0;
+}
+
+.digital-human-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+  margin-top: 1.5rem;
+  padding: 1.25rem 1.5rem;
+  border: 1px solid rgba(255, 253, 248, 0.14);
+  border-radius: var(--radius-lg);
+  color: #fffdf8;
+  background: linear-gradient(
+    135deg,
+    var(--color-ink) 0%,
+    var(--color-ink-soft) 58%,
+    var(--color-jade-hover) 100%
+  );
+  box-shadow: var(--shadow-sm);
+}
+
+.digital-human-banner__copy {
+  min-width: 0;
+}
+
+.digital-human-banner__copy span {
+  display: inline-block;
+  color: color-mix(in srgb, var(--color-gold) 74%, #fffdf8);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+.digital-human-banner__copy h2 {
+  margin: 0.35rem 0 0.25rem;
+  font-family: var(--font-display);
+  font-size: clamp(1.15rem, 2.2vw, 1.45rem);
+  font-weight: 600;
+}
+
+.digital-human-banner__copy p {
+  margin: 0;
+  color: rgba(255, 253, 248, 0.84);
+  font-size: 0.88rem;
+  line-height: 1.55;
+}
+
+.digital-human-banner__cta {
+  display: inline-flex;
+  flex: 0 0 auto;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.65rem 1.25rem;
+  border-radius: var(--radius-pill);
+  background: #fffdf8;
+  color: var(--color-ink);
+  font-size: 0.86rem;
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: var(--shadow-xs);
+  transition:
+    background-color var(--transition-fast),
+    transform var(--transition-fast);
+}
+
+.digital-human-banner__cta:hover {
+  background: var(--color-paper);
+  transform: translateY(-1px);
 }
 
 .studio-grid {
@@ -1144,6 +1240,11 @@ h1 {
 }
 
 @media (max-width: 46rem) {
+  .digital-human-banner {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
   .studio-head__meta {
     align-items: flex-start;
   }

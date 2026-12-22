@@ -3,6 +3,11 @@ import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 
 import { SESSION_COOKIE_NAME } from '../lib/session.js'
+import {
+  enrichCourseFromCatalog,
+  mergeAndFilterCourses,
+  resolveCourseDetailFallback
+} from '../services/catalog-service.js'
 
 const courseStatuses = ['draft', 'pending', 'published', 'rejected', 'archived']
 
@@ -57,7 +62,9 @@ const listCoursesQuerySchema = z
     pageSize: z.coerce.number().int().min(1).max(100).default(12),
     search: z.string().trim().max(100).optional(),
     category: z.string().trim().min(1).max(80).optional(),
-    status: courseStatusSchema.optional()
+    level: courseLevelSchema.optional(),
+    status: courseStatusSchema.optional(),
+    locale: z.enum(['zh', 'en']).optional()
   })
   .strict()
 
@@ -238,8 +245,42 @@ export async function courseRoutes(app) {
         return validationError(reply, result)
       }
 
-      const { page, pageSize, search, category, status } = result.data
+      const { page, pageSize, search, category, level, status } = result.data
       const user = request.auth?.user
+      const fallbackEnabled = app.config?.enableCatalogFallback === true
+
+      if (
+        fallbackEnabled &&
+        (!user || user.role === 'student') &&
+        (!status || status === 'published')
+      ) {
+        let liveItems = []
+        try {
+          const liveRows = await db
+            .prepare(
+              `${courseSelect}
+               WHERE c.status = 'published'
+                 AND u.status = 'active'
+                 AND tp.verified_at IS NOT NULL
+               ORDER BY COALESCE(c.published_at, c.updated_at) DESC, c.id DESC`
+            )
+            .all()
+          liveItems = liveRows.map(courseFromRow)
+        } catch (error) {
+          request.log?.warn?.(
+            { err: error },
+            'Course catalog query failed; using simulated catalog fallback'
+          )
+        }
+
+        return responseData(
+          reply,
+          mergeAndFilterCourses(liveItems, result.data, {
+            includeSimulated: true
+          })
+        )
+      }
+
       const where = []
       const parameters = []
 
@@ -264,6 +305,11 @@ export async function courseRoutes(app) {
       if (category) {
         where.push('c.category = ?')
         parameters.push(category)
+      }
+
+      if (level && level !== 'all') {
+        where.push('c.level = ?')
+        parameters.push(level)
       }
 
       if (search) {
@@ -322,8 +368,17 @@ export async function courseRoutes(app) {
         return validationError(reply, paramsResult)
       }
 
+      const fallbackEnabled = app.config?.enableCatalogFallback === true
       const course = await findCourse(db, paramsResult.data.id)
       if (!course) {
+        if (fallbackEnabled) {
+          const fallback = resolveCourseDetailFallback(paramsResult.data.id, {
+            includeSimulated: true
+          })
+          if (fallback) {
+            return responseData(reply, fallback)
+          }
+        }
         return responseError(reply, 404, '课程不存在')
       }
 
@@ -338,7 +393,9 @@ export async function courseRoutes(app) {
         return responseError(reply, 404, '课程不存在')
       }
 
-      const data = courseFromRow(course)
+      const data = fallbackEnabled
+        ? enrichCourseFromCatalog(courseFromRow(course))
+        : courseFromRow(course)
       if (canReadUnpublishedCourse(request, course)) {
         const latestReview = await db
           .prepare(

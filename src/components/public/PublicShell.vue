@@ -27,6 +27,7 @@ const dashboardPath = computed(() => roleHome[userStore.role] || '/login')
 const navItems = computed(() => [
   { to: '/', label: t('public.nav.home') },
   { to: '/practice', label: t('public.nav.practice') },
+  { to: '/digital-human', label: t('public.nav.digitalHuman') },
   { to: '/teachers', label: t('public.nav.teachers') },
   { to: '/courses', label: t('public.nav.courses') }
 ])
@@ -186,6 +187,9 @@ watch(
         <div class="public-shell__footer-links">
           <strong>{{ t('public.footer.explore') }}</strong>
           <RouterLink to="/practice">{{ t('public.nav.practice') }}</RouterLink>
+          <RouterLink to="/digital-human">{{
+            t('public.nav.digitalHuman')
+          }}</RouterLink>
           <RouterLink to="/teachers">{{ t('public.nav.teachers') }}</RouterLink>
           <RouterLink to="/courses">{{ t('public.nav.courses') }}</RouterLink>
           <RouterLink to="/account-recovery">{{
@@ -311,11 +315,12 @@ watch(
   display: inline-flex;
   align-items: center;
   min-height: 2.75rem;
-  padding: 0.55rem 1rem;
+  padding: 0.55rem 0.9rem;
   border-radius: var(--radius-pill);
   color: var(--color-ink-muted);
-  font-size: 0.88rem;
+  font-size: 0.86rem;
   font-weight: 600;
+  white-space: nowrap;
   text-decoration: none;
   transition:
     color var(--transition-fast),
@@ -394,6 +399,7 @@ watch(
   border-radius: var(--radius-pill);
   font-size: 0.84rem;
   font-weight: 600;
+  white-space: nowrap;
   text-decoration: none;
   cursor: pointer;
   transition:
@@ -540,6 +546,32 @@ watch(
   border-top: 1px solid rgba(255, 255, 255, 0.14);
   color: rgba(255, 253, 248, 0.78);
   font-size: 0.75rem;
+}
+
+@media (max-width: 72rem) {
+  .public-shell__header-inner {
+    gap: 0.75rem;
+  }
+
+  .public-shell__brand {
+    flex: 0 1 12rem;
+  }
+
+  .public-shell__desktop-nav {
+    gap: 0.15rem;
+  }
+
+  .public-shell__desktop-nav a {
+    padding: 0.5rem 0.72rem;
+    font-size: 0.82rem;
+  }
+
+  .public-shell__login,
+  .public-shell__register,
+  .public-shell__dashboard {
+    padding: 0.55rem 0.85rem;
+    font-size: 0.8rem;
+  }
 }
 
 @media (max-width: 62rem) {

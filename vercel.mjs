@@ -62,6 +62,30 @@ const connectSources = [
 // validation does not interpret them as partially defined literal rules.
 const rewrites = [
   {
+    source: '/api/v1/teachers',
+    destination: '/api/catalog/teachers'
+  },
+  {
+    source: '/api/v1/teachers/:id',
+    destination: '/api/catalog/teacher?id=:id'
+  },
+  {
+    source: '/api/v1/teachers/:id/availability',
+    destination: '/api/catalog/availability?id=:id'
+  },
+  {
+    source: '/api/v1/courses',
+    destination: '/api/catalog/courses'
+  },
+  {
+    source: '/api/v1/courses/:id',
+    destination: '/api/catalog/course?id=:id'
+  },
+  {
+    source: '/api/v1/digital-human/:action',
+    destination: '/api/digital-human/tutor?action=:action'
+  },
+  {
     source: API_SOURCE,
     destination: apiDestination
   },

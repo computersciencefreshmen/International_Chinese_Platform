@@ -30,9 +30,18 @@ try {
   })
   if (config.seedOnStart) {
     const { seedDatabase } = await import('./db/seed-data.js')
-    await seedDatabase(database)
+    await seedDatabase(database, { includeCatalog: true })
   }
-  app = await buildApp({ database, config })
+  const hasExplicitCatalogFallback =
+    process.env.CATALOG_FALLBACK !== undefined &&
+    process.env.CATALOG_FALLBACK !== ''
+  const enableCatalogFallback = hasExplicitCatalogFallback
+    ? config.enableCatalogFallback
+    : true
+  app = await buildApp({
+    database,
+    config: { ...config, enableCatalogFallback }
+  })
   await app.listen({ host: config.host, port: config.port })
 
   for (const signal of ['SIGINT', 'SIGTERM']) {

@@ -62,10 +62,16 @@ export function usePublicDirectory({
         await router.replace({ path: route.path, query })
         return
       }
-      if (!filtered.value || !topics.value.length) {
+      const facetTopics =
+        topicField === 'specialty'
+          ? result.facets?.specialties
+          : result.facets?.categories
+      if (Array.isArray(facetTopics) && facetTopics.length > 0) {
+        topics.value = [...new Set(facetTopics.filter(Boolean))].slice(0, 8)
+      } else if (!filtered.value || !topics.value.length) {
         topics.value = [
           ...new Set(items.value.flatMap(topicsOf).filter(Boolean))
-        ].slice(0, 6)
+        ].slice(0, 8)
       }
       status.value = items.value.length ? 'ready' : 'empty'
     } catch {
@@ -105,6 +111,13 @@ export function usePublicDirectory({
     return navigate(query)
   }
 
+  function toggleFilter(field, value) {
+    const query = { ...filters.value }
+    if (!value || query[field] === value) delete query[field]
+    else query[field] = value
+    return navigate(query)
+  }
+
   async function changePage(number) {
     if (number < 1 || number > totalPages.value || number === page.value) return
     const query = { ...filters.value }
@@ -139,6 +152,7 @@ export function usePublicDirectory({
     applyFilters,
     clearFilters: () => navigate({}),
     changePage,
-    toggleTopic
+    toggleTopic,
+    toggleFilter
   }
 }

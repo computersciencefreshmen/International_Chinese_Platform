@@ -21,6 +21,42 @@ const languages = computed(() =>
   Array.isArray(props.teacher.languages) ? props.teacher.languages : []
 )
 
+const certificates = computed(() =>
+  Array.isArray(props.teacher.certificates)
+    ? props.teacher.certificates.slice(0, 2)
+    : []
+)
+
+const localizedTitle = computed(() => {
+  if (locale.value === 'zh' && props.teacher.headlineZh) {
+    return props.teacher.headlineZh
+  }
+  if (locale.value === 'en' && props.teacher.headlineEn) {
+    return props.teacher.headlineEn
+  }
+  return props.teacher.title || t('public.teacher.profilePending')
+})
+
+const localizedBio = computed(() => {
+  if (locale.value === 'zh' && props.teacher.bioZh) {
+    return props.teacher.bioZh
+  }
+  if (locale.value === 'en' && props.teacher.bioEn) {
+    return props.teacher.bioEn
+  }
+  return props.teacher.bio || t('public.teacher.bioPending')
+})
+
+const formattedRating = computed(() => {
+  const score = Number(props.teacher.rating)
+  return Number.isFinite(score) && score > 0 ? score.toFixed(2) : ''
+})
+
+const completedLessons = computed(() => {
+  const count = Number(props.teacher.completedLessons)
+  return Number.isFinite(count) && count > 0 ? count : 0
+})
+
 const initials = computed(() =>
   String(props.teacher.displayName || t('public.teacher.unnamed'))
     .trim()
@@ -67,17 +103,42 @@ const money = computed(() => {
             {{ t('public.teacher.verified') }}
           </span>
         </div>
-        <p>{{ teacher.title || t('public.teacher.profilePending') }}</p>
+        <p>{{ localizedTitle }}</p>
         <small v-if="teacher.school">{{ teacher.school }}</small>
       </div>
     </header>
 
+    <div
+      v-if="formattedRating || completedLessons || teacher.accent"
+      class="teacher-card__signals"
+    >
+      <span
+        v-if="formattedRating"
+        class="teacher-card__rating tabular-nums"
+        :aria-label="
+          t('public.teacher.ratingLabel', { rating: formattedRating })
+        "
+      >
+        <span aria-hidden="true">★</span> {{ formattedRating }}
+      </span>
+      <span v-if="completedLessons" class="teacher-card__lessons tabular-nums">
+        {{ t('public.teacher.lessonsCompleted', { count: completedLessons }) }}
+      </span>
+      <span v-if="teacher.accent" class="teacher-card__accent">
+        {{ teacher.accent }}
+      </span>
+    </div>
+
     <p class="teacher-card__bio">
-      {{ teacher.bio || t('public.teacher.bioPending') }}
+      {{ localizedBio }}
     </p>
 
     <div v-if="specialties.length" class="teacher-card__tags">
       <span v-for="item in specialties" :key="item">{{ item }}</span>
+    </div>
+
+    <div v-if="certificates.length" class="teacher-card__certs">
+      <span v-for="cert in certificates" :key="cert">{{ cert }}</span>
     </div>
 
     <dl class="teacher-card__facts">
@@ -248,10 +309,42 @@ const money = computed(() => {
   stroke-width: 2;
 }
 
+.teacher-card__signals {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.85rem;
+}
+
+.teacher-card__rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.2rem 0.58rem;
+  border: 1px solid rgba(184, 137, 54, 0.38);
+  border-radius: var(--radius-pill);
+  background: var(--color-gold-soft);
+  color: var(--color-gold-ink);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.teacher-card__lessons,
+.teacher-card__accent {
+  padding: 0.2rem 0.58rem;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-pill);
+  background: var(--color-paper-tint);
+  color: var(--color-ink-muted);
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
 .teacher-card__bio {
   display: -webkit-box;
   min-height: 3.15rem;
-  margin-top: 1.1rem !important;
+  margin-top: 0.85rem !important;
   overflow: hidden;
   color: var(--color-ink-muted);
   font-size: 0.91rem;
@@ -276,6 +369,23 @@ const money = computed(() => {
   font-size: 0.75rem;
   font-weight: 600;
   background: var(--color-jade-soft);
+}
+
+.teacher-card__certs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.55rem;
+}
+
+.teacher-card__certs span {
+  padding: 0.22rem 0.6rem;
+  border: 1px dashed var(--color-line-strong);
+  border-radius: var(--radius-xs);
+  color: var(--color-ink-subtle);
+  font-size: 0.72rem;
+  font-weight: 600;
+  background: var(--color-paper);
 }
 
 .teacher-card__facts {

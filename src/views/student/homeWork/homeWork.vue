@@ -352,7 +352,7 @@ const loadAllCourses = async () => {
     page += 1
   }
 
-  return collected
+  return collected.filter((course) => course && course.isSimulated !== true)
 }
 
 const initialize = async () => {

@@ -127,9 +127,12 @@ const statusMeta = computed(() => ({
 const CATEGORY_MAP = {
   综合汉语: 'courseCreate.categories.general',
   生活口语: 'courseCreate.categories.daily',
+  'HSK 备考': 'courseCreate.categories.hsk',
+  商务汉语: 'courseCreate.categories.business',
   文化口语: 'courseCreate.categories.culture',
-  语法精讲: 'courseCreate.categories.grammar',
-  'HSK 备考': 'courseCreate.categories.hsk'
+  语音声调: 'courseCreate.categories.pronunciation',
+  青少与考试: 'courseCreate.categories.youth',
+  语法精讲: 'courseCreate.categories.grammar'
 }
 
 const categoryLabel = (category) =>
@@ -138,9 +141,12 @@ const categoryLabel = (category) =>
 const categoryOptions = computed(() => [
   { label: t('courseCreate.categories.general'), value: '综合汉语' },
   { label: t('courseCreate.categories.daily'), value: '生活口语' },
+  { label: t('courseCreate.categories.hsk'), value: 'HSK 备考' },
+  { label: t('courseCreate.categories.business'), value: '商务汉语' },
   { label: t('courseCreate.categories.culture'), value: '文化口语' },
-  { label: t('courseCreate.categories.grammar'), value: '语法精讲' },
-  { label: t('courseCreate.categories.hsk'), value: 'HSK 备考' }
+  { label: t('courseCreate.categories.pronunciation'), value: '语音声调' },
+  { label: t('courseCreate.categories.youth'), value: '青少与考试' },
+  { label: t('courseCreate.categories.grammar'), value: '语法精讲' }
 ])
 
 const levelOptions = computed(() =>

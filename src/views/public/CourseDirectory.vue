@@ -22,13 +22,30 @@ const {
   applyFilters,
   clearFilters,
   changePage,
-  toggleTopic
+  toggleTopic,
+  toggleFilter
 } = usePublicDirectory({
-  fields: ['q', 'category'],
+  fields: ['q', 'category', 'level'],
   fetchPage: (params) => getCourses({ ...params, status: 'published' }),
   topicsOf: (course) => [course.category],
   topicField: 'category'
 })
+
+const levelOptions = ['beginner', 'elementary', 'intermediate', 'advanced']
+
+const CATEGORY_MAP = {
+  综合汉语: 'courseCreate.categories.general',
+  生活口语: 'courseCreate.categories.daily',
+  'HSK 备考': 'courseCreate.categories.hsk',
+  商务汉语: 'courseCreate.categories.business',
+  文化口语: 'courseCreate.categories.culture',
+  语音声调: 'courseCreate.categories.pronunciation',
+  青少与考试: 'courseCreate.categories.youth',
+  语法精讲: 'courseCreate.categories.grammar'
+}
+
+const categoryLabel = (value) =>
+  CATEGORY_MAP[value] ? t(CATEGORY_MAP[value]) : value
 
 usePublicMeta('public.courses.metaTitle', 'public.courses.metaDescription')
 </script>
@@ -106,7 +123,30 @@ usePublicMeta('public.courses.metaTitle', 'public.courses.metaDescription')
           :aria-pressed="filters.category === item"
           @click="toggleTopic(item)"
         >
-          {{ item }}
+          {{ categoryLabel(item) }}
+        </button>
+      </div>
+      <div
+        class="directory-levels"
+        role="group"
+        :aria-label="t('public.courses.levelLabel')"
+      >
+        <span>{{ t('public.courses.levelLabel') }}</span>
+        <button
+          type="button"
+          :aria-pressed="!filters.level"
+          @click="toggleFilter('level', '')"
+        >
+          {{ t('public.courses.allLevels') }}
+        </button>
+        <button
+          v-for="lvl in levelOptions"
+          :key="lvl"
+          type="button"
+          :aria-pressed="filters.level === lvl"
+          @click="toggleFilter('level', lvl)"
+        >
+          {{ t(`public.course.levels.${lvl}`) }}
         </button>
       </div>
     </form>
@@ -154,6 +194,10 @@ usePublicMeta('public.courses.metaTitle', 'public.courses.metaDescription')
           :course="course"
         />
       </div>
+
+      <p class="directory-beta-notice">
+        {{ t('public.courseDetail.noPurchaseNotice') }}
+      </p>
 
       <nav
         v-if="totalPages > 1"

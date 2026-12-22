@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" role="img" aria-label="Everyday Survival Mandarin cover">
+  <defs>
+    <linearGradient id="c2-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f8f2e7"/>
+      <stop offset="100%" stop-color="#eadcd0"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="420" fill="url(#c2-bg)"/>
+  <rect x="24" y="24" width="592" height="372" rx="18" fill="none" stroke="#9e3e29" stroke-opacity="0.2" stroke-width="2"/>
+  <circle cx="480" cy="210" r="120" fill="#c95b42" fill-opacity="0.12"/>
+  <rect x="76" y="106" width="144" height="144" rx="24" fill="#245e53"/>
+  <text x="148" y="200" text-anchor="middle" font-family="serif" font-size="78" font-weight="700" fill="#fffdf8">行</text>
+  <text x="256" y="156" font-family="sans-serif" font-size="26" font-weight="700" fill="#1e2421">Survival Mandarin</text>
+  <text x="256" y="194" font-family="sans-serif" font-size="16" fill="#594a42">HSK 1 · 300 Vocab · 59 Daily Tasks</text>
+  <path d="M256 236h260M256 266h200M256 296h140" stroke="#9e3e29" stroke-opacity="0.32" stroke-width="6" stroke-linecap="round"/>
+</svg>

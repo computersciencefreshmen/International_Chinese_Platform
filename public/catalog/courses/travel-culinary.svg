@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" role="img" aria-label="Travel and Culinary Mandarin cover">
+  <defs>
+    <linearGradient id="c4-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f7efe1"/>
+      <stop offset="100%" stop-color="#edd9bd"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="420" fill="url(#c4-bg)"/>
+  <rect x="24" y="24" width="592" height="372" rx="18" fill="none" stroke="#9e5a34" stroke-opacity="0.22" stroke-width="2"/>
+  <circle cx="152" cy="210" r="88" fill="#9e5a34" fill-opacity="0.16"/>
+  <circle cx="152" cy="210" r="64" fill="#fffdf8"/>
+  <text x="152" y="232" text-anchor="middle" font-family="serif" font-size="68" font-weight="700" fill="#9e5a34">味</text>
+  <text x="274" y="168" font-family="sans-serif" font-size="25" font-weight="700" fill="#3a2315">Travel &amp; Culinary Chinese</text>
+  <text x="274" y="204" font-family="sans-serif" font-size="16" fill="#6b4834">High-Speed Rail · Street Food · Regional Dining</text>
+  <path d="M274 248h280" stroke="#9e5a34" stroke-width="4" stroke-dasharray="10 10"/>
+</svg>

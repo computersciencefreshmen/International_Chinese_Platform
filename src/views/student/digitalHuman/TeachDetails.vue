@@ -1,16 +1,18 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-import teacherAvatar from '@/assets/icon/teacher.png'
 import studentAvatar from '@/assets/student/avatar-default.svg'
+import teacherAvatar from '@/assets/icon/teacher.png'
 import {
   createDialogue,
   getDialogue,
   getDialogues,
   sendDialogueMessage
 } from '@/api/platform'
+import DigitalHumanAvatar from '@/components/digitalHuman/DigitalHumanAvatar.vue'
+import { useDigitalHumanSpeech } from '@/composables/useDigitalHumanSpeech'
 
 const route = useRoute()
 const router = useRouter()
@@ -24,6 +26,7 @@ const { t: lt } = useI18n({
         speaking: '正在朗读回复',
         listening: '正在聆听你的发音',
         thinking: '正在生成反馈',
+        encouraging: '为你点赞',
         ready: '准备就绪'
       },
       controls: {
@@ -33,6 +36,8 @@ const { t: lt } = useI18n({
         rateFluent: '流利 1.05×',
         replayLast: '重听上一句',
         stopAudio: '停止朗读',
+        mute: '静音',
+        unmute: '取消静音',
         ttsUnsupported: '当前浏览器不支持语音朗读',
         pinyinOn: '拼音标注：开',
         pinyinOff: '拼音标注：关',
@@ -50,6 +55,8 @@ const { t: lt } = useI18n({
         title: '即时口语反馈',
         pinyinLabel: '拼音参考',
         tipLabel: '表达提示',
+        grammarLabel: '语法点拨',
+        cultureLabel: '文化语境',
         repliesLabel: '推荐跟读表达（点击填入）',
         emptyTitle: '开口试一句',
         emptyBody:
@@ -85,6 +92,7 @@ const { t: lt } = useI18n({
         speaking: 'Speaking reply',
         listening: 'Listening to you',
         thinking: 'Preparing feedback',
+        encouraging: 'Great response',
         ready: 'Ready'
       },
       controls: {
@@ -94,6 +102,8 @@ const { t: lt } = useI18n({
         rateFluent: 'Fluent 1.05×',
         replayLast: 'Replay last reply',
         stopAudio: 'Stop audio',
+        mute: 'Mute',
+        unmute: 'Unmute',
         ttsUnsupported: 'Speech synthesis is unavailable in this browser',
         pinyinOn: 'Pinyin: On',
         pinyinOff: 'Pinyin: Off',
@@ -111,6 +121,8 @@ const { t: lt } = useI18n({
         title: 'Live speaking feedback',
         pinyinLabel: 'Pinyin',
         tipLabel: 'Coaching tip',
+        grammarLabel: 'Grammar note',
+        cultureLabel: 'Cultural context',
         repliesLabel: 'Suggested follow-ups (tap to insert)',
         emptyTitle: 'Start speaking or typing',
         emptyBody:
@@ -145,31 +157,44 @@ const { t: lt } = useI18n({
   }
 })
 
+const {
+  isSpeaking,
+  isListening,
+  currentViseme,
+  rate: speechRate,
+  muted,
+  ttsSupported: canSpeak,
+  sttSupported: canListen,
+  speak,
+  stop: stopSpeaking,
+  setRate,
+  toggleMute,
+  startListening,
+  stopListening,
+  playChime
+} = useDigitalHumanSpeech({ initialRate: 0.88 })
+
 const session = ref(null)
 const loading = ref(true)
 const sending = ref(false)
-const listening = ref(false)
-const speaking = ref(false)
 const autoSpeak = ref(true)
-const speechRate = ref(0.88)
+const encouraging = ref(false)
 const message = ref('')
 const errorMessage = ref('')
-const transcript = ref(null)
 const stage = ref(null)
 const composerInput = ref(null)
 const latestCoaching = ref(null)
 const showPinyin = ref(true)
 const showToneGuide = ref(false)
+let unmounted = false
 
-const SpeechRecognition =
-  typeof window === 'undefined'
-    ? null
-    : window.SpeechRecognition || window.webkitSpeechRecognition
-const canListen = computed(() => Boolean(SpeechRecognition))
-const canSpeak =
-  typeof window !== 'undefined' &&
-  'speechSynthesis' in window &&
-  typeof window.SpeechSynthesisUtterance !== 'undefined'
+const persona = computed(() => ({
+  id: 'ice-tutor',
+  nameZh: t('digitalHuman.assistantName'),
+  nameEn: t('digitalHuman.assistantName'),
+  titleZh: t('digitalHuman.assistantSubtitle'),
+  titleEn: t('digitalHuman.assistantSubtitle')
+}))
 
 const lastTutorTurn = computed(
   () =>
@@ -180,18 +205,14 @@ const lastTutorTurn = computed(
 )
 
 const statusState = computed(() => {
-  if (speaking.value) return 'speaking'
-  if (listening.value) return 'listening'
+  if (isSpeaking.value) return 'speaking'
+  if (isListening.value) return 'listening'
   if (sending.value) return 'thinking'
+  if (encouraging.value) return 'encouraging'
   return 'ready'
 })
 
-const statusLabel = computed(() => {
-  if (speaking.value) return lt('status.speaking')
-  if (listening.value) return lt('status.listening')
-  if (sending.value) return lt('status.thinking')
-  return lt('status.ready')
-})
+const statusLabel = computed(() => lt(`status.${statusState.value}`))
 
 const usedKeywords = computed(() => {
   const keywords = session.value?.keywords || []
@@ -262,45 +283,25 @@ const localizedError = (error, fallbackKey) =>
     ? error.response.data.msg
     : t(fallbackKey)
 
+function localizedCoachingField(field) {
+  if (!field) return ''
+  if (typeof field === 'string') return field
+  return locale.value === 'zh'
+    ? field.zh || field.en || ''
+    : field.en || field.zh || ''
+}
+
 async function scrollToBottom() {
   await nextTick()
-  stage.value?.scrollTo({ top: stage.value.scrollHeight, behavior: 'smooth' })
+  stage.value?.scrollTo?.({ top: stage.value.scrollHeight, behavior: 'smooth' })
 }
 
-function stopSpeaking() {
-  if (canSpeak) {
-    try {
-      window.speechSynthesis.cancel()
-    } catch {
-      // Ignore synthesis cancellation errors in restricted browsers.
-    }
+watch(
+  () => speechRate.value,
+  (val) => {
+    setRate(val)
   }
-  speaking.value = false
-}
-
-function speak(text) {
-  if (!canSpeak || !text) return
-  try {
-    window.speechSynthesis.cancel()
-    const utterance = new window.SpeechSynthesisUtterance(text)
-    utterance.lang = 'zh-CN'
-    utterance.rate = Number(speechRate.value) || 0.88
-    utterance.pitch = 1.02
-    utterance.onstart = () => {
-      speaking.value = true
-    }
-    utterance.onend = () => {
-      speaking.value = false
-    }
-    utterance.onerror = () => {
-      speaking.value = false
-    }
-    speaking.value = true
-    window.speechSynthesis.speak(utterance)
-  } catch {
-    speaking.value = false
-  }
-}
+)
 
 async function loadSession() {
   loading.value = true
@@ -309,6 +310,7 @@ async function loadSession() {
     let sessionId = route.query.dialogueId
     if (!sessionId) {
       const data = await getDialogues({ page: 1, pageSize: 1 })
+      if (unmounted) return
       sessionId = data.items[0]?.id
     }
     if (!sessionId) {
@@ -320,33 +322,44 @@ async function loadSession() {
           t('digitalHuman.defaultKeywords.2')
         ]
       })
+      if (unmounted) return
       sessionId = created.id
     }
-    session.value = await getDialogue(sessionId)
+    const loadedSession = await getDialogue(sessionId)
+    if (unmounted) return
+    session.value = loadedSession
     const lastCoachingTurn = session.value?.turns
       ?.slice()
       .reverse()
       .find((turn) => turn.speaker === 'tutor' && turn.coaching)
     latestCoaching.value = lastCoachingTurn?.coaching || null
     await router.replace({ query: { dialogueId: sessionId } })
+    if (unmounted) return
     await scrollToBottom()
   } catch (error) {
-    errorMessage.value = localizedError(
-      error,
-      'digitalHuman.messages.loadFailed'
-    )
+    if (!unmounted) {
+      errorMessage.value = localizedError(
+        error,
+        'digitalHuman.messages.loadFailed'
+      )
+    }
   } finally {
-    loading.value = false
+    if (!unmounted) {
+      loading.value = false
+    }
   }
 }
 
 async function send() {
   const content = message.value.trim()
-  if (!content || sending.value || !session.value?.id) return
+  if (!content || sending.value || !session.value?.id || unmounted) return
   sending.value = true
+  encouraging.value = false
   message.value = ''
+  playChime('send')
   try {
     const data = await sendDialogueMessage(session.value.id, content)
+    if (unmounted) return
     const coaching =
       data?.coaching ||
       data?.turns?.findLast?.((turn) => turn.speaker === 'tutor')?.coaching ||
@@ -359,75 +372,61 @@ async function send() {
     if (coaching) {
       latestCoaching.value = coaching
     }
+    encouraging.value = Boolean(coaching)
     await scrollToBottom()
+    if (unmounted) return
+    playChime('receive')
     const tutorReply = data.turns.findLast((turn) => turn.speaker === 'tutor')
-    if (autoSpeak.value && tutorReply && canSpeak) {
+    if (autoSpeak.value && !muted.value && tutorReply) {
       speak(tutorReply.content)
     }
   } catch (error) {
-    message.value = content
-    ElMessage.error(localizedError(error, 'digitalHuman.messages.sendFailed'))
+    if (!unmounted) {
+      message.value = content
+      ElMessage.error(localizedError(error, 'digitalHuman.messages.sendFailed'))
+    }
   } finally {
-    sending.value = false
+    if (!unmounted) {
+      sending.value = false
+    }
   }
 }
 
 function insertKeyword(keyword) {
   if (!keyword) return
-  message.value = message.value ? `${message.value}${keyword}` : keyword
+  const text = typeof keyword === 'string' ? keyword : keyword.hanzi || ''
+  if (!text) return
+  message.value = message.value ? `${message.value}${text}` : text
   nextTick(() => {
     composerInput.value?.focus?.()
   })
 }
 
 function toggleListening() {
-  if (!SpeechRecognition) return
-  if (listening.value && transcript.value) {
-    transcript.value.stop()
+  if (!canListen.value) return
+  if (isListening.value) {
+    stopListening()
     return
   }
-
-  stopSpeaking()
-  try {
-    transcript.value = new SpeechRecognition()
-    transcript.value.lang = 'zh-CN'
-    transcript.value.interimResults = false
-    transcript.value.maxAlternatives = 1
-    transcript.value.onstart = () => {
-      listening.value = true
-    }
-    transcript.value.onresult = (event) => {
-      const spoken = event.results?.[0]?.[0]?.transcript || ''
-      if (spoken) {
-        message.value = message.value ? `${message.value} ${spoken}` : spoken
-      }
-    }
-    transcript.value.onerror = (event) => {
-      if (
-        event?.error === 'not-allowed' ||
-        event?.error === 'service-not-allowed'
-      ) {
+  startListening({
+    onResult: (spoken) => {
+      message.value = message.value ? `${message.value} ${spoken}` : spoken
+    },
+    onError: (code) => {
+      if (code === 'denied') {
         ElMessage.warning(lt('mic.denied'))
       } else {
         ElMessage.info(t('digitalHuman.messages.speechUnrecognized'))
       }
     }
-    transcript.value.onend = () => {
-      listening.value = false
-      transcript.value = null
-    }
-    transcript.value.start()
-  } catch {
-    listening.value = false
-    transcript.value = null
-    ElMessage.info(t('digitalHuman.messages.speechUnrecognized'))
-  }
+  })
 }
 
 onMounted(loadSession)
 onBeforeUnmount(() => {
-  transcript.value?.abort()
+  unmounted = true
   stopSpeaking()
+  stopListening()
 })
 </script>
 
@@ -463,7 +462,6 @@ onBeforeUnmount(() => {
           <select
             v-model.number="speechRate"
             class="tabular-nums"
-            :disabled="!canSpeak"
             :aria-label="lt('controls.rateLabel')"
           >
             <option :value="0.75">{{ lt('controls.rateSlow') }}</option>
@@ -473,7 +471,7 @@ onBeforeUnmount(() => {
         </label>
 
         <button
-          v-if="speaking"
+          v-if="isSpeaking"
           type="button"
           class="audio-control-btn audio-control-btn--stop"
           @click="stopSpeaking"
@@ -493,7 +491,7 @@ onBeforeUnmount(() => {
           v-else
           type="button"
           class="audio-control-btn"
-          :disabled="!canSpeak || !lastTutorTurn"
+          :disabled="!lastTutorTurn || muted"
           :title="canSpeak ? undefined : lt('controls.ttsUnsupported')"
           @click="lastTutorTurn && speak(lastTutorTurn.content)"
         >
@@ -511,10 +509,19 @@ onBeforeUnmount(() => {
           <span>{{ lt('controls.replayLast') }}</span>
         </button>
 
+        <button
+          type="button"
+          class="audio-control-btn"
+          :aria-pressed="muted"
+          @click="toggleMute"
+        >
+          {{ muted ? lt('controls.unmute') : lt('controls.mute') }}
+        </button>
+
         <div class="switch-pill">
           <el-switch
             v-model="autoSpeak"
-            :disabled="!canSpeak"
+            :disabled="muted"
             :active-text="t('digitalHuman.autoSpeak')"
           />
         </div>
@@ -533,18 +540,14 @@ onBeforeUnmount(() => {
     <div v-else-if="session" class="room-grid">
       <section class="avatar-stage">
         <div class="stage-ambient" aria-hidden="true"></div>
-        <div class="orbital orbital-one" aria-hidden="true"></div>
-        <div class="orbital orbital-two" aria-hidden="true"></div>
-
-        <div class="avatar-ring-wrap" :class="statusState">
-          <div class="audio-status-ring" aria-hidden="true"></div>
-          <div class="avatar-frame" :class="statusState">
-            <img :src="teacherAvatar" :alt="t('digitalHuman.assistantAlt')" />
-          </div>
-          <span class="stage-live-pill" aria-live="polite">
-            <i aria-hidden="true"></i>
-            {{ statusLabel }}
-          </span>
+        <div class="avatar-stage__presenter">
+          <DigitalHumanAvatar
+            :state="statusState"
+            :viseme="currentViseme"
+            :persona="persona"
+            size="lg"
+            :speaking="isSpeaking"
+          />
         </div>
 
         <p class="stage-eyebrow">{{ t('digitalHuman.assistantSubtitle') }}</p>
@@ -563,7 +566,7 @@ onBeforeUnmount(() => {
 
         <div
           class="voice-wave"
-          :class="{ active: speaking || sending || listening }"
+          :class="{ active: isSpeaking || sending || isListening }"
           aria-hidden="true"
         >
           <i v-for="index in 14" :key="index"></i>
@@ -657,7 +660,7 @@ onBeforeUnmount(() => {
                   }}
                 </small>
                 <span
-                  v-if="turn.speaker === 'tutor' && canSpeak"
+                  v-if="turn.speaker === 'tutor' && !muted"
                   class="turn-replay-cue"
                 >
                   {{ lt('controls.replayTurn') }}
@@ -667,7 +670,7 @@ onBeforeUnmount(() => {
                 v-if="turn.speaker === 'tutor'"
                 type="button"
                 class="tutor-reply-btn"
-                :disabled="!canSpeak"
+                :disabled="muted"
                 :aria-label="t('digitalHuman.speakAgainLabel')"
                 :title="canSpeak ? undefined : lt('controls.ttsUnsupported')"
                 @click="speak(turn.content)"
@@ -696,7 +699,9 @@ onBeforeUnmount(() => {
               latestCoaching &&
               (coachingTipsList.length ||
                 (showPinyin && latestCoaching.pinyin) ||
-                suggestedRepliesList.length)
+                suggestedRepliesList.length ||
+                latestCoaching.grammarNote ||
+                latestCoaching.culturalNote)
             "
             class="coaching-banner"
             role="status"
@@ -720,6 +725,28 @@ onBeforeUnmount(() => {
               <span>{{ coachingTipsList.join(' · ') }}</span>
             </div>
             <div
+              v-if="latestCoaching.grammarNote"
+              class="coaching-banner__tips"
+            >
+              <span class="coaching-banner__label"
+                >{{ lt('coaching.grammarLabel') }}:</span
+              >
+              <span>{{
+                localizedCoachingField(latestCoaching.grammarNote)
+              }}</span>
+            </div>
+            <div
+              v-if="latestCoaching.culturalNote"
+              class="coaching-banner__tips"
+            >
+              <span class="coaching-banner__label"
+                >{{ lt('coaching.cultureLabel') }}:</span
+              >
+              <span>{{
+                localizedCoachingField(latestCoaching.culturalNote)
+              }}</span>
+            </div>
+            <div
               v-if="suggestedRepliesList.length"
               class="coaching-banner__replies"
             >
@@ -728,13 +755,13 @@ onBeforeUnmount(() => {
               }}</span>
               <div class="suggested-reply-list">
                 <button
-                  v-for="reply in suggestedRepliesList"
-                  :key="reply"
+                  v-for="(reply, idx) in suggestedRepliesList"
+                  :key="reply.hanzi || reply || idx"
                   type="button"
                   class="suggested-reply-chip"
                   @click="insertKeyword(reply)"
                 >
-                  {{ reply }}
+                  {{ typeof reply === 'string' ? reply : reply.hanzi }}
                 </button>
               </div>
             </div>
@@ -785,16 +812,16 @@ onBeforeUnmount(() => {
             type="button"
             :disabled="!canListen"
             :aria-disabled="!canListen ? 'true' : undefined"
-            :class="{ listening }"
+            :class="{ listening: isListening }"
             :aria-label="
-              listening
+              isListening
                 ? lt('mic.stopLabel')
                 : canListen
                   ? t('digitalHuman.micTitleSupported')
                   : t('digitalHuman.micTitleUnsupported')
             "
             :title="
-              listening
+              isListening
                 ? lt('mic.stopLabel')
                 : canListen
                   ? t('digitalHuman.micTitleSupported')
@@ -818,7 +845,7 @@ onBeforeUnmount(() => {
               <line x1="12" x2="12" y1="19" y2="22" />
             </svg>
             <span>{{
-              listening
+              isListening
                 ? t('digitalHuman.micRecording')
                 : t('digitalHuman.micIdle')
             }}</span>
@@ -895,26 +922,11 @@ onBeforeUnmount(() => {
   font-size: 14px;
   font-weight: 700;
   cursor: pointer;
-  transition:
-    border-color var(--transition-fast),
-    background-color var(--transition-fast);
 }
 
 .back-btn:hover {
   border-color: var(--jade);
   background: var(--color-paper-tint);
-}
-
-.back-btn:focus-visible,
-.microphone:focus-visible,
-.tutor-reply-btn:focus-visible,
-.audio-control-btn:focus-visible,
-.console-toggle-btn:focus-visible,
-.suggested-reply-chip:focus-visible,
-.keyword-chip:focus-visible,
-.rate-picker select:focus-visible {
-  outline: 3px solid var(--color-focus);
-  outline-offset: 2px;
 }
 
 .room-status {
@@ -940,7 +952,8 @@ onBeforeUnmount(() => {
 }
 
 .status-pill.speaking,
-.status-pill.thinking {
+.status-pill.thinking,
+.status-pill.encouraging {
   background: var(--color-gold-soft);
   color: var(--color-gold-ink);
 }
@@ -964,7 +977,8 @@ onBeforeUnmount(() => {
   box-shadow: 0 0 0 5px rgba(179, 66, 52, 0.22);
 }
 
-.live-dot.thinking {
+.live-dot.thinking,
+.live-dot.encouraging {
   background: var(--gold);
   box-shadow: 0 0 0 5px rgba(184, 137, 54, 0.22);
 }
@@ -1008,10 +1022,6 @@ onBeforeUnmount(() => {
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
-  transition:
-    border-color var(--transition-fast),
-    background-color var(--transition-fast),
-    color var(--transition-fast);
 }
 
 .audio-control-btn:hover:not(:disabled) {
@@ -1045,7 +1055,7 @@ onBeforeUnmount(() => {
   display: grid;
   min-width: 0;
   min-height: calc(100vh - 144px);
-  grid-template-columns: minmax(260px, 0.8fr) minmax(0, 1.2fr);
+  grid-template-columns: minmax(270px, 0.85fr) minmax(0, 1.15fr);
 }
 
 .avatar-stage {
@@ -1084,170 +1094,22 @@ onBeforeUnmount(() => {
     );
 }
 
-.avatar-ring-wrap {
+.avatar-stage__presenter {
   position: relative;
   z-index: 1;
-  display: grid;
-  justify-items: center;
-  padding: 12px;
 }
 
-.audio-status-ring {
-  position: absolute;
-  top: 2px;
-  left: 50%;
-  width: calc(clamp(140px, 18vw, 220px) + 20px);
-  height: calc(clamp(140px, 18vw, 220px) + 20px);
-  transform: translateX(-50%);
-  border-radius: 50%;
-  border: 2px solid rgba(255, 253, 248, 0.22);
-  pointer-events: none;
-  transition:
-    border-color var(--transition-base),
-    box-shadow var(--transition-base);
-}
-
-.avatar-ring-wrap.speaking .audio-status-ring {
-  border-color: transparent;
-  background: conic-gradient(
-    from 0deg,
-    rgba(242, 187, 104, 0.92),
-    rgba(136, 203, 185, 0.35),
-    rgba(242, 187, 104, 0.92)
-  );
-  -webkit-mask: radial-gradient(
-    farthest-side,
-    transparent calc(100% - 3px),
-    #000 calc(100% - 2px)
-  );
-  mask: radial-gradient(
-    farthest-side,
-    transparent calc(100% - 3px),
-    #000 calc(100% - 2px)
-  );
-  box-shadow: 0 0 28px rgba(242, 187, 104, 0.34);
-  animation: rotate 4s linear infinite;
-}
-
-.avatar-ring-wrap.listening .audio-status-ring {
-  border-color: #88cbb9;
-  box-shadow: 0 0 0 8px rgba(136, 203, 185, 0.22);
-  animation: ring-pulse 1.4s ease-in-out infinite;
-}
-
-.avatar-ring-wrap.thinking .audio-status-ring {
-  border-color: rgba(242, 187, 104, 0.72);
-  border-style: dashed;
-  animation: rotate 6s linear infinite;
-}
-
-.avatar-frame {
-  position: relative;
-  z-index: 1;
-  width: clamp(140px, 18vw, 220px);
-  overflow: hidden;
-  border: 2px solid rgba(255, 253, 248, 0.45);
-  border-radius: 50%;
-  padding: 10px;
-  background: rgba(255, 253, 248, 0.08);
-  box-shadow: 0 0 50px rgba(15, 38, 43, 0.35);
-  aspect-ratio: 1;
-  transition:
-    box-shadow var(--transition-base),
-    border-color var(--transition-base);
-}
-
-.avatar-frame.speaking {
-  border-color: #f2bb68;
-  box-shadow: 0 0 0 8px rgba(242, 187, 104, 0.24);
-}
-
-.avatar-frame.listening {
-  border-color: #9be3cd;
-  box-shadow: 0 0 0 8px rgba(155, 227, 205, 0.24);
-}
-
-.avatar-frame.thinking {
-  border-color: rgba(242, 187, 104, 0.75);
-}
-
-.avatar-frame img {
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  object-fit: cover;
-}
-
-.stage-live-pill {
-  position: relative;
-  z-index: 2;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  margin-top: -14px;
-  padding: 5px 12px;
-  border: 1px solid rgba(255, 253, 248, 0.26);
-  border-radius: var(--radius-pill);
-  background: rgba(11, 31, 35, 0.88);
+.avatar-stage__presenter :deep(.dh-avatar__name) {
   color: var(--color-paper-soft);
-  font-size: 12px;
-  font-weight: 700;
-  backdrop-filter: blur(8px);
-  box-shadow: var(--shadow-sm);
 }
 
-.stage-live-pill i {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #88cbb9;
-}
-
-.avatar-ring-wrap.speaking .stage-live-pill i {
-  background: #f2bb68;
-}
-
-.avatar-ring-wrap.listening .stage-live-pill i {
-  background: #ff8e7e;
-}
-
-.avatar-ring-wrap.thinking .stage-live-pill i {
-  background: #f2bb68;
-}
-
-.orbital {
-  position: absolute;
-  border: 1px solid rgba(255, 253, 248, 0.16);
-  border-radius: 50%;
-  animation: rotate 28s linear infinite;
-}
-
-.orbital::after {
-  position: absolute;
-  top: 8%;
-  left: 16%;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #f2bb68;
-  content: '';
-}
-
-.orbital-one {
-  width: 340px;
-  height: 340px;
-}
-
-.orbital-two {
-  width: 460px;
-  height: 460px;
-  animation-direction: reverse;
-  animation-duration: 40s;
+.avatar-stage__presenter :deep(.dh-avatar__role) {
+  color: #cfe4d9;
 }
 
 .stage-eyebrow {
   z-index: 1;
-  margin: 22px 0 6px;
+  margin: 18px 0 6px;
   color: #cfe4d9;
   font: 700 12px var(--font-mono);
   letter-spacing: 0.12em;
@@ -1257,7 +1119,7 @@ onBeforeUnmount(() => {
   z-index: 1;
   margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(22px, 3vw, 36px);
+  font-size: clamp(22px, 3vw, 34px);
   color: var(--color-paper-soft);
   overflow-wrap: anywhere;
 }
@@ -1289,18 +1151,13 @@ onBeforeUnmount(() => {
   font-weight: 700;
 }
 
-.keywords span.mastered i {
-  font-style: normal;
-  color: #88cbb9;
-}
-
 .voice-wave {
   z-index: 1;
   display: flex;
   align-items: center;
   gap: 4px;
   height: 40px;
-  margin-top: 22px;
+  margin-top: 20px;
 }
 
 .voice-wave i {
@@ -1313,13 +1170,6 @@ onBeforeUnmount(() => {
 .voice-wave.active i {
   background: #f2bb68;
   animation: wave 0.7s ease-in-out infinite alternate;
-}
-
-.voice-wave i:nth-child(3n) {
-  animation-delay: 0.18s;
-}
-.voice-wave i:nth-child(4n) {
-  animation-delay: 0.35s;
 }
 
 .practice-console {
@@ -1340,10 +1190,6 @@ onBeforeUnmount(() => {
   gap: 12px 18px;
   border-bottom: 1px solid var(--line);
   padding-bottom: 16px;
-}
-
-.console-heading {
-  min-width: 0;
 }
 
 .console-eyebrow {
@@ -1402,10 +1248,6 @@ onBeforeUnmount(() => {
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
-  transition:
-    border-color var(--transition-fast),
-    background-color var(--transition-fast),
-    color var(--transition-fast);
 }
 
 .console-toggle-btn.active {
@@ -1428,16 +1270,6 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   gap: 6px 12px;
   margin-bottom: 10px;
-}
-
-.tone-guide__head strong {
-  color: var(--ink);
-  font-size: 13px;
-}
-
-.tone-guide__head span {
-  color: var(--muted);
-  font-size: 12px;
 }
 
 .tone-guide__grid {
@@ -1476,16 +1308,6 @@ onBeforeUnmount(() => {
   font-weight: 600;
 }
 
-.tone-card strong {
-  color: var(--ink);
-  font-size: 12px;
-}
-
-.tone-card small {
-  color: var(--muted);
-  font-size: 12px;
-}
-
 .turn-stage {
   flex: 1 1 auto;
   min-height: 220px;
@@ -1513,7 +1335,6 @@ onBeforeUnmount(() => {
   border-left: 3px solid var(--gold);
   padding: 6px 12px;
   background: var(--paper);
-  color: var(--ink);
   border-radius: 0 var(--radius-xs) var(--radius-xs) 0;
 }
 
@@ -1542,10 +1363,8 @@ onBeforeUnmount(() => {
 }
 
 .practice-turn small {
-  display: block;
   color: var(--jade);
   font: 700 12px var(--font-mono);
-  letter-spacing: 0.06em;
 }
 
 .practice-turn.student small {
@@ -1576,10 +1395,6 @@ onBeforeUnmount(() => {
   cursor: pointer;
 }
 
-.tutor-reply-btn:hover:not(:disabled) {
-  color: var(--jade);
-}
-
 .turn-coaching-pinyin {
   font-size: 13px;
   color: var(--jade) !important;
@@ -1599,7 +1414,6 @@ onBeforeUnmount(() => {
   height: 8px;
   border-radius: 50%;
   background: var(--jade);
-  animation: fade 0.9s ease-in-out infinite alternate;
 }
 
 .console-cards {
@@ -1614,12 +1428,6 @@ onBeforeUnmount(() => {
   border: 1px solid var(--color-line-jade);
   border-radius: var(--radius-sm);
   background: var(--color-success-soft);
-  color: var(--ink);
-  font-size: 13px;
-}
-
-.coaching-banner__head strong {
-  color: var(--color-jade-hover);
   font-size: 13px;
 }
 
@@ -1636,14 +1444,8 @@ onBeforeUnmount(() => {
 }
 
 .coaching-banner__label {
-  color: var(--ink);
   font-size: 12px;
   font-weight: 700;
-}
-
-.coaching-banner__replies {
-  display: grid;
-  gap: 6px;
 }
 
 .suggested-reply-list {
@@ -1662,14 +1464,6 @@ onBeforeUnmount(() => {
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  transition:
-    border-color var(--transition-fast),
-    background-color var(--transition-fast);
-}
-
-.suggested-reply-chip:hover {
-  border-color: var(--jade);
-  background: var(--color-paper-soft);
 }
 
 .prompt-guide-card {
@@ -1677,20 +1471,7 @@ onBeforeUnmount(() => {
   border: 1px solid var(--color-line);
   border-radius: var(--radius-sm);
   background: var(--color-paper-tint);
-  color: var(--ink);
   font-size: 13px;
-}
-
-.prompt-guide-card strong {
-  display: block;
-  margin-bottom: 2px;
-  color: var(--ink);
-  font-size: 13px;
-}
-
-.prompt-guide-card p {
-  margin: 0;
-  color: var(--muted);
 }
 
 .speech-fallback-notice {
@@ -1698,19 +1479,7 @@ onBeforeUnmount(() => {
   border: 1px solid var(--gold);
   border-radius: var(--radius-sm);
   background: var(--color-gold-soft);
-  color: var(--ink);
   font-size: 13px;
-}
-
-.speech-fallback-notice strong {
-  display: block;
-  margin-bottom: 2px;
-  color: var(--cinnabar-text);
-}
-
-.speech-fallback-notice p {
-  margin: 0;
-  color: var(--muted);
 }
 
 .keyword-chips {
@@ -1720,30 +1489,14 @@ onBeforeUnmount(() => {
   gap: 8px;
 }
 
-.keyword-chips__label {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--muted);
-}
-
 .keyword-chip {
   min-height: 44px;
   padding: 6px 12px;
   border: 1px solid var(--line);
   border-radius: var(--radius-pill);
   background: var(--paper);
-  color: var(--ink);
   font-size: 13px;
   cursor: pointer;
-  transition:
-    border-color var(--transition-fast),
-    color var(--transition-fast),
-    background-color var(--transition-fast);
-}
-
-.keyword-chip:hover {
-  border-color: var(--jade);
-  color: var(--jade);
 }
 
 .keyword-chip.mastered {
@@ -1791,7 +1544,6 @@ onBeforeUnmount(() => {
   border-color: var(--cinnabar);
   color: var(--color-paper-soft);
   background: var(--cinnabar);
-  animation: fade 0.6s ease-in-out infinite alternate;
 }
 
 .voice-composer :deep(.el-button--primary) {
@@ -1802,33 +1554,9 @@ onBeforeUnmount(() => {
   color: var(--color-paper-soft);
 }
 
-.voice-composer :deep(.el-button--primary:hover:not(:disabled)) {
-  border-color: var(--color-jade-hover);
-  background: var(--color-jade-hover);
-}
-
-@keyframes rotate {
-  to {
-    transform: rotate(360deg);
-  }
-}
-@keyframes ring-pulse {
-  0%,
-  100% {
-    box-shadow: 0 0 0 6px rgba(136, 203, 185, 0.22);
-  }
-  50% {
-    box-shadow: 0 0 0 12px rgba(136, 203, 185, 0.08);
-  }
-}
 @keyframes wave {
   to {
     height: 32px;
-  }
-}
-@keyframes fade {
-  to {
-    opacity: 0.5;
   }
 }
 
@@ -1845,10 +1573,6 @@ onBeforeUnmount(() => {
 
   .tone-guide__grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .turn-stage {
-    max-height: 460px;
   }
 }
 
@@ -1876,23 +1600,7 @@ onBeforeUnmount(() => {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .back-btn,
-  .audio-control-btn,
-  .audio-status-ring,
-  .avatar-frame,
-  .console-toggle-btn,
-  .suggested-reply-chip,
-  .keyword-chip {
-    transition: none;
-  }
-
-  .orbital,
-  .avatar-ring-wrap.speaking .audio-status-ring,
-  .avatar-ring-wrap.listening .audio-status-ring,
-  .avatar-ring-wrap.thinking .audio-status-ring,
-  .voice-wave.active i,
-  .thinking-dot,
-  .microphone.listening {
+  .voice-wave.active i {
     animation: none;
   }
 }

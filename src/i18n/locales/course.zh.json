@@ -52,9 +52,12 @@
     "categories": {
       "general": "综合汉语",
       "daily": "生活口语",
+      "hsk": "HSK 备考",
+      "business": "商务汉语",
       "culture": "文化口语",
-      "grammar": "语法精讲",
-      "hsk": "HSK 备考"
+      "pronunciation": "语音声调",
+      "youth": "青少与考试",
+      "grammar": "语法精讲"
     },
     "levels": {
       "beginner": "入门",

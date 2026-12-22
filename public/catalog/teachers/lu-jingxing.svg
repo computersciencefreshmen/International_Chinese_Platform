@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 280" role="img" aria-label="Lu Jingxing portrait">
+  <defs>
+    <linearGradient id="bg-lu" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f6efe2"/>
+      <stop offset="100%" stop-color="#e9dec9"/>
+    </linearGradient>
+    <linearGradient id="shirt-lu" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#9e5a34"/>
+      <stop offset="100%" stop-color="#6e3c20"/>
+    </linearGradient>
+  </defs>
+  <rect width="280" height="280" rx="28" fill="url(#bg-lu)"/>
+  <circle cx="72" cy="70" r="40" fill="#9e5a34" fill-opacity="0.1"/>
+  <path d="M24 24h232v232H24z" fill="none" stroke="#9e5a34" stroke-opacity="0.16" stroke-width="1.5"/>
+  <path d="M44 280c10-56 44-82 96-82s86 26 96 82z" fill="url(#shirt-lu)"/>
+  <path d="M122 198l18 30 18-30" fill="none" stroke="#f7f2e8" stroke-width="3" stroke-linecap="round"/>
+  <rect x="125" y="158" width="30" height="42" rx="14" fill="#edc2a6"/>
+  <ellipse cx="140" cy="120" rx="39" ry="45" fill="#f1cab0"/>
+  <path d="M98 112c2-34 18-54 42-54s40 18 42 52c-10-14-24-22-42-22s-32 8-42 24z" fill="#232226"/>
+  <circle cx="123" cy="122" r="3.2" fill="#232226"/>
+  <circle cx="157" cy="122" r="3.2" fill="#232226"/>
+  <path d="M126 144c8 6 20 6 28 0" fill="none" stroke="#9e493b" stroke-width="2.6" stroke-linecap="round"/>
+  <rect x="206" y="206" width="38" height="38" rx="6" fill="#245e53"/>
+  <text x="225" y="232" text-anchor="middle" font-family="serif" font-size="22" font-weight="700" fill="#fffdf8">陆</text>
+</svg>

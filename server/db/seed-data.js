@@ -1,6 +1,11 @@
 import { Buffer } from 'node:buffer'
 import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
 
+import {
+  SIMULATED_COURSES,
+  SIMULATED_TEACHERS
+} from '../data/simulated-catalog.js'
+
 const SCRYPT_N = 2 ** 14
 const SCRYPT_R = 8
 const SCRYPT_P = 1
@@ -494,7 +499,131 @@ async function insertSupportingData(database, userIds) {
     )
 }
 
-export async function seedDatabase(database) {
+export async function seedCatalog(database) {
+  if (!database || typeof database.prepare !== 'function') {
+    throw new TypeError('seedCatalog requires an open PostgreSQL database')
+  }
+
+  const runSeed = database.transaction(async () => {
+    const teacherPasswordHash = hashPassword(DEMO_PASSWORD)
+    const insertTeacherUser = database.prepare(`
+      INSERT OR IGNORE INTO users (
+        id, email, password_hash, role, display_name, avatar_url, country,
+        region, chinese_level, bio, status, created_at, updated_at
+      ) VALUES (
+        @id, @email, @passwordHash, 'teacher', @displayName, @avatarUrl, @country,
+        @region, 'native', @bio, 'active', @createdAt, @updatedAt
+      )
+    `)
+
+    const insertTeacherProfile = database.prepare(`
+      INSERT OR IGNORE INTO teacher_profiles (
+        user_id, school, title, experience_years, rating, hourly_rate_cents,
+        specialties_json, certificates_json, teaching_style_json,
+        languages_json, verified_at, created_at, updated_at
+      ) VALUES (
+        @userId, @school, @title, @experienceYears, @rating, @hourlyRateCents,
+        @specialtiesJson, @certificatesJson, @teachingStyleJson,
+        @languagesJson, @verifiedAt, @createdAt, @updatedAt
+      )
+    `)
+
+    for (const teacher of SIMULATED_TEACHERS) {
+      await insertTeacherUser.run({
+        id: teacher.id,
+        email: teacher.email,
+        passwordHash: teacherPasswordHash,
+        displayName: teacher.displayName,
+        avatarUrl: teacher.avatarUrl,
+        country: teacher.country,
+        region: teacher.region,
+        bio: teacher.bio,
+        createdAt: teacher.verifiedAt,
+        updatedAt: teacher.verifiedAt
+      })
+
+      await insertTeacherProfile.run({
+        userId: teacher.id,
+        school: teacher.school,
+        title: teacher.title,
+        experienceYears: teacher.experienceYears,
+        rating: teacher.rating,
+        hourlyRateCents: teacher.hourlyRateCents,
+        specialtiesJson: JSON.stringify(teacher.specialties),
+        certificatesJson: JSON.stringify(teacher.certificates),
+        teachingStyleJson: JSON.stringify(teacher.teachingStyle),
+        languagesJson: JSON.stringify(teacher.languages),
+        verifiedAt: teacher.verifiedAt,
+        createdAt: teacher.verifiedAt,
+        updatedAt: teacher.verifiedAt
+      })
+    }
+
+    const insertCourse = database.prepare(`
+      INSERT OR IGNORE INTO courses (
+        id, teacher_id, title, summary, description, level, category, cover_url,
+        duration_minutes, price_cents, capacity, status, rejection_reason,
+        published_at, created_at, updated_at
+      ) VALUES (
+        @id, @teacherId, @title, @summary, @description, @level, @category, @coverUrl,
+        @durationMinutes, @priceCents, @capacity, 'published', NULL,
+        @publishedAt, @createdAt, @updatedAt
+      )
+    `)
+
+    const adminRow = await database
+      .prepare(
+        "SELECT id FROM users WHERE role = 'administrator' ORDER BY created_at ASC LIMIT 1"
+      )
+      .get()
+    const insertReview = adminRow
+      ? database.prepare(`
+          INSERT OR IGNORE INTO course_reviews (
+            id, course_id, reviewer_id, decision, review_note, created_at
+          ) VALUES (?, ?, ?, 'approved', ?, ?)
+        `)
+      : null
+
+    for (const course of SIMULATED_COURSES) {
+      await insertCourse.run({
+        id: course.id,
+        teacherId: course.teacherId,
+        title: course.title,
+        summary: course.summary,
+        description: course.description,
+        level: course.level,
+        category: course.category,
+        coverUrl: course.coverUrl,
+        durationMinutes: course.durationMinutes,
+        priceCents: course.priceCents,
+        capacity: course.capacity,
+        publishedAt: course.publishedAt,
+        createdAt: course.createdAt,
+        updatedAt: course.updatedAt
+      })
+
+      if (insertReview && adminRow) {
+        const reviewId = course.id.replace('-4222-8222-', '-4222-9222-')
+        await insertReview.run(
+          reviewId,
+          course.id,
+          adminRow.id,
+          '课程体系与标准对齐，材料完整，同意发布。',
+          course.publishedAt
+        )
+      }
+    }
+  })
+
+  await runSeed()
+
+  return {
+    teachers: SIMULATED_TEACHERS.length,
+    courses: SIMULATED_COURSES.length
+  }
+}
+
+export async function seedDatabase(database, { includeCatalog = false } = {}) {
   if (!database || typeof database.prepare !== 'function') {
     throw new TypeError('seedDatabase requires an open PostgreSQL database')
   }
@@ -506,6 +635,9 @@ export async function seedDatabase(database) {
     await insertAppointments(database, userIds)
     await insertAssignments(database, userIds)
     await insertSupportingData(database, userIds)
+    if (includeCatalog) {
+      await seedCatalog(database)
+    }
   })
 
   await seed()

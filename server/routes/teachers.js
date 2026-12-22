@@ -1,11 +1,24 @@
 import { z } from 'zod'
 
+import {
+  enrichCourseFromCatalog,
+  enrichTeacherFromCatalog,
+  mergeAndFilterTeachers,
+  resolveTeacherAvailabilityFallback,
+  resolveTeacherDetailFallback
+} from '../services/catalog-service.js'
+
 const teacherListQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(50).default(12),
   search: z.string().trim().max(100).optional(),
   specialty: z.string().trim().max(80).optional(),
-  minRating: z.coerce.number().min(0).max(5).optional()
+  minRating: z.preprocess((value) => {
+    if (value === undefined || value === '') return undefined
+    if (typeof value === 'string' && value.trim() === '') return Number.NaN
+    return value
+  }, z.coerce.number().min(0).max(5).optional()),
+  locale: z.enum(['zh', 'en']).optional()
 })
 
 const teacherIdParamsSchema = z
@@ -139,6 +152,39 @@ export async function teacherRoutes(app) {
       return validationError(reply, result)
     }
 
+    const fallbackEnabled = app.config?.enableCatalogFallback === true
+    if (fallbackEnabled) {
+      let liveItems = []
+      try {
+        const liveRows = await db
+          .prepare(
+            `${teacherSelect}
+             WHERE u.role = 'teacher'
+               AND u.status = 'active'
+               AND tp.verified_at IS NOT NULL
+             ORDER BY
+               COALESCE(tp.rating, 5) DESC,
+               COALESCE(tp.experience_years, 0) DESC,
+               u.display_name COLLATE NOCASE ASC,
+               u.id ASC`
+          )
+          .all()
+        liveItems = liveRows.map(teacherData)
+      } catch (error) {
+        request.log?.warn?.(
+          { err: error },
+          'Teacher catalog query failed; using simulated catalog fallback'
+        )
+      }
+
+      return responseData(
+        reply,
+        mergeAndFilterTeachers(liveItems, result.data, {
+          includeSimulated: true
+        })
+      )
+    }
+
     const { page, pageSize, search, specialty, minRating } = result.data
     const conditions = [
       "u.role = 'teacher'",
@@ -212,6 +258,7 @@ export async function teacherRoutes(app) {
       return validationError(reply, paramsResult)
     }
 
+    const fallbackEnabled = app.config?.enableCatalogFallback === true
     const teacher = await db
       .prepare(
         `${teacherSelect}
@@ -224,6 +271,14 @@ export async function teacherRoutes(app) {
       .get(paramsResult.data.id)
 
     if (!teacher) {
+      if (fallbackEnabled) {
+        const fallback = resolveTeacherDetailFallback(paramsResult.data.id, {
+          includeSimulated: true
+        })
+        if (fallback) {
+          return responseData(reply, fallback)
+        }
+      }
       return responseError(reply, 404, '教师不存在')
     }
 
@@ -239,9 +294,19 @@ export async function teacherRoutes(app) {
       )
       .all(teacher.id)
 
+    const baseTeacher = teacherData(teacher)
+    const mappedCourses = courses.map(courseData)
+
+    if (fallbackEnabled) {
+      return responseData(reply, {
+        ...enrichTeacherFromCatalog(baseTeacher),
+        courses: mappedCourses.map(enrichCourseFromCatalog)
+      })
+    }
+
     return responseData(reply, {
-      ...teacherData(teacher),
-      courses: courses.map(courseData)
+      ...baseTeacher,
+      courses: mappedCourses
     })
   })
 
@@ -251,6 +316,7 @@ export async function teacherRoutes(app) {
       return validationError(reply, paramsResult)
     }
 
+    const fallbackEnabled = app.config?.enableCatalogFallback === true
     const teacher = await db
       .prepare(
         `SELECT u.id
@@ -265,6 +331,15 @@ export async function teacherRoutes(app) {
       .get(paramsResult.data.id)
 
     if (!teacher) {
+      if (fallbackEnabled) {
+        const fallback = resolveTeacherAvailabilityFallback(
+          paramsResult.data.id,
+          { includeSimulated: true }
+        )
+        if (fallback) {
+          return responseData(reply, fallback)
+        }
+      }
       return responseError(reply, 404, '教师不存在')
     }
 

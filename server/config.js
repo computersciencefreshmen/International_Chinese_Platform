@@ -297,6 +297,11 @@ export function loadConfig(env = process.env) {
     nodeEnv !== 'production',
     'SEED_ON_START'
   )
+  const enableCatalogFallback = boolean(
+    env.CATALOG_FALLBACK,
+    false,
+    'CATALOG_FALLBACK'
+  )
   if (isProduction && seedOnStart) {
     throw new TypeError(
       'SEED_ON_START cannot be enabled in production; seed test data explicitly before startup'
@@ -345,6 +350,7 @@ export function loadConfig(env = process.env) {
     trustProxy,
     logger: boolean(env.LOGGER, nodeEnv !== 'test', 'LOGGER'),
     seedOnStart,
+    enableCatalogFallback,
     mailRelayUrl,
     mailRelaySecret,
     smtpUrl,

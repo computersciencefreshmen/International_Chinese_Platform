@@ -273,16 +273,28 @@ const saveCourse = async (shouldSubmit) => {
                   value="生活口语"
                 />
                 <el-option
+                  :label="t('courseCreate.categories.hsk')"
+                  value="HSK 备考"
+                />
+                <el-option
+                  :label="t('courseCreate.categories.business')"
+                  value="商务汉语"
+                />
+                <el-option
                   :label="t('courseCreate.categories.culture')"
                   value="文化口语"
                 />
                 <el-option
-                  :label="t('courseCreate.categories.grammar')"
-                  value="语法精讲"
+                  :label="t('courseCreate.categories.pronunciation')"
+                  value="语音声调"
                 />
                 <el-option
-                  :label="t('courseCreate.categories.hsk')"
-                  value="HSK 备考"
+                  :label="t('courseCreate.categories.youth')"
+                  value="青少与考试"
+                />
+                <el-option
+                  :label="t('courseCreate.categories.grammar')"
+                  value="语法精讲"
                 />
               </el-select>
             </el-form-item>

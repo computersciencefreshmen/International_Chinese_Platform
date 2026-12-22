@@ -32,6 +32,46 @@ const levelLabel = computed(() =>
   t(`public.course.levels.${course.value?.level || 'all'}`)
 )
 
+const CATEGORY_MAP = {
+  综合汉语: 'courseCreate.categories.general',
+  生活口语: 'courseCreate.categories.daily',
+  'HSK 备考': 'courseCreate.categories.hsk',
+  商务汉语: 'courseCreate.categories.business',
+  文化口语: 'courseCreate.categories.culture',
+  语音声调: 'courseCreate.categories.pronunciation',
+  青少与考试: 'courseCreate.categories.youth',
+  语法精讲: 'courseCreate.categories.grammar'
+}
+
+const categoryLabel = (value) =>
+  CATEGORY_MAP[value] ? t(CATEGORY_MAP[value]) : value || ''
+
+const displaySummary = computed(() => {
+  if (locale.value === 'en' && course.value?.summaryEn) {
+    return course.value.summaryEn
+  }
+  return course.value?.summary || t('public.course.summaryPending')
+})
+
+const displayDescription = computed(() => {
+  if (locale.value === 'en' && course.value?.descriptionEn) {
+    return course.value.descriptionEn
+  }
+  return (
+    course.value?.description || t('public.courseDetail.descriptionPending')
+  )
+})
+
+const learningOutcomes = computed(() =>
+  Array.isArray(course.value?.learningOutcomes)
+    ? course.value.learningOutcomes
+    : []
+)
+
+const syllabusModules = computed(() =>
+  Array.isArray(course.value?.syllabus) ? course.value.syllabus : []
+)
+
 const referencePrice = computed(() => {
   const cents = Number(course.value?.priceCents)
   if (!Number.isFinite(cents) || cents <= 0) return t('public.course.free')
@@ -153,16 +193,19 @@ watchEffect(() => {
           <EditorialCover
             :src="course.coverUrl"
             :alt="course.title || t('public.course.untitled')"
-            :category="course.category"
+            :category="categoryLabel(course.category)"
           />
         </div>
         <div class="course-hero__content">
           <div class="course-hero__labels">
-            <span>{{ course.category }}</span>
+            <span>{{ categoryLabel(course.category) }}</span>
             <span>{{ levelLabel }}</span>
+            <span v-if="course.hskLevel" class="course-hero__hsk">{{
+              course.hskLevel
+            }}</span>
           </div>
           <h1 id="course-title">{{ course.title }}</h1>
-          <p>{{ course.summary || t('public.course.summaryPending') }}</p>
+          <p>{{ displaySummary }}</p>
 
           <dl class="course-hero__facts">
             <div>
@@ -210,6 +253,13 @@ watchEffect(() => {
             >
               {{ t('public.courseDetail.meetTeacher') }}
             </RouterLink>
+            <RouterLink
+              :to="{ path: '/digital-human', query: { course: course.id } }"
+              class="course-hero__digital"
+            >
+              {{ t('public.courseDetail.practiseDigitalHuman') }}
+              <span aria-hidden="true">→</span>
+            </RouterLink>
           </div>
           <p class="course-hero__notice">
             {{ t('public.courseDetail.noPurchaseNotice') }}
@@ -223,11 +273,67 @@ watchEffect(() => {
             {{ t('public.courseDetail.overviewEyebrow') }}
           </p>
           <h2>{{ t('public.courseDetail.overviewTitle') }}</h2>
-          <p>
-            {{
-              course.description || t('public.courseDetail.descriptionPending')
-            }}
+          <p class="course-description__body">
+            {{ displayDescription }}
           </p>
+
+          <dl
+            v-if="
+              course.hskLevel ||
+              course.textbookAlignment ||
+              course.vocabTarget ||
+              course.charTarget ||
+              course.lessonsCount
+            "
+            class="course-specs"
+          >
+            <div v-if="course.hskLevel">
+              <dt>{{ t('public.courseDetail.hskLabel') }}</dt>
+              <dd>{{ course.hskLevel }}</dd>
+            </div>
+            <div v-if="course.textbookAlignment">
+              <dt>{{ t('public.courseDetail.textbookLabel') }}</dt>
+              <dd>{{ course.textbookAlignment }}</dd>
+            </div>
+            <div v-if="course.lessonsCount">
+              <dt>{{ t('public.courseDetail.lessonsTotalLabel') }}</dt>
+              <dd class="tabular-nums">
+                {{
+                  t('public.course.lessonsCount', {
+                    count: course.lessonsCount
+                  })
+                }}
+              </dd>
+            </div>
+            <div v-if="course.vocabTarget">
+              <dt>{{ t('public.courseDetail.vocabTargetLabel') }}</dt>
+              <dd class="tabular-nums">{{ course.vocabTarget }}</dd>
+            </div>
+            <div v-if="course.charTarget">
+              <dt>{{ t('public.courseDetail.charTargetLabel') }}</dt>
+              <dd class="tabular-nums">{{ course.charTarget }}</dd>
+            </div>
+          </dl>
+
+          <div v-if="learningOutcomes.length" class="course-outcomes">
+            <h3>{{ t('public.courseDetail.outcomesTitle') }}</h3>
+            <ul>
+              <li v-for="(outcome, idx) in learningOutcomes" :key="idx">
+                {{
+                  typeof outcome === 'string'
+                    ? outcome
+                    : locale === 'zh'
+                      ? outcome.zh || outcome.en
+                      : outcome.en || outcome.zh
+                }}
+              </li>
+            </ul>
+          </div>
+
+          <div v-if="course.targetAudience" class="course-audience">
+            <h3>{{ t('public.courseDetail.targetAudienceTitle') }}</h3>
+            <p>{{ course.targetAudience }}</p>
+          </div>
         </article>
 
         <aside class="course-teacher" aria-labelledby="course-teacher-title">
@@ -262,6 +368,64 @@ watchEffect(() => {
             <span aria-hidden="true">→</span>
           </RouterLink>
         </aside>
+      </section>
+
+      <section
+        v-if="syllabusModules.length"
+        class="course-syllabus"
+        aria-labelledby="course-syllabus-title"
+      >
+        <p class="detail-eyebrow">
+          {{ t('public.courseDetail.syllabusEyebrow') }}
+        </p>
+        <h2 id="course-syllabus-title">
+          {{ t('public.courseDetail.syllabusTitle') }}
+        </h2>
+        <div class="syllabus-grid">
+          <article
+            v-for="(mod, idx) in syllabusModules"
+            :key="idx"
+            class="syllabus-card"
+          >
+            <span class="syllabus-index tabular-nums">{{
+              String(idx + 1).padStart(2, '0')
+            }}</span>
+            <h3>
+              {{
+                typeof mod === 'string'
+                  ? mod
+                  : locale === 'zh'
+                    ? mod.titleZh || mod.title || mod.module
+                    : mod.titleEn || mod.title || mod.module
+              }}
+            </h3>
+            <p
+              v-if="
+                typeof mod === 'object' &&
+                (mod.summaryZh ||
+                  mod.summaryEn ||
+                  mod.summary ||
+                  mod.focus ||
+                  mod.detail)
+              "
+            >
+              {{
+                locale === 'zh'
+                  ? mod.summaryZh || mod.summary || mod.focus || mod.detail
+                  : mod.summaryEn || mod.summary || mod.focus || mod.detail
+              }}
+            </p>
+            <ul
+              v-if="
+                typeof mod === 'object' &&
+                Array.isArray(mod.topics) &&
+                mod.topics.length
+              "
+            >
+              <li v-for="topic in mod.topics" :key="topic">{{ topic }}</li>
+            </ul>
+          </article>
+        </div>
       </section>
 
       <section class="course-next-step">
@@ -373,6 +537,12 @@ watchEffect(() => {
   background: var(--color-jade-soft);
 }
 
+.course-hero__hsk {
+  border-color: rgba(184, 137, 54, 0.38) !important;
+  color: var(--color-gold-ink) !important;
+  background: var(--color-gold-soft) !important;
+}
+
 .course-hero h1 {
   margin: 1rem 0 0;
   color: var(--color-ink);
@@ -481,6 +651,17 @@ watchEffect(() => {
   background: var(--color-jade-soft);
 }
 
+.course-hero__digital {
+  border: 1px solid var(--color-line-jade);
+  color: var(--color-jade-hover);
+  background: var(--color-jade-soft);
+}
+
+.course-hero__digital:hover {
+  border-color: var(--color-jade);
+  background: color-mix(in srgb, var(--color-jade-soft) 72%, var(--color-jade));
+}
+
 .course-hero__notice {
   margin-top: 0.85rem !important;
   color: var(--color-ink-subtle) !important;
@@ -522,11 +703,125 @@ watchEffect(() => {
   letter-spacing: -0.025em;
 }
 
-.course-description > p:last-child {
+.course-description__body {
   margin: 1.2rem 0 0;
   color: var(--color-ink-muted);
   line-height: 1.85;
   white-space: pre-wrap;
+}
+
+.course-specs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.85rem;
+  margin: 1.5rem 0 0;
+  padding: 1.1rem;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-paper);
+}
+
+.course-specs dt {
+  color: var(--color-ink-subtle);
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.course-specs dd {
+  margin: 0.25rem 0 0;
+  color: var(--color-ink);
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.course-outcomes,
+.course-audience {
+  margin-top: 1.5rem;
+}
+
+.course-outcomes h3,
+.course-audience h3 {
+  margin: 0 0 0.65rem;
+  color: var(--color-ink);
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.course-outcomes ul {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0;
+  padding-left: 1.2rem;
+  color: var(--color-ink-muted);
+  line-height: 1.7;
+}
+
+.course-audience p {
+  margin: 0;
+  color: var(--color-ink-muted);
+  line-height: 1.75;
+}
+
+.course-syllabus {
+  margin-bottom: clamp(2.5rem, 6vw, 4rem);
+  padding: clamp(1.5rem, 4vw, 2.5rem);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.course-syllabus h2 {
+  margin: 0.6rem 0 1.5rem;
+  color: var(--color-ink);
+  font-family: var(--font-display);
+  font-size: clamp(1.6rem, 3vw, 2.25rem);
+  font-weight: 600;
+}
+
+.syllabus-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 1rem;
+}
+
+.syllabus-card {
+  padding: 1.2rem;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-paper);
+}
+
+.syllabus-index {
+  display: inline-block;
+  color: var(--color-cinnabar);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.syllabus-card h3 {
+  margin: 0.4rem 0 0;
+  color: var(--color-ink);
+  font-family: var(--font-display);
+  font-size: 1.06rem;
+  font-weight: 700;
+}
+
+.syllabus-card p {
+  margin: 0.45rem 0 0;
+  color: var(--color-ink-muted);
+  font-size: 0.86rem;
+  line-height: 1.6;
+}
+
+.syllabus-card ul {
+  margin: 0.65rem 0 0;
+  padding-left: 1.1rem;
+  color: var(--color-ink-subtle);
+  font-size: 0.82rem;
+  line-height: 1.6;
 }
 
 .course-teacher {

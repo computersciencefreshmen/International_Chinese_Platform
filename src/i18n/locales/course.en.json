@@ -52,9 +52,12 @@
     "categories": {
       "general": "General Chinese",
       "daily": "Everyday conversation",
+      "hsk": "HSK preparation",
+      "business": "Business Chinese",
       "culture": "Culture and conversation",
-      "grammar": "Grammar workshop",
-      "hsk": "HSK preparation"
+      "pronunciation": "Pronunciation & tones",
+      "youth": "Youth & exam prep",
+      "grammar": "Grammar workshop"
     },
     "levels": {
       "beginner": "Beginner",

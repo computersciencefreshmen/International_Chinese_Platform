@@ -300,6 +300,7 @@
     },
     "nav": {
       "practice": "Practice",
+      "digitalHuman": "Digital Human",
       "home": "Home",
       "teachers": "Teachers",
       "courses": "Courses",
@@ -309,6 +310,10 @@
       "primary": "Primary navigation",
       "mobile": "Mobile navigation",
       "toggleMenu": "Toggle navigation menu"
+    },
+    "digitalHuman": {
+      "metaTitle": "Interactive Digital Human Tutor",
+      "metaDescription": "Practise live Chinese conversations with Teacher Xiaoya, our interactive digital human tutor with pinyin, tone guides, and personalised course guidance."
     },
     "footer": {
       "mission": "A public Beta platform connecting Chinese learners with verified teachers and practical learning experiences.",
@@ -346,7 +351,10 @@
       "referenceRate": "Reference rate",
       "priceOnRequest": "Ask the teacher",
       "viewProfile": "View profile",
-      "viewNamed": "View {name}'s profile"
+      "viewNamed": "View {name}'s profile",
+      "ratingLabel": "Rating {rating}",
+      "lessonsCompleted": "{count} lessons taught",
+      "certificatesLabel": "Credentials"
     },
     "course": {
       "untitled": "Untitled course",
@@ -354,6 +362,7 @@
       "teacher": "Teacher",
       "duration": "Lesson length",
       "minutes": "{count} min",
+      "lessonsCount": "{count} lessons",
       "referencePrice": "Reference price",
       "free": "No fee listed",
       "viewDetails": "View course",
@@ -387,15 +396,15 @@
       "teachersTitle": "Meet verified teachers",
       "teachersLead": "Every public profile belongs to an enabled teacher who has passed the platform review.",
       "viewAllTeachers": "View all teachers",
-      "noTeachersTitle": "Our first teachers are preparing",
-      "noTeachersBody": "The production catalogue is intentionally honest: verified profiles will appear here as teachers complete review.",
+      "noTeachersTitle": "No verified teachers available right now",
+      "noTeachersBody": "Verified teacher profiles appear here as instructors complete credential review.",
       "joinAsTeacher": "Apply as a teacher",
       "coursesEyebrow": "Ways to learn",
       "coursesTitle": "Explore published courses",
       "coursesLead": "See lesson focus, level, suggested duration and reference price before deciding what fits.",
       "viewAllCourses": "View all courses",
       "noCoursesTitle": "Published courses are coming",
-      "noCoursesBody": "Verified teachers are preparing the first public course descriptions. No sample listings are shown as real inventory.",
+      "noCoursesBody": "New approved Chinese courses appear here as instructors publish their syllabi.",
       "valuesEyebrow": "Designed for both sides",
       "valuesTitle": "A calmer way to begin",
       "valuesLead": "Learners get clarity before committing; teachers get a professional space built around genuine teaching work.",
@@ -440,6 +449,8 @@
       "searchPlaceholder": "Course title, skill or topic",
       "categoryLabel": "Category",
       "categoryPlaceholder": "e.g. conversation or HSK",
+      "levelLabel": "Proficiency level",
+      "allLevels": "All levels",
       "emptyTitle": "No courses match these filters",
       "emptyBody": "Try a broader search or clear the filters. Newly approved courses will appear here.",
       "results": "{count} courses",
@@ -455,12 +466,17 @@
       "signInToBook": "Sign in to request a lesson",
       "requestBooking": "Request a lesson",
       "returnToWorkspace": "Return to your workspace",
+      "practiseDigitalHuman": "Practise this topic with Digital Human",
       "confirmationRequired": "The teacher must confirm every booking request.",
       "noCharge": "No payment is taken during the public Beta.",
       "timezone": "Times are shown in your device time zone: {timezone}.",
       "aboutEyebrow": "Teacher profile",
       "aboutTitle": "About this teacher",
       "location": "Location",
+      "accentLabel": "Accent & register",
+      "certificatesTitle": "Verified credentials",
+      "lessonPlanEyebrow": "Sample lesson plan",
+      "lessonPlanTitle": "How a 1-on-1 lesson unfolds",
       "methodEyebrow": "Teaching approach",
       "methodTitle": "How lessons are taught",
       "methodPending": "This teacher is still preparing a detailed teaching statement.",
@@ -480,8 +496,18 @@
       "signInToContinue": "Sign in to continue",
       "openLearningSpace": "Open learning space",
       "returnToWorkspace": "Return to your workspace",
+      "practiseDigitalHuman": "Practise with Digital Human",
       "suggestedCapacity": "Suggested group size",
       "learners": "{count} learners",
+      "hskLabel": "Framework & band",
+      "textbookLabel": "Textbook alignment",
+      "vocabTargetLabel": "Vocabulary target",
+      "charTargetLabel": "Character target",
+      "lessonsTotalLabel": "Curriculum length",
+      "outcomesTitle": "Learning outcomes",
+      "syllabusEyebrow": "Structured curriculum",
+      "syllabusTitle": "Course syllabus & modules",
+      "targetAudienceTitle": "Who this course is for",
       "meetTeacher": "View teacher profile",
       "noPurchaseNotice": "This public Beta does not process course purchases. Prices are shown for reference only.",
       "overviewEyebrow": "Course overview",
@@ -633,7 +659,11 @@
       "topicLabel": "Learning topic",
       "goToStudentHome": "Go to student home",
       "stayHere": "Stay on this page",
-      "statusLabel": "Request status"
+      "statusLabel": "Request status",
+      "showcasePreviewTitle": "Showcase booking preview confirmed",
+      "showcasePreviewBody": "Your preview lesson request with {teacher} has been saved on this device. Showcase instructors run in preview mode without writing to the live booking database.",
+      "showcasePreviewStatus": "Saved as local showcase preview",
+      "showcasePreviewNote": "Sign in and book with any live platform teacher to persist requests to your student schedule."
     }
   },
   "account": {
@@ -750,7 +780,7 @@
       "years": "{count} years",
       "referenceRate": "Reference rate",
       "emptyTitle": "Verified teachers are preparing",
-      "emptyBody": "No sample profiles are shown as real teachers. Approved profiles will appear here."
+      "emptyBody": "Approved teacher profiles will appear here as instructors complete platform review."
     },
     "courses": {
       "eyebrow": "Published learning",

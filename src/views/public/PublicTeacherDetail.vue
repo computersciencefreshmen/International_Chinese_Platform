@@ -69,6 +69,7 @@ const submitting = ref(false)
 const bookingState = ref('form')
 const bookingError = ref('')
 const createdAppointment = ref(null)
+const isShowcasePreviewBooking = ref(false)
 const busySlots = ref([])
 const availabilityStatus = ref('idle')
 const durationOptions = [30, 45, 60, 90]
@@ -134,6 +135,46 @@ const languages = computed(() =>
 const teachingStyle = computed(() =>
   Array.isArray(teacher.value?.teachingStyle) ? teacher.value.teachingStyle : []
 )
+const certificates = computed(() =>
+  Array.isArray(teacher.value?.certificates) ? teacher.value.certificates : []
+)
+const achievements = computed(() =>
+  Array.isArray(teacher.value?.achievements) ? teacher.value.achievements : []
+)
+const sampleLessonPlan = computed(() => {
+  const plan = teacher.value?.sampleLessonPlan
+  if (Array.isArray(plan)) return plan
+  if (plan && typeof plan === 'object') {
+    return Array.isArray(plan.steps) ? plan.steps : [plan]
+  }
+  return []
+})
+const localizedTitle = computed(() => {
+  if (locale.value === 'zh' && teacher.value?.headlineZh) {
+    return teacher.value.headlineZh
+  }
+  if (locale.value === 'en' && teacher.value?.headlineEn) {
+    return teacher.value.headlineEn
+  }
+  return teacher.value?.title || t('public.teacher.profilePending')
+})
+const localizedBio = computed(() => {
+  if (locale.value === 'zh' && teacher.value?.bioZh) {
+    return teacher.value.bioZh
+  }
+  if (locale.value === 'en' && teacher.value?.bioEn) {
+    return teacher.value.bioEn
+  }
+  return teacher.value?.bio || t('public.teacher.bioPending')
+})
+const formattedRating = computed(() => {
+  const score = Number(teacher.value?.rating)
+  return Number.isFinite(score) && score > 0 ? score.toFixed(2) : ''
+})
+const completedLessons = computed(() => {
+  const count = Number(teacher.value?.completedLessons)
+  return Number.isFinite(count) && count > 0 ? count : 0
+})
 
 const courses = computed(() =>
   (Array.isArray(teacher.value?.courses) ? teacher.value.courses : []).map(
@@ -184,11 +225,14 @@ const bookingLabel = computed(() => {
   return t('public.teacherDetail.returnToWorkspace')
 })
 
-const bookingDialogTitle = computed(() =>
-  bookingState.value === 'success'
-    ? t('public.booking.successTitle')
-    : t('public.booking.dialogTitle')
-)
+const bookingDialogTitle = computed(() => {
+  if (bookingState.value === 'success') {
+    return isShowcasePreviewBooking.value
+      ? t('public.booking.showcasePreviewTitle')
+      : t('public.booking.successTitle')
+  }
+  return t('public.booking.dialogTitle')
+})
 
 const bookingConfirmLabel = computed(() => {
   if (bookingState.value === 'success') {
@@ -316,6 +360,7 @@ const resetBooking = () => {
   bookingError.value = ''
   bookingState.value = 'form'
   createdAppointment.value = null
+  isShowcasePreviewBooking.value = false
 }
 
 const openBooking = () => {
@@ -396,6 +441,19 @@ const validateBooking = () => {
   return scheduledStart
 }
 
+const saveShowcasePreviewBooking = (payload) => {
+  if (typeof window === 'undefined') return
+  try {
+    const key = 'icp-showcase-booking-previews-v1'
+    const existing = JSON.parse(window.sessionStorage.getItem(key) || '[]')
+    const next = Array.isArray(existing) ? existing.slice(-19) : []
+    next.push(payload)
+    window.sessionStorage.setItem(key, JSON.stringify(next))
+  } catch {
+    // Ignore storage failures in restricted browsing contexts.
+  }
+}
+
 const submitBooking = async () => {
   if (submitting.value || bookingState.value === 'success' || !teacher.value) {
     return
@@ -415,10 +473,30 @@ const submitBooking = async () => {
       scheduledStart: scheduledStart.toISOString(),
       durationMinutes: Number(form.durationMinutes)
     })
+    isShowcasePreviewBooking.value = false
     bookingState.value = 'success'
   } catch (error) {
     const httpStatus = Number(error?.response?.status)
     const serverMsg = String(error?.response?.data?.msg || '').trim()
+
+    if (httpStatus === 404 && teacher.value?.isSimulated === true) {
+      const previewRecord = {
+        id: `preview-${Date.now()}`,
+        teacherId: teacher.value.id,
+        teacherName: teacher.value.displayName,
+        courseId: form.courseId || null,
+        topic: form.topic.trim(),
+        message: form.message.trim(),
+        scheduledStart: scheduledStart.toISOString(),
+        durationMinutes: Number(form.durationMinutes),
+        isPreview: true
+      }
+      saveShowcasePreviewBooking(previewRecord)
+      createdAppointment.value = previewRecord
+      isShowcasePreviewBooking.value = true
+      bookingState.value = 'success'
+      return
+    }
 
     if (httpStatus === 409) {
       if (
@@ -606,11 +684,33 @@ watchEffect(() => {
               </span>
             </div>
             <p class="teacher-profile__title">
-              {{ teacher.title || t('public.teacher.profilePending') }}
+              {{ localizedTitle }}
             </p>
             <p v-if="teacher.school" class="teacher-profile__school">
               {{ teacher.school }}
             </p>
+            <div
+              v-if="formattedRating || completedLessons || teacher.accent"
+              class="teacher-profile__signals"
+            >
+              <span
+                v-if="formattedRating"
+                class="teacher-profile__rating tabular-nums"
+                :aria-label="
+                  t('public.teacher.ratingLabel', { rating: formattedRating })
+                "
+              >
+                <span aria-hidden="true">★</span> {{ formattedRating }}
+              </span>
+              <span v-if="completedLessons" class="tabular-nums">
+                {{
+                  t('public.teacher.lessonsCompleted', {
+                    count: completedLessons
+                  })
+                }}
+              </span>
+              <span v-if="teacher.accent">{{ teacher.accent }}</span>
+            </div>
             <div class="teacher-profile__tags">
               <span v-for="item in specialties" :key="item">{{ item }}</span>
             </div>
@@ -625,6 +725,16 @@ watchEffect(() => {
           <button type="button" class="booking-cta" @click="handleBooking">
             {{ bookingLabel }} <span aria-hidden="true">→</span>
           </button>
+          <RouterLink
+            :to="{
+              path: '/digital-human',
+              query: { teacher: teacher.id }
+            }"
+            class="booking-digital-cta"
+          >
+            {{ t('public.teacherDetail.practiseDigitalHuman') }}
+            <span aria-hidden="true">→</span>
+          </RouterLink>
           <ul>
             <li>{{ t('public.teacherDetail.confirmationRequired') }}</li>
             <li>{{ t('public.teacherDetail.noCharge') }}</li>
@@ -642,7 +752,7 @@ watchEffect(() => {
           </p>
           <h2>{{ t('public.teacherDetail.aboutTitle') }}</h2>
           <p class="teacher-story__bio">
-            {{ teacher.bio || t('public.teacher.bioPending') }}
+            {{ localizedBio }}
           </p>
 
           <dl class="teacher-story__facts">
@@ -671,6 +781,17 @@ watchEffect(() => {
               </dd>
             </div>
           </dl>
+
+          <div v-if="certificates.length" class="teacher-story__certs">
+            <h3>{{ t('public.teacherDetail.certificatesTitle') }}</h3>
+            <div class="teacher-cert-pills">
+              <span v-for="cert in certificates" :key="cert">{{ cert }}</span>
+            </div>
+          </div>
+
+          <ul v-if="achievements.length" class="teacher-story__achievements">
+            <li v-for="item in achievements" :key="item">{{ item }}</li>
+          </ul>
         </div>
 
         <aside class="teacher-method">
@@ -683,6 +804,52 @@ watchEffect(() => {
           </div>
           <p v-else>{{ t('public.teacherDetail.methodPending') }}</p>
         </aside>
+      </section>
+
+      <section
+        v-if="sampleLessonPlan.length"
+        class="teacher-lesson-plan"
+        aria-labelledby="lesson-plan-title"
+      >
+        <p class="detail-eyebrow">
+          {{ t('public.teacherDetail.lessonPlanEyebrow') }}
+        </p>
+        <h2 id="lesson-plan-title">
+          {{ t('public.teacherDetail.lessonPlanTitle') }}
+        </h2>
+        <div class="lesson-plan-grid">
+          <article
+            v-for="(step, idx) in sampleLessonPlan"
+            :key="idx"
+            class="lesson-plan-card"
+          >
+            <span class="lesson-plan-step tabular-nums">{{
+              String(idx + 1).padStart(2, '0')
+            }}</span>
+            <h3>
+              {{
+                typeof step === 'string'
+                  ? step
+                  : locale === 'zh'
+                    ? step.titleZh || step.title || step.phase
+                    : step.titleEn || step.title || step.phase
+              }}
+            </h3>
+            <p v-if="typeof step === 'object' && (step.focus || step.detail)">
+              {{
+                locale === 'zh'
+                  ? step.detailZh || step.detail || step.focus
+                  : step.detailEn || step.detail || step.focus
+              }}
+            </p>
+            <small
+              v-if="typeof step === 'object' && step.minutes"
+              class="tabular-nums"
+            >
+              {{ t('public.course.minutes', { count: step.minutes }) }}
+            </small>
+          </article>
+        </div>
       </section>
 
       <section class="teacher-courses" aria-labelledby="teacher-courses-title">
@@ -742,15 +909,25 @@ watchEffect(() => {
             <span class="booking-success__mark" aria-hidden="true">✓</span>
             <p>
               {{
-                t('public.booking.successBody', {
-                  teacher: teacher?.displayName
-                })
+                isShowcasePreviewBooking
+                  ? t('public.booking.showcasePreviewBody', {
+                      teacher: teacher?.displayName
+                    })
+                  : t('public.booking.successBody', {
+                      teacher: teacher?.displayName
+                    })
               }}
             </p>
             <dl>
               <div>
                 <dt>{{ t('public.booking.statusLabel') }}</dt>
-                <dd>{{ t('public.booking.pendingStatus') }}</dd>
+                <dd>
+                  {{
+                    isShowcasePreviewBooking
+                      ? t('public.booking.showcasePreviewStatus')
+                      : t('public.booking.pendingStatus')
+                  }}
+                </dd>
               </div>
               <div v-if="successTime">
                 <dt>{{ t('public.booking.startLabel') }}</dt>
@@ -759,6 +936,9 @@ watchEffect(() => {
                 </dd>
               </div>
             </dl>
+            <p v-if="isShowcasePreviewBooking" class="booking-success__note">
+              {{ t('public.booking.showcasePreviewNote') }}
+            </p>
           </section>
 
           <form
@@ -1097,6 +1277,31 @@ watchEffect(() => {
   font-size: 0.82rem;
 }
 
+.teacher-profile__signals {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.85rem;
+}
+
+.teacher-profile__signals span {
+  padding: 0.25rem 0.68rem;
+  border: 1px solid rgba(255, 253, 248, 0.22);
+  border-radius: var(--radius-pill);
+  background: rgba(255, 253, 248, 0.09);
+  color: rgba(255, 253, 248, 0.94);
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.teacher-profile__rating {
+  border-color: rgba(228, 198, 134, 0.45) !important;
+  background: rgba(184, 137, 54, 0.24) !important;
+  color: #f6e3b6 !important;
+  font-weight: 700 !important;
+}
+
 .teacher-profile__tags {
   display: flex;
   margin-top: 1rem;
@@ -1169,6 +1374,32 @@ watchEffect(() => {
 
 .booking-panel > .booking-cta:active {
   transform: translateY(0) scale(0.985);
+}
+
+.booking-digital-cta {
+  display: flex;
+  min-height: 2.75rem;
+  margin-top: 0.6rem;
+  padding: 0 1rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  border: 1px solid var(--color-line-jade);
+  border-radius: var(--radius-pill);
+  color: var(--color-jade-hover);
+  background: var(--color-jade-soft);
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast);
+}
+
+.booking-digital-cta:hover {
+  border-color: var(--color-jade);
+  background: color-mix(in srgb, var(--color-jade-soft) 75%, var(--color-jade));
 }
 
 .booking-panel ul {
@@ -1263,6 +1494,103 @@ watchEffect(() => {
   margin-top: 0.35rem;
   color: var(--color-ink);
   font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.teacher-story__certs {
+  margin-top: 1.5rem;
+}
+
+.teacher-story__certs h3 {
+  margin: 0 0 0.65rem;
+  color: var(--color-ink);
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.teacher-cert-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.teacher-cert-pills span {
+  padding: 0.34rem 0.78rem;
+  border: 1px solid var(--color-line-jade);
+  border-radius: var(--radius-pill);
+  background: var(--color-jade-soft);
+  color: var(--color-jade-hover);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.teacher-story__achievements {
+  margin: 1.15rem 0 0;
+  padding-left: 1.2rem;
+  color: var(--color-ink-muted);
+  font-size: 0.9rem;
+  line-height: 1.75;
+}
+
+.teacher-lesson-plan {
+  margin-bottom: clamp(2.5rem, 6vw, 4rem);
+  padding: clamp(1.5rem, 4vw, 2.5rem);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.teacher-lesson-plan h2 {
+  margin: 0.55rem 0 1.4rem;
+  color: var(--color-ink);
+  font-family: var(--font-display);
+  font-size: clamp(1.55rem, 2.8vw, 2.2rem);
+  font-weight: 600;
+}
+
+.lesson-plan-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 1rem;
+}
+
+.lesson-plan-card {
+  padding: 1.15rem;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-paper);
+}
+
+.lesson-plan-step {
+  display: inline-block;
+  color: var(--color-cinnabar);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.lesson-plan-card h3 {
+  margin: 0.4rem 0 0;
+  color: var(--color-ink);
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.lesson-plan-card p {
+  margin: 0.45rem 0 0;
+  color: var(--color-ink-muted);
+  font-size: 0.86rem;
+  line-height: 1.6;
+}
+
+.lesson-plan-card small {
+  display: inline-block;
+  margin-top: 0.55rem;
+  color: var(--color-jade-hover);
+  font-size: 0.76rem;
   font-weight: 700;
 }
 
@@ -1683,6 +2011,16 @@ watchEffect(() => {
   color: var(--color-ink);
   font-size: 0.78rem;
   font-weight: 700;
+}
+
+.booking-success__note {
+  margin: 0.85rem 0 0 !important;
+  padding: 0.7rem 0.85rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-jade-soft);
+  color: var(--color-jade-hover) !important;
+  font-size: 0.78rem;
+  line-height: 1.55;
 }
 
 @media (max-width: 30rem) {
