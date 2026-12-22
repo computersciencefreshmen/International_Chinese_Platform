@@ -19,14 +19,14 @@ export const LOCAL_TEACHER_RECS = {
       displayName: '苏明月 · Su Mingyue',
       title: 'Beginner Pinyin & Survival Mandarin Specialist',
       rating: 4.92,
-      avatarUrl: '/catalog/teachers/su-mingyue.svg'
+      avatarUrl: '/catalog/teachers/su-mingyue.webp'
     },
     {
       id: '11111111-1111-4111-8111-111111111007',
       displayName: '陆景行 · Lu Jingxing',
       title: 'Travel, Gastronomy & Cantonese-Mandarin Bridge Coach',
       rating: 4.88,
-      avatarUrl: '/catalog/teachers/lu-jingxing.svg'
+      avatarUrl: '/catalog/teachers/lu-jingxing.webp'
     }
   ],
   'city-metro': [
@@ -35,14 +35,14 @@ export const LOCAL_TEACHER_RECS = {
       displayName: '陆景行 · Lu Jingxing',
       title: 'Travel, Gastronomy & Cantonese-Mandarin Bridge Coach',
       rating: 4.88,
-      avatarUrl: '/catalog/teachers/lu-jingxing.svg'
+      avatarUrl: '/catalog/teachers/lu-jingxing.webp'
     },
     {
       id: '11111111-1111-4111-8111-111111111003',
       displayName: '苏明月 · Su Mingyue',
       title: 'Beginner Pinyin & Survival Mandarin Specialist',
       rating: 4.92,
-      avatarUrl: '/catalog/teachers/su-mingyue.svg'
+      avatarUrl: '/catalog/teachers/su-mingyue.webp'
     }
   ],
   'business-briefing': [
@@ -51,14 +51,14 @@ export const LOCAL_TEACHER_RECS = {
       displayName: '陈思远 · Chen Siyuan',
       title: 'Business Chinese (BCT) & Cross-Cultural Lead',
       rating: 4.94,
-      avatarUrl: '/catalog/teachers/chen-siyuan.svg'
+      avatarUrl: '/catalog/teachers/chen-siyuan.webp'
     },
     {
       id: '11111111-1111-4111-8111-111111111001',
       displayName: '林清晏 · Lin Qingyan',
       title: 'Senior CTCSOL Instructor & HSK Examiner',
       rating: 4.96,
-      avatarUrl: '/catalog/teachers/lin-qingyan.svg'
+      avatarUrl: '/catalog/teachers/lin-qingyan.webp'
     }
   ],
   'hsk-speaking': [
@@ -67,14 +67,14 @@ export const LOCAL_TEACHER_RECS = {
       displayName: '沈知微 · Shen Zhiwei',
       title: 'HSKK Speaking & Pronunciation Clinic Specialist',
       rating: 4.89,
-      avatarUrl: '/catalog/teachers/shen-zhiwei.svg'
+      avatarUrl: '/catalog/teachers/shen-zhiwei.webp'
     },
     {
       id: '11111111-1111-4111-8111-111111111001',
       displayName: '林清晏 · Lin Qingyan',
       title: 'Senior CTCSOL Instructor & HSK Examiner',
       rating: 4.96,
-      avatarUrl: '/catalog/teachers/lin-qingyan.svg'
+      avatarUrl: '/catalog/teachers/lin-qingyan.webp'
     }
   ],
   'culture-tea': [
@@ -83,14 +83,14 @@ export const LOCAL_TEACHER_RECS = {
       displayName: '周子墨 · Zhou Zimo',
       title: 'Classical Culture, Tea & Calligraphy Instructor',
       rating: 4.98,
-      avatarUrl: '/catalog/teachers/zhou-zimo.svg'
+      avatarUrl: '/catalog/teachers/zhou-zimo.webp'
     },
     {
       id: '11111111-1111-4111-8111-111111111008',
       displayName: '许若晴 · Xu Ruoqing',
       title: 'HSK 7-9 Advanced Discourse & Academic Chinese Tutor',
       rating: 4.95,
-      avatarUrl: '/catalog/teachers/xu-ruoqing.svg'
+      avatarUrl: '/catalog/teachers/xu-ruoqing.webp'
     }
   ],
   'course-concierge': [
@@ -99,14 +99,14 @@ export const LOCAL_TEACHER_RECS = {
       displayName: '林清晏 · Lin Qingyan',
       title: 'Senior CTCSOL Instructor & HSK Examiner',
       rating: 4.96,
-      avatarUrl: '/catalog/teachers/lin-qingyan.svg'
+      avatarUrl: '/catalog/teachers/lin-qingyan.webp'
     },
     {
       id: '11111111-1111-4111-8111-111111111005',
       displayName: "顾念安 · Gu Nian'an",
       title: 'Youth YCT & AP/IB Chinese Exam Coach',
       rating: 4.91,
-      avatarUrl: '/catalog/teachers/gu-nianan.svg'
+      avatarUrl: '/catalog/teachers/gu-nianan.webp'
     }
   ]
 }

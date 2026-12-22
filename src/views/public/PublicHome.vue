@@ -416,24 +416,14 @@ onMounted(() => {
         <div class="home-spotlight__preview">
           <div class="spotlight-preview__header">
             <div class="spotlight-avatar" aria-hidden="true">
-              <svg viewBox="0 0 80 80" width="56" height="56">
-                <circle cx="40" cy="40" r="38" fill="#e5f1ed" />
-                <circle cx="40" cy="34" r="15" fill="#f7dec8" />
-                <path
-                  d="M24 34c0-10 7-17 16-17s16 7 16 17c-2-5-7-8-16-8s-14 3-16 8Z"
-                  fill="#0f262b"
-                />
-                <circle cx="34.5" cy="34.5" r="1.8" fill="#0f262b" />
-                <circle cx="45.5" cy="34.5" r="1.8" fill="#0f262b" />
-                <path
-                  d="M35.5 41c2.5 2.4 6.5 2.4 9 0"
-                  fill="none"
-                  stroke="#b34234"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                />
-                <path d="M20 68c2-11 10-16 20-16s18 5 20 16Z" fill="#245e53" />
-              </svg>
+              <img
+                src="/catalog/digital-human/xiaoya-studio.webp"
+                alt=""
+                width="64"
+                height="64"
+                loading="lazy"
+                decoding="async"
+              />
             </div>
             <div>
               <strong>{{ localT('spotlight.personaName') }}</strong>
@@ -1075,7 +1065,17 @@ onMounted(() => {
   height: 56px;
   border-radius: 50%;
   overflow: hidden;
-  border: 1px solid var(--color-line-jade);
+  border: 1.5px solid
+    color-mix(in srgb, var(--color-gold) 45%, var(--color-line-jade));
+  background: var(--color-paper-warm);
+}
+
+.spotlight-avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 20%;
 }
 
 .spotlight-preview__header > div:nth-child(2) {
@@ -1324,7 +1324,17 @@ onMounted(() => {
   height: 56px;
   border-radius: 50%;
   overflow: hidden;
-  border: 1px solid var(--color-line-jade);
+  border: 1.5px solid
+    color-mix(in srgb, var(--color-gold) 45%, var(--color-line-jade));
+  background: var(--color-paper-warm);
+}
+
+.spotlight-avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 20%;
 }
 
 .spotlight-preview__header > div:nth-child(2) {

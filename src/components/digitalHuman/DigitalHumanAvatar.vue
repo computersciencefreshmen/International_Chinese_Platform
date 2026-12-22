@@ -47,6 +47,10 @@ const effectiveViseme = computed(() => {
   return props.viseme || 'rest'
 })
 
+const personaAvatarSrc = computed(
+  () => props.persona?.avatarUrl || '/catalog/digital-human/xiaoya-studio.webp'
+)
+
 const personaName = computed(() => {
   if (locale.value === 'zh') {
     return props.persona?.nameZh || props.persona?.name || '小雅老师'
@@ -84,100 +88,80 @@ const stateLabel = computed(() => {
   return dict[activeState.value] || dict.ready
 })
 
+const visemeLabel = computed(() => {
+  const v = effectiveViseme.value
+  if (['a', 'o', 'e', 'i', 'u'].includes(v)) return v.toUpperCase()
+  return ''
+})
+
 const mouthShape = computed(() => {
   switch (effectiveViseme.value) {
     case 'a':
       return {
         mode: 'open',
-        cx: 160,
-        cy: 160,
-        rx: 9.5,
-        ry: 8.5,
+        cx: 24,
+        cy: 18,
+        rx: 7.2,
+        ry: 6.4,
         teeth: true,
         tongue: true
       }
     case 'o':
       return {
         mode: 'open',
-        cx: 160,
-        cy: 160.5,
-        rx: 6.8,
-        ry: 7.4,
+        cx: 24,
+        cy: 18,
+        rx: 5.2,
+        ry: 5.8,
         teeth: false,
         tongue: true
       }
     case 'e':
       return {
         mode: 'open',
-        cx: 160,
-        cy: 159.5,
-        rx: 9.2,
-        ry: 4.8,
+        cx: 24,
+        cy: 18,
+        rx: 7,
+        ry: 3.8,
         teeth: true,
         tongue: false
       }
     case 'i':
       return {
         mode: 'open',
-        cx: 160,
-        cy: 159,
-        rx: 11.2,
-        ry: 3.8,
+        cx: 24,
+        cy: 18,
+        rx: 8.4,
+        ry: 3.1,
         teeth: true,
         tongue: false
       }
     case 'u':
       return {
         mode: 'open',
-        cx: 160,
-        cy: 160.5,
-        rx: 4.4,
-        ry: 4.8,
+        cx: 24,
+        cy: 18,
+        rx: 3.4,
+        ry: 3.9,
         teeth: false,
         tongue: false
       }
     case 'closed':
       return {
         mode: 'closed',
-        d: 'M 148 159.5 Q 160 161.2 172 159.5'
+        d: 'M 14 18 Q 24 19.8 34 18'
       }
     case 'rest':
     default:
       return activeState.value === 'encouraging'
         ? {
             mode: 'smile',
-            d: 'M 146 157 Q 160 167 174 157'
+            d: 'M 13 15.5 Q 24 23.5 35 15.5'
           }
         : {
             mode: 'smile',
-            d: 'M 148 158.5 Q 160 164.5 172 158.5'
+            d: 'M 14 16.5 Q 24 22 34 16.5'
           }
-  }
-})
-
-const browTransform = computed(() => {
-  switch (activeState.value) {
-    case 'listening':
-      return 'translate(0, -2.5)'
-    case 'thinking':
-      return 'translate(0, -1.5) rotate(-2 160 118)'
-    case 'encouraging':
-      return 'translate(0, -2)'
-    default:
-      return 'translate(0, 0)'
-  }
-})
-
-const headTransform = computed(() => {
-  switch (activeState.value) {
-    case 'listening':
-      return 'rotate(2.2 160 190)'
-    case 'thinking':
-      return 'rotate(-2.4 160 190)'
-    case 'encouraging':
-      return 'translate(0, -1.5)'
-    default:
-      return 'translate(0, 0)'
   }
 })
 </script>
@@ -200,390 +184,68 @@ const headTransform = computed(() => {
         <span></span><span></span><span></span>
       </div>
 
-      <svg
-        class="dh-avatar__svg"
-        viewBox="0 0 320 320"
-        role="img"
-        :aria-label="`${personaName} — ${personaSubtitle} (${stateLabel})`"
-      >
-        <defs>
-          <radialGradient id="dh-stage-glow" cx="50%" cy="42%" r="58%">
-            <stop offset="0%" stop-color="#fffdf8" stop-opacity="0.96" />
-            <stop offset="68%" stop-color="#ede7da" stop-opacity="0.92" />
-            <stop offset="100%" stop-color="#dce7e2" stop-opacity="0.96" />
-          </radialGradient>
-          <linearGradient id="dh-jade-coat" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="#2c6f63" />
-            <stop offset="55%" stop-color="#245e53" />
-            <stop offset="100%" stop-color="#174139" />
-          </linearGradient>
-          <linearGradient id="dh-gold-trim" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stop-color="#e3be75" />
-            <stop offset="50%" stop-color="#b88936" />
-            <stop offset="100%" stop-color="#e3be75" />
-          </linearGradient>
-          <linearGradient id="dh-hair-grad" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stop-color="#25353a" />
-            <stop offset="100%" stop-color="#0f2025" />
-          </linearGradient>
-          <linearGradient id="dh-skin-grad" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stop-color="#fbe4d3" />
-            <stop offset="100%" stop-color="#f2cbb4" />
-          </linearGradient>
-          <clipPath id="dh-portrait-clip">
-            <circle cx="160" cy="160" r="144" />
-          </clipPath>
-        </defs>
-
-        <!-- Outer editorial frame -->
-        <circle
-          cx="160"
-          cy="160"
-          r="150"
-          fill="none"
-          stroke="url(#dh-gold-trim)"
-          stroke-width="2"
-          opacity="0.65"
+      <div class="dh-avatar__frame">
+        <img
+          class="dh-avatar__photo"
+          :src="personaAvatarSrc"
+          :alt="`${personaName} — ${personaSubtitle} (${stateLabel})`"
+          width="320"
+          height="320"
+          decoding="async"
         />
+        <span class="dh-avatar__sheen" aria-hidden="true"></span>
+      </div>
 
-        <g clip-path="url(#dh-portrait-clip)">
-          <!-- Studio parchment & lattice backdrop -->
-          <circle cx="160" cy="160" r="144" fill="url(#dh-stage-glow)" />
-
-          <!-- Architectural lattice pattern (窗棂) -->
-          <g stroke="#245e53" stroke-width="1" opacity="0.11" fill="none">
-            <rect x="44" y="34" width="232" height="232" rx="18" />
-            <rect x="58" y="48" width="204" height="204" rx="12" />
-            <line x1="160" y1="34" x2="160" y2="266" />
-            <line x1="44" y1="120" x2="276" y2="120" />
-            <circle cx="160" cy="120" r="78" />
-          </g>
-
-          <!-- Subtle cinnabar seal stamp in background -->
-          <g transform="translate(230 68)" opacity="0.82">
-            <rect x="0" y="0" width="22" height="22" rx="4" fill="#b34234" />
-            <text
-              x="11"
-              y="15.5"
-              text-anchor="middle"
-              fill="#fffdf8"
-              font-size="12"
-              font-weight="700"
-              font-family="serif"
-            >
-              雅
-            </text>
-          </g>
-
-          <!-- Breathing body & mandarin collar attire -->
-          <g class="dh-avatar__torso">
-            <!-- Back hair drape -->
-            <path
-              d="M 106 118 C 98 164, 102 206, 118 228 L 202 228 C 218 206, 222 164, 214 118 Z"
-              fill="url(#dh-hair-grad)"
-            />
-
-            <!-- Shoulders & jade scholar jacket -->
-            <path
-              d="M 58 312 C 64 244, 96 218, 134 212 L 186 212 C 224 218, 256 244, 262 312 Z"
-              fill="url(#dh-jade-coat)"
-            />
-
-            <!-- Soft ivory inner lapel & mandarin collar -->
-            <path
-              d="M 134 212 L 160 236 L 186 212 L 180 202 L 140 202 Z"
-              fill="#fffdf8"
-              opacity="0.92"
-            />
-            <path
-              d="M 134 212 L 160 236 L 186 212"
-              fill="none"
-              stroke="url(#dh-gold-trim)"
-              stroke-width="2.5"
-              stroke-linecap="round"
-            />
-            <!-- Diagonal traditional frog-button line -->
-            <path
-              d="M 160 236 L 160 308"
-              stroke="url(#dh-gold-trim)"
-              stroke-width="1.6"
-              opacity="0.7"
-            />
-            <circle cx="160" cy="248" r="2.6" fill="#e3be75" />
-            <circle cx="160" cy="268" r="2.6" fill="#e3be75" />
-
-            <!-- Neck -->
-            <rect
-              x="145"
-              y="176"
-              width="30"
-              height="36"
-              rx="13"
-              fill="#efc5ac"
-            />
-            <path
-              d="M 145 186 Q 160 197 175 186 L 175 178 L 145 178 Z"
-              fill="#dfb096"
-              opacity="0.55"
-            />
-          </g>
-
-          <!-- Head & facial expressions -->
-          <g class="dh-avatar__head" :transform="headTransform">
-            <!-- Ears -->
-            <ellipse cx="111" cy="136" rx="7.5" ry="12" fill="#efc5ac" />
-            <ellipse cx="209" cy="136" rx="7.5" ry="12" fill="#efc5ac" />
-            <circle cx="111" cy="145" r="2.8" fill="#8fd0be" />
-            <circle cx="209" cy="145" r="2.8" fill="#8fd0be" />
-
-            <!-- Hair crown / bun -->
-            <circle cx="160" cy="68" r="26" fill="url(#dh-hair-grad)" />
-            <!-- Jade hairpin -->
-            <line
-              x1="126"
-              y1="62"
-              x2="196"
-              y2="52"
-              stroke="#52a492"
-              stroke-width="3.2"
-              stroke-linecap="round"
-            />
-            <circle cx="196" cy="52" r="4.2" fill="#e3be75" />
-
-            <!-- Face contour -->
-            <path
-              d="M 114 120 C 114 84, 206 84, 206 120 C 206 158, 186 184, 160 185 C 134 184, 114 158, 114 120 Z"
-              fill="url(#dh-skin-grad)"
-            />
-
-            <!-- Side-swept bangs -->
-            <path
-              d="M 112 126 C 110 86, 146 72, 166 76 C 194 78, 210 96, 208 128 C 202 106, 188 97, 170 96 C 154 95, 134 106, 112 126 Z"
-              fill="url(#dh-hair-grad)"
-            />
-            <path
-              d="M 114 122 C 122 104, 142 96, 158 96"
-              fill="none"
-              stroke="#3b535b"
-              stroke-width="1.5"
-              stroke-linecap="round"
-              opacity="0.55"
-            />
-
-            <!-- Soft cheek blush -->
-            <ellipse
-              cx="132"
-              cy="145"
-              rx="10"
-              ry="5.5"
-              fill="#e48f7e"
-              :opacity="activeState === 'encouraging' ? 0.36 : 0.22"
-            />
-            <ellipse
-              cx="188"
-              cy="145"
-              rx="10"
-              ry="5.5"
-              fill="#e48f7e"
-              :opacity="activeState === 'encouraging' ? 0.36 : 0.22"
-            />
-
-            <!-- Eyebrows -->
-            <g :transform="browTransform" class="dh-avatar__brows">
-              <path
-                d="M 129 116 Q 139 111 149 115"
-                fill="none"
-                stroke="#1c2a2f"
-                stroke-width="2.6"
-                stroke-linecap="round"
+      <div
+        v-if="size !== 'sm'"
+        class="dh-avatar__viseme-badge"
+        :class="{ 'is-active': isSpeakingState }"
+        aria-hidden="true"
+      >
+        <svg viewBox="0 0 48 36" class="dh-avatar__viseme-svg">
+          <g class="dh-avatar__mouth" :data-viseme="effectiveViseme">
+            <template v-if="mouthShape.mode === 'open'">
+              <ellipse
+                :cx="mouthShape.cx"
+                :cy="mouthShape.cy"
+                :rx="mouthShape.rx"
+                :ry="mouthShape.ry"
+                fill="#782728"
+                stroke="#b34234"
+                stroke-width="1.4"
               />
-              <path
-                d="M 171 115 Q 181 111 191 116"
-                fill="none"
-                stroke="#1c2a2f"
-                stroke-width="2.6"
-                stroke-linecap="round"
+              <ellipse
+                v-if="mouthShape.tongue"
+                :cx="mouthShape.cx"
+                :cy="mouthShape.cy + mouthShape.ry * 0.45"
+                :rx="mouthShape.rx * 0.56"
+                :ry="mouthShape.ry * 0.34"
+                fill="#d46b65"
               />
-            </g>
-
-            <!-- Eyes with natural blink group -->
-            <g class="dh-avatar__eyes">
-              <template v-if="activeState === 'encouraging'">
-                <!-- Happy crescent eyes -->
-                <path
-                  d="M 130 130 Q 139 122 148 130"
-                  fill="none"
-                  stroke="#0f262b"
-                  stroke-width="3"
-                  stroke-linecap="round"
-                />
-                <path
-                  d="M 172 130 Q 181 122 190 130"
-                  fill="none"
-                  stroke="#0f262b"
-                  stroke-width="3"
-                  stroke-linecap="round"
-                />
-              </template>
-              <template v-else>
-                <!-- Left eye -->
-                <ellipse cx="139" cy="129" rx="8.2" ry="6.2" fill="#ffffff" />
-                <circle cx="139.5" cy="129.2" r="4.8" fill="#142d33" />
-                <circle cx="141.2" cy="127.4" r="1.7" fill="#ffffff" />
-                <path
-                  d="M 130.5 127.5 Q 139 121.5 147.5 127.5"
-                  fill="none"
-                  stroke="#142d33"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                />
-
-                <!-- Right eye -->
-                <ellipse cx="181" cy="129" rx="8.2" ry="6.2" fill="#ffffff" />
-                <circle cx="180.5" cy="129.2" r="4.8" fill="#142d33" />
-                <circle cx="182.2" cy="127.4" r="1.7" fill="#ffffff" />
-                <path
-                  d="M 172.5 127.5 Q 181 121.5 189.5 127.5"
-                  fill="none"
-                  stroke="#142d33"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                />
-              </template>
-            </g>
-
-            <!-- Delicate nose -->
-            <path
-              d="M 159 135 Q 156 144 161 146"
-              fill="none"
-              stroke="#d49e84"
-              stroke-width="1.8"
-              stroke-linecap="round"
-            />
-
-            <!-- Articulated Mouth / Lip-Sync Viseme Engine -->
-            <g class="dh-avatar__mouth" :data-viseme="effectiveViseme">
-              <template v-if="mouthShape.mode === 'open'">
-                <ellipse
-                  :cx="mouthShape.cx"
-                  :cy="mouthShape.cy"
-                  :rx="mouthShape.rx"
-                  :ry="mouthShape.ry"
-                  fill="#782728"
-                  stroke="#b34234"
-                  stroke-width="1.5"
-                />
-                <ellipse
-                  v-if="mouthShape.tongue"
-                  :cx="mouthShape.cx"
-                  :cy="mouthShape.cy + mouthShape.ry * 0.48"
-                  :rx="mouthShape.rx * 0.56"
-                  :ry="mouthShape.ry * 0.34"
-                  fill="#d46b65"
-                />
-                <rect
-                  v-if="mouthShape.teeth"
-                  :x="mouthShape.cx - mouthShape.rx * 0.55"
-                  :y="mouthShape.cy - mouthShape.ry * 0.78"
-                  :width="mouthShape.rx * 1.1"
-                  height="2.6"
-                  rx="1.2"
-                  fill="#fffdf8"
-                />
-              </template>
-              <path
-                v-else
-                :d="mouthShape.d"
-                fill="none"
-                stroke="#a53d35"
-                stroke-width="2.5"
-                stroke-linecap="round"
+              <rect
+                v-if="mouthShape.teeth"
+                :x="mouthShape.cx - mouthShape.rx * 0.55"
+                :y="mouthShape.cy - mouthShape.ry * 0.78"
+                :width="mouthShape.rx * 1.1"
+                height="2.2"
+                rx="1"
+                fill="#fffdf8"
               />
-            </g>
-          </g>
-
-          <!-- State posture / gesture indicator -->
-          <g
-            v-if="isSpeakingState"
-            class="dh-avatar__gesture"
-            transform="translate(232 238)"
-          >
-            <circle
-              cx="0"
-              cy="0"
-              r="14"
-              fill="#fffdf8"
-              stroke="#b88936"
-              stroke-width="1.6"
-            />
+            </template>
             <path
-              d="M -5 -3 L -5 3 M 0 -6 L 0 6 M 5 -4 L 5 4"
-              stroke="#245e53"
-              stroke-width="2.2"
-              stroke-linecap="round"
-            />
-          </g>
-
-          <g
-            v-else-if="activeState === 'listening'"
-            class="dh-avatar__gesture"
-            transform="translate(232 238)"
-          >
-            <circle
-              cx="0"
-              cy="0"
-              r="14"
-              fill="#fffdf8"
-              stroke="#245e53"
-              stroke-width="1.6"
-            />
-            <path
-              d="M -3 -5 A 4 4 0 0 1 4 -1 C 4 3, 0 3, 0 6"
+              v-else
+              :d="mouthShape.d"
               fill="none"
-              stroke="#b34234"
-              stroke-width="2"
+              stroke="#a53d35"
+              stroke-width="2.4"
               stroke-linecap="round"
             />
           </g>
-
-          <g
-            v-else-if="activeState === 'thinking'"
-            class="dh-avatar__gesture"
-            transform="translate(232 238)"
-          >
-            <circle
-              cx="0"
-              cy="0"
-              r="14"
-              fill="#fffdf8"
-              stroke="#b88936"
-              stroke-width="1.6"
-            />
-            <circle cx="-5" cy="0" r="1.8" fill="#245e53" />
-            <circle cx="0" cy="0" r="1.8" fill="#245e53" />
-            <circle cx="5" cy="0" r="1.8" fill="#245e53" />
-          </g>
-
-          <g
-            v-else-if="activeState === 'encouraging'"
-            class="dh-avatar__gesture"
-            transform="translate(232 238)"
-          >
-            <circle
-              cx="0"
-              cy="0"
-              r="14"
-              fill="#fffdf8"
-              stroke="#b88936"
-              stroke-width="1.6"
-            />
-            <path
-              d="M 0 -6 L 1.8 -1.8 L 6 0 L 1.8 1.8 L 0 6 L -1.8 1.8 L -6 0 L -1.8 -1.8 Z"
-              fill="#b88936"
-            />
-          </g>
-        </g>
-      </svg>
+        </svg>
+        <span v-if="visemeLabel" class="dh-avatar__viseme-phoneme">
+          {{ visemeLabel }}
+        </span>
+      </div>
     </div>
 
     <figcaption v-if="size !== 'sm'" class="dh-avatar__caption">
@@ -630,7 +292,8 @@ const headTransform = computed(() => {
   position: absolute;
   inset: -6px;
   border-radius: 50%;
-  border: 2px solid color-mix(in srgb, var(--color-jade) 22%, transparent);
+  border: 2px solid
+    color-mix(in srgb, var(--color-gold) 45%, var(--color-jade) 20%);
   pointer-events: none;
   transition:
     border-color var(--transition-base),
@@ -641,9 +304,9 @@ const headTransform = computed(() => {
   border-color: transparent;
   background: conic-gradient(
     from 0deg,
-    rgba(184, 137, 54, 0.9),
-    rgba(36, 94, 83, 0.28),
-    rgba(184, 137, 54, 0.9)
+    rgba(184, 137, 54, 0.95),
+    rgba(36, 94, 83, 0.35),
+    rgba(184, 137, 54, 0.95)
   );
   -webkit-mask: radial-gradient(
     farthest-side,
@@ -672,7 +335,7 @@ const headTransform = computed(() => {
 
 .dh-avatar--encouraging .dh-avatar__halo {
   border-color: var(--color-gold);
-  box-shadow: 0 0 24px rgba(184, 137, 54, 0.28);
+  box-shadow: 0 0 24px rgba(184, 137, 54, 0.3);
 }
 
 .dh-avatar__waveform {
@@ -698,28 +361,105 @@ const headTransform = computed(() => {
   animation-delay: 1.4s;
 }
 
-.dh-avatar__svg {
+.dh-avatar__frame {
   position: relative;
   z-index: 1;
   width: 100%;
   height: 100%;
+  overflow: hidden;
   border-radius: 50%;
-  box-shadow: var(--shadow-md);
+  border: 3px solid var(--color-surface);
+  background: var(--color-paper-warm);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--color-gold) 45%, transparent),
+    var(--shadow-md);
+  transition: transform 280ms ease;
 }
 
-.dh-avatar__torso {
-  transform-origin: 160px 260px;
-  animation: dh-breath 4.4s ease-in-out infinite;
+.dh-avatar--listening .dh-avatar__frame {
+  transform: scale(1.02) rotate(0.8deg);
 }
 
-.dh-avatar__eyes {
-  transform-origin: 160px 129px;
-  animation: dh-blink 4.3s ease-in-out infinite;
+.dh-avatar--thinking .dh-avatar__frame {
+  transform: rotate(-1deg);
 }
 
-.dh-avatar__head,
-.dh-avatar__brows {
-  transition: transform 220ms ease;
+.dh-avatar--encouraging .dh-avatar__frame {
+  transform: translateY(-2px) scale(1.02);
+}
+
+.dh-avatar__photo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 18%;
+  transform-origin: center 75%;
+  animation: dh-breath 4.6s ease-in-out infinite;
+}
+
+.dh-avatar--speaking .dh-avatar__photo {
+  animation: dh-speak-pulse 1.15s ease-in-out infinite;
+}
+
+.dh-avatar__sheen {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 30% 18%,
+    rgba(255, 253, 248, 0.16),
+    transparent 52%
+  );
+  pointer-events: none;
+}
+
+.dh-avatar__viseme-badge {
+  position: absolute;
+  right: 4px;
+  bottom: 6px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 52px;
+  height: 36px;
+  padding: 0 0.45rem;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid
+    color-mix(in srgb, var(--color-gold) 55%, var(--color-line));
+  background: rgba(255, 253, 248, 0.94);
+  box-shadow: var(--shadow-sm);
+  backdrop-filter: blur(8px);
+  transition:
+    transform 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.dh-avatar--lg .dh-avatar__viseme-badge {
+  right: 8px;
+  bottom: 10px;
+}
+
+.dh-avatar__viseme-badge.is-active {
+  border-color: var(--color-jade);
+  box-shadow: 0 6px 18px rgba(36, 94, 83, 0.18);
+  transform: scale(1.05);
+}
+
+.dh-avatar__viseme-svg {
+  width: 34px;
+  height: 26px;
+  flex: 0 0 auto;
+}
+
+.dh-avatar__viseme-phoneme {
+  color: var(--color-jade-hover);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1;
 }
 
 .dh-avatar__caption {
@@ -814,36 +554,33 @@ const headTransform = computed(() => {
 @keyframes dh-breath {
   0%,
   100% {
-    transform: translateY(0) scaleY(1);
+    transform: scale(1);
   }
   50% {
-    transform: translateY(-1.2px) scaleY(1.008);
+    transform: scale(1.018);
   }
 }
 
-@keyframes dh-blink {
+@keyframes dh-speak-pulse {
   0%,
-  44%,
-  48%,
   100% {
-    transform: scaleY(1);
+    transform: scale(1.01) translateY(0);
   }
-  46% {
-    transform: scaleY(0.08);
+  50% {
+    transform: scale(1.032) translateY(-1.5px);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .dh-avatar__halo,
   .dh-avatar__waveform span,
-  .dh-avatar__torso,
-  .dh-avatar__eyes {
+  .dh-avatar__photo {
     animation: none !important;
   }
 
   .dh-avatar__halo,
-  .dh-avatar__head,
-  .dh-avatar__brows {
+  .dh-avatar__frame,
+  .dh-avatar__viseme-badge {
     transition: none !important;
   }
 }

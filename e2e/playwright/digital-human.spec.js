@@ -76,7 +76,7 @@ const sampleTeachers = [
   {
     id: '11111111-1111-4111-8111-111111111001',
     displayName: '林清晏 · Lin Qingyan',
-    avatarUrl: '/catalog/teachers/lin-qingyan.svg',
+    avatarUrl: '/catalog/teachers/lin-qingyan.webp',
     school: '北京语言大学 · Beijing Language and Culture University',
     title: 'Senior CTCSOL Instructor & HSK Examiner',
     rating: 4.96,
@@ -96,7 +96,7 @@ const sampleCourses = [
     level: 'beginner',
     durationMinutes: 45,
     priceCents: 11800,
-    coverUrl: '/catalog/courses/everyday-survival.svg',
+    coverUrl: '/catalog/courses/survival-mandarin.webp',
     isSimulated: true,
     teacher: {
       id: sampleTeachers[0].id,

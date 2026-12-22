@@ -651,16 +651,20 @@ describe('DigitalHumanChallenger: usePublicDirectory edge probes', () => {
   })
 })
 
-describe('DigitalHumanChallenger: public/catalog SVG integrity & security', () => {
-  it('verifies all teacher & course SVGs referenced by simulated-catalog.js exist, are valid SVG/XML, and contain no scripts or external URLs', () => {
+describe('DigitalHumanChallenger: public/catalog WebP integrity', () => {
+  it('verifies all teacher, course, and digital-human WebP assets referenced exist, have valid WEBP magic bytes, and are web-optimized', () => {
     const refs = [
       ...SIMULATED_TEACHERS.map((t) => ({ kind: 'teacher', url: t.avatarUrl })),
-      ...SIMULATED_COURSES.map((c) => ({ kind: 'course', url: c.coverUrl }))
+      ...SIMULATED_COURSES.map((c) => ({ kind: 'course', url: c.coverUrl })),
+      {
+        kind: 'digital-human',
+        url: '/catalog/digital-human/xiaoya-studio.webp'
+      }
     ]
-    expect(refs.length).toBe(22)
+    expect(refs.length).toBe(23)
 
-    const parser = new window.DOMParser()
     for (const refItem of refs) {
+      expect(refItem.url, `${refItem.url} ends with .webp`).toMatch(/\.webp$/)
       const filePath = path.join(
         process.cwd(),
         'public',
@@ -668,24 +672,21 @@ describe('DigitalHumanChallenger: public/catalog SVG integrity & security', () =
       )
       expect(fs.existsSync(filePath), `${refItem.url} exists`).toBe(true)
 
-      const content = fs.readFileSync(filePath, 'utf8')
-      const doc = parser.parseFromString(content, 'image/svg+xml')
+      const buffer = fs.readFileSync(filePath)
+      expect(buffer.length, `${refItem.url} size > 4 KiB`).toBeGreaterThan(
+        4 * 1024
+      )
+      expect(buffer.length, `${refItem.url} size < 250 KiB`).toBeLessThan(
+        250 * 1024
+      )
       expect(
-        doc.querySelector('parsererror'),
-        `${refItem.url} valid XML`
-      ).toBeNull()
-      expect(doc.documentElement.tagName.toLowerCase()).toBe('svg')
-      expect(content).not.toMatch(/<script/i)
-      expect(content).not.toMatch(/\son[a-z]+\s*=/i)
-      expect(content).not.toMatch(/javascript\s*:/i)
-
-      const withoutXmlns = content.replace(
-        /xmlns(?::[a-z0-9_-]+)?\s*=\s*["']https?:\/\/www\.w3\.org\/[^"']*["']/gi,
-        ''
-      )
-      expect(withoutXmlns, `${refItem.url} has no external URLs`).not.toMatch(
-        /https?:\/\//i
-      )
+        buffer.subarray(0, 4).toString('ascii'),
+        `${refItem.url} RIFF header`
+      ).toBe('RIFF')
+      expect(
+        buffer.subarray(8, 12).toString('ascii'),
+        `${refItem.url} WEBP signature`
+      ).toBe('WEBP')
     }
   })
 })

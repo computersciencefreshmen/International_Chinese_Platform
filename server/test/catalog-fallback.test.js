@@ -47,7 +47,7 @@ function createEmptyStubDb() {
   }
 }
 
-test('simulated catalog has 8 verified teachers, 14 published courses, valid UUIDs, and local SVG assets', () => {
+test('simulated catalog has 8 verified teachers, 14 published courses, valid UUIDs, and local WebP assets', () => {
   assert.equal(SIMULATED_TEACHERS.length, 8)
   assert.equal(SIMULATED_COURSES.length, 14)
 
