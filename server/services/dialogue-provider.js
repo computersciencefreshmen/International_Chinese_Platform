@@ -1,3 +1,6 @@
+import { Buffer } from 'node:buffer'
+import { TextDecoder } from 'node:util'
+
 import { z } from 'zod'
 
 const generatedSchema = z
@@ -20,6 +23,7 @@ const replySchema = z
   .strict()
 
 const MAX_PROVIDER_RESPONSE_BYTES = 128 * 1024
+const responseDecoder = new TextDecoder('utf-8', { fatal: true })
 
 const PINYIN_GLOSSARY = Object.freeze({
   点餐: 'diǎn cān (order food)',
@@ -250,6 +254,53 @@ function localReply({ keywords, history = [], message = '' }) {
   }
 }
 
+async function readBoundedResponseText(response) {
+  const declaredHeader = response.headers.get('content-length')
+  const declaredLength =
+    declaredHeader === null || declaredHeader.trim() === ''
+      ? Number.NaN
+      : Number(declaredHeader)
+  if (
+    Number.isFinite(declaredLength) &&
+    declaredLength > MAX_PROVIDER_RESPONSE_BYTES
+  ) {
+    if (typeof response.body?.cancel === 'function') {
+      await response.body.cancel().catch(() => {})
+    }
+    throw new Error('AI provider response exceeds the size limit')
+  }
+
+  if (!response.body || typeof response.body.getReader !== 'function') {
+    const responseText = await response.text()
+    if (Buffer.byteLength(responseText, 'utf8') > MAX_PROVIDER_RESPONSE_BYTES) {
+      throw new Error('AI provider response exceeds the size limit')
+    }
+    return responseText
+  }
+
+  const reader = response.body.getReader()
+  const chunks = []
+  let totalBytes = 0
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      if (!value) continue
+      totalBytes += value.byteLength
+      if (totalBytes > MAX_PROVIDER_RESPONSE_BYTES) {
+        await reader.cancel().catch(() => {})
+        throw new Error('AI provider response exceeds the size limit')
+      }
+      chunks.push(Buffer.from(value))
+    }
+  } finally {
+    reader.releaseLock()
+  }
+
+  return responseDecoder.decode(Buffer.concat(chunks, totalBytes))
+}
+
 async function requestExternal({ apiUrl, apiKey, payload, schema }) {
   const response = await fetch(apiUrl, {
     method: 'POST',
@@ -266,22 +317,7 @@ async function requestExternal({ apiUrl, apiKey, payload, schema }) {
     throw new Error(`AI provider returned HTTP ${response.status}`)
   }
 
-  const declaredLength = Number(response.headers.get('content-length'))
-  if (
-    Number.isFinite(declaredLength) &&
-    declaredLength > MAX_PROVIDER_RESPONSE_BYTES
-  ) {
-    throw new Error('AI provider response exceeds the size limit')
-  }
-
-  const responseText = await response.text()
-  if (
-    new TextEncoder().encode(responseText).byteLength >
-    MAX_PROVIDER_RESPONSE_BYTES
-  ) {
-    throw new Error('AI provider response exceeds the size limit')
-  }
-
+  const responseText = await readBoundedResponseText(response)
   return schema.parse(JSON.parse(responseText))
 }
 

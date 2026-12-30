@@ -369,11 +369,7 @@ function insertChip(text) {
   if (!text) return
   const clean = text.replace(/……$/, '')
   const current = input.value
-  input.value = current
-    ? current.endsWith(' ') || current.endsWith('，')
-      ? `${current}${clean}`
-      : `${current}${clean}`
-    : clean
+  input.value = current ? `${current}${clean}` : clean
   nextTick(() => {
     composerInput.value?.focus?.()
   })

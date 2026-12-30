@@ -313,7 +313,11 @@ watch(
 
     <template v-if="reviewMode === 'courses'">
       <div class="audit-toolbar">
-        <div class="status-tabs" role="tablist">
+        <div
+          class="status-tabs"
+          role="tablist"
+          :aria-label="t('administratorOperations.audit.title')"
+        >
           <button
             v-for="tab in statusTabs"
             :key="tab.value"

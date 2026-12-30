@@ -218,7 +218,11 @@ watch(
     </div>
 
     <div class="verification-toolbar">
-      <div class="status-tabs" role="tablist">
+      <div
+        class="status-tabs"
+        role="tablist"
+        :aria-label="t('administratorOperations.verification.title')"
+      >
         <button
           v-for="tab in statusTabs"
           :key="tab.value"

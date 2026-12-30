@@ -679,82 +679,84 @@ export async function adminRoutes(app) {
     '/api/v1/admin/metrics',
     { preHandler: app.requireRole('administrator') },
     async (_request, reply) => {
-      const users = await db
-        .prepare(
-          `SELECT
-            COUNT(*) AS total,
-            COUNT(*) FILTER (WHERE role = 'student') AS students,
-            COUNT(*) FILTER (WHERE role = 'teacher') AS teachers,
-            COUNT(*) FILTER (WHERE role = 'administrator') AS administrators,
-            COUNT(*) FILTER (WHERE status = 'active') AS active,
-            COUNT(*) FILTER (WHERE status = 'disabled') AS disabled
-          FROM users`
-        )
-        .get()
-      const teachers = await db
-        .prepare(
-          `SELECT
-            COUNT(*) AS total,
-            COUNT(*) FILTER (WHERE tp.verified_at IS NOT NULL) AS verified,
-            COUNT(*) FILTER (WHERE tp.verified_at IS NULL) AS pending_verification
-          FROM users AS u
-          LEFT JOIN teacher_profiles AS tp ON tp.user_id = u.id
-          WHERE u.role = 'teacher' AND u.status = 'active'`
-        )
-        .get()
-      const courses = await db
-        .prepare(
-          `SELECT
-            COUNT(*) AS total,
-            COUNT(*) FILTER (WHERE status = 'draft') AS draft,
-            COUNT(*) FILTER (WHERE status = 'pending') AS pending,
-            COUNT(*) FILTER (WHERE status = 'published') AS published,
-            COUNT(*) FILTER (WHERE status = 'rejected') AS rejected,
-            COUNT(*) FILTER (WHERE status = 'archived') AS archived
-          FROM courses`
-        )
-        .get()
-      const learning = await db
-        .prepare(
-          `SELECT
-            (SELECT COUNT(*) FROM appointments) AS appointments,
-            (SELECT COUNT(*) FROM appointments
-              WHERE status IN ('pending', 'accepted')) AS active_appointments,
-            (SELECT COUNT(*) FROM assignments) AS assignments,
-            (SELECT COUNT(*) FROM submissions) AS submissions,
-            (SELECT COUNT(*) FROM submissions
-              WHERE status = 'submitted') AS pending_grading`
-        )
-        .get()
-      const reviews = await db
-        .prepare(
-          `SELECT
-            COUNT(*) AS total,
-            COUNT(*) FILTER (WHERE decision = 'approved') AS approved,
-            COUNT(*) FILTER (WHERE decision = 'rejected') AS rejected
-          FROM course_reviews`
-        )
-        .get()
-      const recentActivity = (
-        await db
-          .prepare(
-            `SELECT
-            a.id,
-            a.actor_id,
-            a.action,
-            a.entity_type,
-            a.entity_id,
-            a.details_json,
-            a.created_at,
-            u.display_name AS actor_name,
-            u.role AS actor_role
-          FROM audit_logs AS a
-          LEFT JOIN users AS u ON u.id = a.actor_id
-          ORDER BY a.created_at DESC, a.id DESC
-          LIMIT 20`
-          )
-          .all()
-      ).map((row) => ({
+      const [users, teachers, courses, learning, reviews, recentActivityRows] =
+        await Promise.all([
+          db
+            .prepare(
+              `SELECT
+                COUNT(*) AS total,
+                COUNT(*) FILTER (WHERE role = 'student') AS students,
+                COUNT(*) FILTER (WHERE role = 'teacher') AS teachers,
+                COUNT(*) FILTER (WHERE role = 'administrator') AS administrators,
+                COUNT(*) FILTER (WHERE status = 'active') AS active,
+                COUNT(*) FILTER (WHERE status = 'disabled') AS disabled
+              FROM users`
+            )
+            .get(),
+          db
+            .prepare(
+              `SELECT
+                COUNT(*) AS total,
+                COUNT(*) FILTER (WHERE tp.verified_at IS NOT NULL) AS verified,
+                COUNT(*) FILTER (WHERE tp.verified_at IS NULL) AS pending_verification
+              FROM users AS u
+              LEFT JOIN teacher_profiles AS tp ON tp.user_id = u.id
+              WHERE u.role = 'teacher' AND u.status = 'active'`
+            )
+            .get(),
+          db
+            .prepare(
+              `SELECT
+                COUNT(*) AS total,
+                COUNT(*) FILTER (WHERE status = 'draft') AS draft,
+                COUNT(*) FILTER (WHERE status = 'pending') AS pending,
+                COUNT(*) FILTER (WHERE status = 'published') AS published,
+                COUNT(*) FILTER (WHERE status = 'rejected') AS rejected,
+                COUNT(*) FILTER (WHERE status = 'archived') AS archived
+              FROM courses`
+            )
+            .get(),
+          db
+            .prepare(
+              `SELECT
+                (SELECT COUNT(*) FROM appointments) AS appointments,
+                (SELECT COUNT(*) FROM appointments
+                  WHERE status IN ('pending', 'accepted')) AS active_appointments,
+                (SELECT COUNT(*) FROM assignments) AS assignments,
+                (SELECT COUNT(*) FROM submissions) AS submissions,
+                (SELECT COUNT(*) FROM submissions
+                  WHERE status = 'submitted') AS pending_grading`
+            )
+            .get(),
+          db
+            .prepare(
+              `SELECT
+                COUNT(*) AS total,
+                COUNT(*) FILTER (WHERE decision = 'approved') AS approved,
+                COUNT(*) FILTER (WHERE decision = 'rejected') AS rejected
+              FROM course_reviews`
+            )
+            .get(),
+          db
+            .prepare(
+              `SELECT
+                a.id,
+                a.actor_id,
+                a.action,
+                a.entity_type,
+                a.entity_id,
+                a.details_json,
+                a.created_at,
+                u.display_name AS actor_name,
+                u.role AS actor_role
+              FROM audit_logs AS a
+              LEFT JOIN users AS u ON u.id = a.actor_id
+              ORDER BY a.created_at DESC, a.id DESC
+              LIMIT 20`
+            )
+            .all()
+        ])
+      const recentActivity = recentActivityRows.map((row) => ({
         id: row.id,
         actorId: row.actor_id ?? null,
         actorName: row.actor_name ?? '系统',
