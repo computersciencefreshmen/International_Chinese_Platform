@@ -108,10 +108,16 @@ const handleDrawerKeydown = (event) => {
 
   const first = focusable[0]
   const last = focusable[focusable.length - 1]
-  if (event.shiftKey && document.activeElement === first) {
+  const active = document.activeElement
+  if (!focusable.includes(active)) {
+    event.preventDefault()
+    ;(event.shiftKey ? last : first).focus()
+    return
+  }
+  if (event.shiftKey && active === first) {
     event.preventDefault()
     last.focus()
-  } else if (!event.shiftKey && document.activeElement === last) {
+  } else if (!event.shiftKey && active === last) {
     event.preventDefault()
     first.focus()
   }
@@ -175,7 +181,11 @@ onBeforeUnmount(() => {
           class="app-header__icon-button"
           :class="{ 'has-unread': unreadCount > 0 }"
           :title="copy.notifications"
-          :aria-label="copy.notifications"
+          :aria-label="
+            unreadCount > 0
+              ? `${copy.notifications} (${unreadCount})`
+              : copy.notifications
+          "
           @click="emit('notifications')"
         >
           <svg aria-hidden="true" viewBox="0 0 24 24">
@@ -184,11 +194,12 @@ onBeforeUnmount(() => {
             />
             <path d="M9.5 19a3 3 0 0 0 5 0" />
           </svg>
-          <span v-if="unreadCount > 0" class="app-header__badge tabular-nums">
+          <span
+            v-if="unreadCount > 0"
+            class="app-header__badge tabular-nums"
+            aria-hidden="true"
+          >
             {{ visibleUnread }}
-          </span>
-          <span v-if="unreadCount > 0" class="app-header__sr-only">
-            {{ unreadCount }}
           </span>
         </button>
 
@@ -660,16 +671,6 @@ onBeforeUnmount(() => {
   font-size: 0.75rem;
   font-weight: 700;
   text-align: center;
-}
-
-.app-header__sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  clip-path: inset(50%);
-  white-space: nowrap;
 }
 
 .drawer-fade-enter-active,

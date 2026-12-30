@@ -470,31 +470,62 @@ export async function realtimeRoutes(app) {
     )
   }
 
+  let sweepingConnections = false
+
   async function closeStaleConnections() {
-    for (const users of rooms.values()) {
-      for (const sockets of users.values()) {
-        for (const socket of sockets) {
-          const claim = connectionClaims.get(socket)
-          if (!claim || !(await claimCanAccessClassroom(claim))) {
-            protocolError(
-              socket,
-              'CLASSROOM_ACCESS_REVOKED',
-              '课堂访问权限已失效'
-            )
-            socket.close(1008, 'Classroom access revoked')
+    if (sweepingConnections) return
+    sweepingConnections = true
+
+    try {
+      const accessCache = new Map()
+      const snapshot = []
+      for (const users of rooms.values()) {
+        for (const sockets of users.values()) {
+          for (const socket of sockets) {
+            snapshot.push(socket)
           }
         }
       }
-    }
 
-    const now = Date.now()
-    for (const [classroomId, state] of roomStates) {
-      if (
-        !rooms.has(classroomId) &&
-        now - state.lastActiveAt > ROOM_STATE_IDLE_TTL_MS
-      ) {
-        roomStates.delete(classroomId)
+      for (const socket of snapshot) {
+        const claim = connectionClaims.get(socket)
+        let allowed = false
+        if (claim) {
+          const cacheKey = `${claim.sessionId}:${claim.classroomId}:${claim.user.id}`
+          if (accessCache.has(cacheKey)) {
+            allowed = accessCache.get(cacheKey)
+          } else {
+            allowed = await claimCanAccessClassroom(claim)
+            accessCache.set(cacheKey, allowed)
+          }
+        }
+        if (!allowed) {
+          protocolError(
+            socket,
+            'CLASSROOM_ACCESS_REVOKED',
+            '课堂访问权限已失效'
+          )
+          try {
+            socket.close(1008, 'Classroom access revoked')
+          } catch {
+            // ignore closing error
+          }
+        }
       }
+
+      const now = Date.now()
+      for (const [classroomId, state] of roomStates) {
+        if (
+          !rooms.has(classroomId) &&
+          now - state.lastActiveAt > ROOM_STATE_IDLE_TTL_MS
+        ) {
+          roomStates.delete(classroomId)
+        }
+      }
+    } catch (error) {
+      app.log.warn({ err: error }, 'Stale classroom connection sweep failed')
+    } finally {
+      sweepingConnections = false
     }
   }
 
@@ -990,7 +1021,21 @@ export async function realtimeRoutes(app) {
             : true
 
         if (shouldVerifyAccess) {
-          const allowed = await claimCanAccessClassroom(claim)
+          let allowed
+          try {
+            allowed = await claimCanAccessClassroom(claim)
+          } catch (error) {
+            app.log.error(
+              { err: error },
+              'Failed to verify classroom access for incoming event'
+            )
+            protocolError(
+              socket,
+              'ACCESS_CHECK_FAILED',
+              '课堂权限校验暂不可用，请稍后重试'
+            )
+            return
+          }
           if (!allowed) {
             protocolError(
               socket,

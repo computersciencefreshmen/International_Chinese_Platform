@@ -279,10 +279,12 @@ export function useDigitalHumanSpeech(options = {}) {
       rec.maxAlternatives = 1
 
       rec.onstart = () => {
+        if (disposed) return
         isListening.value = true
       }
 
       rec.onresult = (event) => {
+        if (disposed) return
         const spoken = String(event?.results?.[0]?.[0]?.transcript || '').trim()
         if (spoken) {
           transcriptText.value = spoken
@@ -293,6 +295,7 @@ export function useDigitalHumanSpeech(options = {}) {
       }
 
       rec.onerror = (event) => {
+        if (disposed) return
         const code =
           event?.error === 'not-allowed' ||
           event?.error === 'service-not-allowed'
@@ -306,6 +309,7 @@ export function useDigitalHumanSpeech(options = {}) {
       }
 
       rec.onend = () => {
+        if (disposed) return
         isListening.value = false
         recognitionInstance = null
       }

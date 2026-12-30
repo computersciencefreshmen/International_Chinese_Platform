@@ -51,7 +51,10 @@ const focusableSelector = [
   '[tabindex]:not([tabindex="-1"])'
 ].join(',')
 
-const close = () => emit('close')
+const close = () => {
+  if (props.cancelDisabled) return
+  emit('close')
+}
 
 const handleBackdrop = () => {
   if (props.closeOnBackdrop) close()
@@ -76,10 +79,16 @@ const handleKeydown = (event) => {
 
   const first = focusable[0]
   const last = focusable[focusable.length - 1]
-  if (event.shiftKey && document.activeElement === first) {
+  const active = document.activeElement
+  if (!focusable.includes(active)) {
+    event.preventDefault()
+    ;(event.shiftKey ? last : first).focus()
+    return
+  }
+  if (event.shiftKey && active === first) {
     event.preventDefault()
     last.focus()
-  } else if (!event.shiftKey && document.activeElement === last) {
+  } else if (!event.shiftKey && active === last) {
     event.preventDefault()
     first.focus()
   }

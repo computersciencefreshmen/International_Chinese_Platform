@@ -30,6 +30,9 @@ const { t: lt } = useI18n({
       mediaStandby: '文字与笔记模式',
       tabChat: '课堂消息',
       tabNotes: '共享笔记',
+      sideTabsLabel: '课堂侧栏面板',
+      remoteVideoLabel: '对方课堂视频画面',
+      localVideoLabel: '本地摄像头预览',
       notesEyebrow: '课堂板书与词句',
       notesTitle: '共享课程笔记',
       notesPlaceholder:
@@ -59,6 +62,9 @@ const { t: lt } = useI18n({
       mediaStandby: 'Text & notes mode',
       tabChat: 'Chat',
       tabNotes: 'Shared notes',
+      sideTabsLabel: 'Classroom sidebar panels',
+      remoteVideoLabel: 'Remote participant video',
+      localVideoLabel: 'Local camera preview',
       notesEyebrow: 'PHRASE BOARD',
       notesTitle: 'Shared lesson notes',
       notesPlaceholder:
@@ -337,8 +343,13 @@ async function startMedia() {
 }
 
 function cleanupMediaSession() {
-  peerConnection.value?.close()
-  peerConnection.value = null
+  if (peerConnection.value) {
+    peerConnection.value.onicecandidate = null
+    peerConnection.value.ontrack = null
+    peerConnection.value.onconnectionstatechange = null
+    peerConnection.value.close()
+    peerConnection.value = null
+  }
   remoteStream.value = null
   if (remoteVideo.value) remoteVideo.value.srcObject = null
   for (const track of localStream.value?.getTracks() || []) track.stop()
@@ -514,15 +525,32 @@ function scheduleReconnect() {
   reconnectTimer = window.setTimeout(connectSocket, delay)
 }
 
+function closeCurrentSocket() {
+  const previous = socket
+  socket = null
+  window.clearInterval(pingTimer)
+  pingTimer = null
+  if (previous) {
+    try {
+      previous.close(1000, 'Reconnecting socket')
+    } catch {
+      // Ignore close failures on already closed sockets.
+    }
+  }
+}
+
 async function connectSocket() {
   window.clearTimeout(reconnectTimer)
   try {
     const ticket = await createClassroomTicket(classroomId.value)
     if (intentionalClose) return
-    socket = new WebSocket(
+    closeCurrentSocket()
+    const currentSocket = new WebSocket(
       ticket.websocketUrl || socketUrl(ticket.websocketPath)
     )
-    socket.addEventListener('open', () => {
+    socket = currentSocket
+    currentSocket.addEventListener('open', () => {
+      if (socket !== currentSocket) return
       connectionStatus.value = 'open'
       if (classroomStatus.value === 'scheduled') {
         classroomStatus.value = 'open'
@@ -540,21 +568,24 @@ async function connectSocket() {
       )
       syncHistory().catch(() => {})
     })
-    socket.addEventListener('message', ({ data }) => {
+    currentSocket.addEventListener('message', ({ data }) => {
+      if (socket !== currentSocket) return
       try {
         handleSocketEvent(JSON.parse(data))
       } catch {
         ElMessage.warning(t('liveClass.messages.unparseableEvent'))
       }
     })
-    socket.addEventListener('close', () => {
+    currentSocket.addEventListener('close', () => {
+      if (socket !== currentSocket) return
       classroomReady.value = false
       window.clearInterval(pingTimer)
       if (classroomStatus.value !== 'closed') {
         scheduleReconnect()
       }
     })
-    socket.addEventListener('error', () => {
+    currentSocket.addEventListener('error', () => {
+      if (socket !== currentSocket) return
       connectionStatus.value = 'reconnecting'
     })
   } catch (error) {
@@ -863,7 +894,12 @@ onBeforeUnmount(() => {
     <div v-else class="classroom-grid">
       <section class="video-workspace">
         <div class="remote-stage">
-          <video ref="remoteVideo" autoplay playsinline></video>
+          <video
+            ref="remoteVideo"
+            autoplay
+            playsinline
+            :aria-label="lt('remoteVideoLabel')"
+          ></video>
           <div v-if="!remoteStream" class="participant-placeholder">
             <img :src="otherParticipant?.avatarUrl || defaultAvatar" alt="" />
             <strong>{{ otherParticipant?.displayName }}</strong>
@@ -890,7 +926,13 @@ onBeforeUnmount(() => {
         </div>
 
         <div class="local-stage">
-          <video ref="localVideo" autoplay playsinline muted></video>
+          <video
+            ref="localVideo"
+            autoplay
+            playsinline
+            muted
+            :aria-label="lt('localVideoLabel')"
+          ></video>
           <div v-if="!localStream" class="local-placeholder">
             <img :src="me.avatarUrl || defaultAvatar" alt="" />
           </div>
@@ -951,10 +993,16 @@ onBeforeUnmount(() => {
 
       <aside class="chat-panel">
         <header class="side-header">
-          <div class="side-tabs" role="tablist">
+          <div
+            class="side-tabs"
+            role="tablist"
+            :aria-label="lt('sideTabsLabel')"
+          >
             <button
+              id="classroom-tab-chat"
               type="button"
               role="tab"
+              aria-controls="classroom-panel-chat"
               :aria-selected="activeSideTab === 'chat'"
               :class="{ active: activeSideTab === 'chat' }"
               @click="activeSideTab = 'chat'"
@@ -962,8 +1010,10 @@ onBeforeUnmount(() => {
               {{ lt('tabChat') }} ({{ messages.length }})
             </button>
             <button
+              id="classroom-tab-notes"
               type="button"
               role="tab"
+              aria-controls="classroom-panel-notes"
               :aria-selected="activeSideTab === 'notes'"
               :class="{ active: activeSideTab === 'notes' }"
               @click="activeSideTab = 'notes'"
@@ -977,7 +1027,14 @@ onBeforeUnmount(() => {
         </header>
 
         <template v-if="activeSideTab === 'chat'">
-          <div ref="chatBody" class="message-list" aria-live="polite">
+          <div
+            id="classroom-panel-chat"
+            ref="chatBody"
+            class="message-list"
+            role="tabpanel"
+            aria-labelledby="classroom-tab-chat"
+            aria-live="polite"
+          >
             <button
               v-if="hasMoreHistory"
               type="button"
@@ -1030,7 +1087,13 @@ onBeforeUnmount(() => {
           </form>
         </template>
 
-        <div v-else class="notes-workspace">
+        <div
+          v-else
+          id="classroom-panel-notes"
+          class="notes-workspace"
+          role="tabpanel"
+          aria-labelledby="classroom-tab-notes"
+        >
           <div class="notes-head">
             <span>{{ lt('notesEyebrow') }}</span>
             <h2>{{ lt('notesTitle') }}</h2>

@@ -236,4 +236,37 @@ describe('useDigitalHumanSpeech', () => {
 
     scope.stop()
   })
+
+  it('ignores speech recognition callbacks fired after scope disposal', () => {
+    let recognitionInstance = null
+    const abortMock = vi.fn()
+    window.webkitSpeechRecognition = class {
+      constructor() {
+        recognitionInstance = this
+      }
+      start() {
+        this.onstart?.()
+      }
+      abort() {
+        abortMock()
+      }
+    }
+
+    const onResult = vi.fn()
+    const onError = vi.fn()
+    const scope = effectScope()
+    const speech = scope.run(() => useDigitalHumanSpeech())
+
+    expect(speech.startListening({ onResult, onError })).toBe(true)
+    scope.stop()
+    expect(abortMock).toHaveBeenCalledTimes(1)
+
+    recognitionInstance.onresult({ results: [[{ transcript: '晚到结果' }]] })
+    recognitionInstance.onerror({ error: 'aborted' })
+    recognitionInstance.onend()
+
+    expect(onResult).not.toHaveBeenCalled()
+    expect(onError).not.toHaveBeenCalled()
+    expect(speech.transcriptText.value).toBe('')
+  })
 })

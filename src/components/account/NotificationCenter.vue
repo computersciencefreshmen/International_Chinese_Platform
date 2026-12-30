@@ -355,7 +355,7 @@ onMounted(loadNotifications)
         :tabindex="item.link || !item.isRead ? 0 : undefined"
         @click="openNotification(item)"
         @keyup.enter="openNotification(item)"
-        @keyup.space.prevent="openNotification(item)"
+        @keydown.space.prevent="openNotification(item)"
       >
         <span class="notice-dot" aria-hidden="true"></span>
         <div class="notice-content">

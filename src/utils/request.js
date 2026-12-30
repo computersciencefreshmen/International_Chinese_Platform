@@ -145,6 +145,7 @@ function showErrorMessage(message) {
   messageComponentPromise
     .then((ElMessage) => ElMessage.error(message))
     .catch(() => {
+      messageComponentPromise = null
       console.error(message)
     })
 }
