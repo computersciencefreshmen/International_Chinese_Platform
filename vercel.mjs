@@ -58,8 +58,9 @@ const connectSources = [
   backendWebsocketOrigin
 ].filter(Boolean)
 
-// Keep the environment-dependent rules together so Git's initial config
-// validation does not interpret them as partially defined literal rules.
+// Keep environment-dependent rules outside the exported config literal so
+// Git's initial static schema validation does not interpret dynamic
+// expressions (such as the CSP template literal) as missing required fields.
 const rewrites = [
   {
     source: '/api/v1/teachers',
@@ -95,81 +96,83 @@ const rewrites = [
   }
 ]
 
+const headers = [
+  {
+    source: '/assets/(.*)',
+    headers: [
+      {
+        key: 'Cache-Control',
+        value: 'public, max-age=31536000, immutable'
+      }
+    ]
+  },
+  {
+    source: '/api/v1/(.*)',
+    headers: [
+      {
+        key: 'Cache-Control',
+        value: 'private, no-store'
+      }
+    ]
+  },
+  {
+    source: '/index.html',
+    headers: [
+      {
+        key: 'Cache-Control',
+        value: 'public, max-age=0, must-revalidate'
+      }
+    ]
+  },
+  {
+    source: '/(.*)',
+    headers: [
+      {
+        key: 'Content-Security-Policy',
+        value: `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src ${connectSources.join(' ')}; media-src 'self' blob: https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; manifest-src 'self'`
+      },
+      {
+        key: 'Permissions-Policy',
+        value:
+          'camera=(self), microphone=(self), geolocation=(), payment=(), usb=()'
+      },
+      {
+        key: 'Referrer-Policy',
+        value: 'strict-origin-when-cross-origin'
+      },
+      {
+        key: 'Strict-Transport-Security',
+        value: 'max-age=63072000; includeSubDomains; preload'
+      },
+      {
+        key: 'X-Content-Type-Options',
+        value: 'nosniff'
+      },
+      {
+        key: 'X-DNS-Prefetch-Control',
+        value: 'off'
+      },
+      {
+        key: 'X-Frame-Options',
+        value: 'DENY'
+      },
+      {
+        key: 'X-Permitted-Cross-Domain-Policies',
+        value: 'none'
+      },
+      {
+        key: 'X-XSS-Protection',
+        value: '0'
+      }
+    ]
+  }
+]
+
 export const config = {
   framework: 'vite',
   installCommand: 'pnpm install --frozen-lockfile',
   buildCommand: 'pnpm build',
   outputDirectory: 'dist',
   rewrites,
-  headers: [
-    {
-      source: '/assets/(.*)',
-      headers: [
-        {
-          key: 'Cache-Control',
-          value: 'public, max-age=31536000, immutable'
-        }
-      ]
-    },
-    {
-      source: '/api/v1/(.*)',
-      headers: [
-        {
-          key: 'Cache-Control',
-          value: 'private, no-store'
-        }
-      ]
-    },
-    {
-      source: '/index.html',
-      headers: [
-        {
-          key: 'Cache-Control',
-          value: 'public, max-age=0, must-revalidate'
-        }
-      ]
-    },
-    {
-      source: '/(.*)',
-      headers: [
-        {
-          key: 'Content-Security-Policy',
-          value: `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src ${connectSources.join(' ')}; media-src 'self' blob: https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; manifest-src 'self'`
-        },
-        {
-          key: 'Permissions-Policy',
-          value:
-            'camera=(self), microphone=(self), geolocation=(), payment=(), usb=()'
-        },
-        {
-          key: 'Referrer-Policy',
-          value: 'strict-origin-when-cross-origin'
-        },
-        {
-          key: 'Strict-Transport-Security',
-          value: 'max-age=63072000; includeSubDomains; preload'
-        },
-        {
-          key: 'X-Content-Type-Options',
-          value: 'nosniff'
-        },
-        {
-          key: 'X-DNS-Prefetch-Control',
-          value: 'off'
-        },
-        {
-          key: 'X-Frame-Options',
-          value: 'DENY'
-        },
-        {
-          key: 'X-Permitted-Cross-Domain-Policies',
-          value: 'none'
-        },
-        {
-          key: 'X-XSS-Protection',
-          value: '0'
-        }
-      ]
-    }
-  ]
+  headers
 }
